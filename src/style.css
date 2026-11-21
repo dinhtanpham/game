@@ -21,6 +21,12 @@
   :root[data-phase] .journey-panel{width:220px}
 }
 @media(pointer:coarse) and (min-width:801px){
+  .journey-panel{width:290px;padding:14px 16px}
+  .journey-panel .eyebrow,.journey-panel h1,.journey-panel .intro,.journey-panel .destination,.journey-panel .route-status,.journey-panel .mission-progress{display:none}
+  .journey-panel .chapter{margin-bottom:8px}
+  .journey-panel .journey-metrics{margin-bottom:8px}
+  .journey-panel .journey-metrics strong{font-size:21px}
+  .journey-panel .primary{font-size:10px;padding:12px}
   .touch-controls{position:absolute;bottom:max(130px,calc(env(safe-area-inset-bottom) + 110px));left:24px;right:24px;display:flex;justify-content:space-between;pointer-events:none}
   .touch-steer,.touch-pedals{display:flex;align-items:center;gap:12px}
   .touch-controls button{pointer-events:auto;width:60px;height:60px;touch-action:none;border-radius:50%;background:#fafbefdc;border:1px solid #ffffffd0;box-shadow:0 5px 20px #3a4c3420;font-size:26px;user-select:none}

@@ -3,7 +3,7 @@ import './style.css';
 import * as THREE from 'three';
 import { LngLatBounds } from 'maplibre-gl';
 import { createMap, installWorld, setMapMode, type MapMode, type WorldData } from './map/mapManager';
-import { riderStreets } from './map/worldData';
+import { riderStreets, streetsFrom } from './map/worldData';
 import type { StreetMap } from './engine/streetMap';
 import { loadRoute } from './map/routeService';
 import { ThreeLayer } from './engine/threeLayer';
@@ -92,7 +92,7 @@ async function boot() {
   route=bikeRoute.coordinates.map(toWorld);roads=installWorld(map,data,bikeRoute.coordinates);
   // The saved route's home and store entrance connectors are rideable even where they leave the mapped streets.
   streets=riderStreets(data,route);
-  layer.scene.add(bike.group,makeFamilyMart());traffic=new TrafficManager(roads);layer.scene.add(traffic.group);addTrees(roads);
+  layer.scene.add(bike.group,makeFamilyMart());traffic=new TrafficManager(streetsFrom(data),streets);layer.scene.add(traffic.group);addTrees(roads);
   map.addLayer(layer);hud.setupMinimap(roads,route);hud.ready(bikeRoute.source);ready=true;
   // Face the first meaningful route segment, not the nearest waypoint jitter.
   const toward=route.find(p=>distance(p,bike.position)>8)||route[1];bike.heading=Math.atan2(toward.x-bike.position.x,-(toward.z-bike.position.z));cameraBearing=bike.heading*180/Math.PI;

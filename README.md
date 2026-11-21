@@ -1,0 +1,52 @@
+# Kadoma Stories: Orange Mamachari
+
+A small, Vietnamese-language 3D bicycle game set on real streets in Furukawacho, Kadoma, Osaka. Built with strict TypeScript, Vite, MapLibre GL JS and three.js. No API keys, paid map services, external 3D assets or audio files are required.
+
+## Run
+
+Requires Node.js 22.12+ (or 24 LTS) and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+```sh
+npm run build
+npm start
+```
+
+The production build is the static `dist/` directory. Deploy it to any static host, serving the app at the root of its domain. `npm start` serves that build on port 4173; `npm run preview -- --port 4174` selects another port. No server-side API is needed.
+
+## Play
+
+- Click **Bắt đầu một ngày mới**, then hold **W / ↑** to pedal. Route assistance is on by default and steers along the real bicycle route; this is not automatic movement.
+- **A / D / ← / →** steer; **S / ↓** brakes, then reverses; **Shift** pedals faster.
+- **Space** rings the bell; **E** enters FamilyMart when within 27 meters; **C** changes the camera.
+- On mobile, hold the on-screen arrow buttons. The route-assist toggle works on both desktop and mobile.
+- At FamilyMart, finish the three short interactive store tasks to unlock free roaming. Turn route assistance off to explore the mapped roads.
+- The worry shredder clears its text from memory after use. It never transmits or persists that text.
+
+## Scope and data
+
+The first version covers the neighborhood around the home-to-store route, not the entire city. The exact home is `[135.5985098, 34.7441829]`; FamilyMart is `[135.5947702, 34.7409415]`. Characters, trees, traffic and the hero store are stylized procedural models. Building footprints and streets come from real OpenStreetMap data; heights are inferred from levels or a two-story default when missing. Cars use simple left-hand-lane paths and yield to the bicycle, not a full intersection simulation. Store tasks are lightweight click-through micro-interactions, not physics cooking simulations.
+
+The bicycle is constrained to a street corridor (including the final entrance connector), rather than individual building colliders. Free roam is limited to the included street snapshot. The 60fps goal depends on the device; it is not a measured guarantee on all phones. WebGL2 is required. Rendering pauses when the tab is hidden. No service worker is registered.
+
+### Free sources and attribution
+
+- **Roads/buildings:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Snapshot retrieved 2026-11-21 from `https://api.openstreetmap.org/api/0.6/map?bbox=135.5925,34.7395,135.6002,34.7455`. The derived database is distributed in `public/data/kadoma.geojson` under ODbL. The small importer is `scripts/import-osm.py`.
+- **Routing:** [FOSSGIS routing service](https://routing.openstreetmap.de/) (`routed-bike` bicycle profile), based on OpenStreetMap. The route is requested once with a 3.5-second timeout; a checked-in real bicycle route is used if unavailable. The public OSRM car-only demo is deliberately not used. The profile URL contains `/driving` for OSRM API compatibility; the server instance itself is bicycle-specific. The saved route is approximately 608m plus the exact home/store entrance connectors.
+- **Optional satellite imagery:** [Geospatial Information Authority of Japan](https://maps.gsi.go.jp/development/ichiran.html), seamless aerial photographs (`seamlessphoto`). Imagery needs a network connection and is subject to that service's availability and terms. The complete vector world remains playable if imagery is unavailable.
+- **Fonts:** Be Vietnam Pro and Playfair Display through Google Fonts; system/Georgia fallbacks are provided.
+- **Audio:** Synthesized locally with the native Web Audio API after a user gesture.
+
+The initial vector scene, 3D models and saved route do not depend on live map tile servers. The first page visit still needs a network connection to retrieve the site; offline installation is not supported.
+
+## Modules
+
+`src/config`: exact coordinates and camera presets. `src/map`: map styles and bicycle routing. `src/engine`: world coordinates, shared WebGL custom layer and input. `src/entities`: bicycle/manager, FamilyMart and kei cars. `src/gameplay`: mission state, tasks and worry shredder. `src/audio`: synthesized audio. `src/ui`: HUD and accessible modal shell.
+
+## Checks
+
+`npm run build` performs a strict TypeScript check and a production build. `npm test` covers coordinate transforms, route projection and the mission transitions. No git hooks were configured in this previously empty repository.

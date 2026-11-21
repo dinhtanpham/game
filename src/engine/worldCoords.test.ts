@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HOME, FAMILY_MART } from '../config/locations';
-import { toWorld, toLngLat, nearestOnLine, pointAlong, distance } from './worldCoords';
+import { toWorld, toLngLat, nearestOnLine, pointAlong, remainingAlong, distance } from './worldCoords';
 
 test('home is the origin and meter coordinates round-trip at the actual destination',()=>{
   assert.deepEqual(toWorld(HOME),{x:0,z:0});
@@ -21,4 +21,10 @@ test('route assist looks past a reached waypoint onto the next segment',()=>{
   assert.deepEqual(pointAlong({x:10,z:0},line,4),{x:10,z:4});
   assert.deepEqual(pointAlong({x:2,z:1},line,3),{x:5,z:0});
   assert.deepEqual(pointAlong({x:10,z:9},line,4),{x:10,z:10});
+});
+test('remaining distance follows the route, not a straight line',()=>{
+  const line=[{x:0,z:0},{x:10,z:0},{x:10,z:10}];
+  assert.equal(remainingAlong({x:0,z:0},line),20);
+  assert.equal(remainingAlong({x:10,z:2},line),8);
+  assert.equal(remainingAlong({x:10,z:12},line),0);
 });

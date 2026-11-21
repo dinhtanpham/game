@@ -47,3 +47,4 @@
 @media(max-width:800px){.slot{width:34px;height:32px}.onigiri{width:28px;height:26px}.tray-item{width:44px;height:42px}.fry-pan{height:80px}}
 #sound.muted{color:#b3b9a6}.bell-btn svg{margin-bottom:1px}
 [data-theme=night] .map-style.active{color:#eef2e3}[data-theme=night] .map-style{color:#a9b7a6}.bottom-bar .attribution{font-size:8px;color:#5f6b57;background:var(--paper);padding:4px 9px;border-radius:10px;white-space:nowrap}[data-theme=night] .bottom-bar .attribution{color:#d4ddc8}
+:root[data-phase=free] .journey-metrics,:root[data-phase=free] #store-label-distance,:root[data-phase=free] #guide,:root[data-phase=free] .ride-dock .dock-divider{display:none}

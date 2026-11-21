@@ -37,7 +37,7 @@ const on=(id:string,fn:()=>void)=>document.getElementById(id)!.addEventListener(
 function showDashboard() {
   if(mission.phase==='free') {
     modals.open(`<div class="modal-kicker">CA LÀM HOÀN THÀNH · 3/3</div><h2 id="modal-title">Một ngày nhỏ.<br>Ba điều thật tốt.</h2><p>Famichiki đã giòn, kệ hàng đã đầy, khách đã mỉm cười. Giờ là lúc dành chút thời gian cho chính mình.</p><div class="task-art">✳</div><button class="primary full" id="free-ride">Đi dạo một vòng thôi <span>↗</span></button>`);
-    on('free-ride',()=>{modals.close();guide=false;document.getElementById('guide')!.classList.remove('active');document.getElementById('guide')!.setAttribute('aria-pressed','false');hud.toast('Tự do khám phá · WASD / phím mũi tên để lái');});
+    on('free-ride',()=>{modals.close();hud.toast('Tự do khám phá · WASD / phím mũi tên để lái');});
     return;
   }
   modals.open(`<div class="modal-kicker">ファミリーマート · FURUKAWACHO</div><h2 id="modal-title">Ca làm của mình.</h2><p>Không cần vội. Làm từng việc nhỏ, rồi ngày sẽ đâu vào đấy.</p><div class="task-list">${STORE_TASKS.map((task,i)=>`<button class="task-card ${mission.completed.has(i)?'done':''}" data-task="${i}" ${mission.completed.has(i)?'disabled':''}><span>${task.icon}</span><div><strong>${task.title}</strong><small>${task.subtitle}</small></div><b>${mission.completed.has(i)?'✓':'↗'}</b></button>`).join('')}</div><p>${mission.completed.size}/3 việc đã xong · Tâm trạng +7 cho mỗi việc</p>`);
@@ -48,7 +48,7 @@ function showTask(id:number) {
   modals.open(`<div class="modal-kicker">CÔNG VIỆC ${id+1} / 3</div><h2 id="modal-title">${task.title}</h2><div class="step-progress">${Array.from({length:TASK_STEPS},()=>'<span></span>').join('')}</div><div class="task-stage"></div>`);
   const dots=document.querySelectorAll('.step-progress span'),stage=document.querySelector<HTMLElement>('.task-stage')!;
   playStoreTask(id,stage,{click:()=>sound.click(),success:()=>sound.success(),progress:step=>dots.forEach((dot,i)=>dot.classList.toggle('done',i<step))},()=>{
-    mission.completeTask(id);sound.success();hud.phase(mission.phase);
+    mission.completeTask(id);sound.success();hud.phase(mission.phase);if(mission.phase==='free')setGuide(false);
     stage.innerHTML=`<div class="task-art">${task.icon}</div><p>${task.done}</p><p class="task-reward">Tâm trạng +7 · ${mission.mood}%</p><button class="primary full" id="task-action">Về quầy quản lý <span>✓</span></button>`;
     on('task-action',showDashboard);document.getElementById('task-action')!.focus();
   });
@@ -67,7 +67,8 @@ input.onCamera=toggleCamera;
 on('start',interact);on('bell',input.onBell);
 on('sound',()=>{sound.unlock();sound.muted=!sound.muted;const button=document.getElementById('sound')!;button.innerHTML=soundIcon(sound.muted);button.classList.toggle('muted',sound.muted);button.title=sound.muted?'Bật âm thanh':'Tắt âm thanh';button.setAttribute('aria-pressed',String(!sound.muted));hud.toast(sound.muted?'Đã tắt âm thanh':'Đã bật âm thanh');});
 on('relief',()=>openStressRelief(modals,sound,()=>{const before=mission.mood;mission.mood=Math.min(100,mission.mood+15);return mission.mood-before;}));
-on('guide',()=>{guide=!guide;document.getElementById('guide')!.classList.toggle('active',guide);document.getElementById('guide')!.setAttribute('aria-pressed',String(guide));hud.toast(guide?'Bám tuyến: giữ W / ↑, xe sẽ giúp bạn rẽ.':'Tự lái: A / D hoặc ← / → để rẽ.');});
+function setGuide(next:boolean){guide=next;const button=document.getElementById('guide')!;button.classList.toggle('active',next);button.setAttribute('aria-pressed',String(next));}
+on('guide',()=>{setGuide(!guide);hud.toast(guide?'Bám tuyến: giữ W / ↑, xe sẽ giúp bạn rẽ.':'Tự lái: A / D hoặc ← / → để rẽ.');});
 on('reset',()=>{bike.reset();overview=false;hud.toast('Chiếc xe cam đã về nhà. Bắt đầu lại thật nhẹ nhàng.');});
 on('camera',toggleCamera);
 on('compass',()=>{if(!ready)return;overview=true;map.easeTo({bearing:0,pitch:35,zoom:17.8,duration:650});});

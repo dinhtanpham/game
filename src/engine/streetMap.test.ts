@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { StreetMap } from './streetMap';
 import { PlayerBike } from '../entities/playerBike';
 import type { InputManager } from './inputManager';
-import { streetsFrom, buildingsFrom } from '../map/worldData';
+import { streetsFrom, buildingsFrom, riderStreets } from '../map/worldData';
+import { FALLBACK_ROUTE, HOME, FAMILY_MART, type LngLat } from '../config/locations';
+import { toWorld } from './worldCoords';
 import type { WorldData } from '../map/mapManager';
 
 const street = { line: [{ x: 0, z: 0 }, { x: 100, z: 0 }], halfWidth: 2.5 };
@@ -46,5 +48,22 @@ test('free roaming on the real Furukawacho snapshot never leaves the streets or 
     bike.update(0.033, input(1, steer), streets, [], false);
     assert.ok(streets.onStreet(bike.position), `left the street at ${JSON.stringify(bike.position)}`);
     assert.equal(streets.buildingAt(bike.position), undefined, `entered a building at ${JSON.stringify(bike.position)}`);
+  }
+});
+
+test('every route source stays rideable end to end, even where its line clips a house', () => {
+  const data = JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')) as WorldData;
+  const saved = JSON.parse(readFileSync(new URL('../../public/data/route-raw.json', import.meta.url), 'utf8')).routes[0].geometry.coordinates as LngLat[];
+  for (const coordinates of [FALLBACK_ROUTE, [HOME, ...saved, FAMILY_MART]]) {
+    const route = coordinates.map(toWorld), streets = riderStreets(data, route);
+    let from = route[0];
+    for (let i = 1; i < route.length - 1; i++) {
+      const a = route[i - 1], b = route[i], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.3);
+      for (let k = 1; k <= n; k++) {
+        const to = { x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n };
+        assert.ok(streets.canMove(from, to), `blocked on leg ${i}`);
+        from = to;
+      }
+    }
   }
 });

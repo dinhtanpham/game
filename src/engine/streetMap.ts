@@ -1,7 +1,8 @@
 import { type Point } from './worldCoords';
 
-export interface Street { line: Point[]; halfWidth: number }
-interface Segment { a: Point; b: Point; reach: number }
+/** `guide` streets (the assisted route) stay rideable even where a building footprint overlaps them. */
+export interface Street { line: Point[]; halfWidth: number; guide?: boolean }
+interface Segment { a: Point; b: Point; reach: number; guide: boolean }
 interface Nearest { point: Point; distance: number; tangent: Point }
 
 const CELL = 24;
@@ -31,7 +32,7 @@ export class StreetMap {
 
   constructor(streets: Street[], buildings: Point[][], margin = 1.2) {
     for (const street of streets) for (let i = 0; i < street.line.length - 1; i++) {
-      const a = street.line[i], b = street.line[i + 1], segment = { a, b, reach: street.halfWidth + margin };
+      const a = street.line[i], b = street.line[i + 1], segment = { a, b, reach: street.halfWidth + margin, guide: !!street.guide };
       this.all.push(segment);
       this.insert(this.segments, segment, Math.min(a.x, b.x) - segment.reach, Math.min(a.z, b.z) - segment.reach, Math.max(a.x, b.x) + segment.reach, Math.max(a.z, b.z) + segment.reach);
     }
@@ -56,7 +57,9 @@ export class StreetMap {
 
   /** A move is allowed onto paved street, out of a building the bike already overlaps, but never into a building. */
   canMove(from: Point, to: Point) {
-    if (!this.onStreet(to)) return false;
+    const here = this.cell(this.segments, to).filter(s => project(to, s.a, s.b).distance <= s.reach);
+    if (!here.length) return false;
+    if (here.some(s => s.guide)) return true;
     const building = this.buildingAt(to);
     return !building || building === this.buildingAt(from);
   }

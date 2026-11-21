@@ -3,14 +3,14 @@ import './style.css';
 import * as THREE from 'three';
 import { LngLatBounds } from 'maplibre-gl';
 import { createMap, installWorld, setMapMode, type MapMode, type WorldData } from './map/mapManager';
-import { streetsFrom, buildingsFrom } from './map/worldData';
-import { StreetMap } from './engine/streetMap';
+import { riderStreets } from './map/worldData';
+import type { StreetMap } from './engine/streetMap';
 import { loadRoute } from './map/routeService';
 import { ThreeLayer } from './engine/threeLayer';
 import { InputManager } from './engine/inputManager';
 import { toWorld, toLngLat, distance, type Point } from './engine/worldCoords';
 import { PlayerBike } from './entities/playerBike';
-import { makeFamilyMart, familyMartFootprint } from './entities/familyMart';
+import { makeFamilyMart } from './entities/familyMart';
 import { TrafficManager } from './entities/trafficManager';
 import { MissionSystem } from './gameplay/missionSystem';
 import { STORE_TASKS } from './gameplay/storeTasks';
@@ -91,7 +91,7 @@ async function boot() {
   if(!map.loaded())await new Promise<void>(resolve=>map.once('load',()=>resolve()));
   route=bikeRoute.coordinates.map(toWorld);roads=installWorld(map,data,bikeRoute.coordinates);
   // The saved route's home and store entrance connectors are rideable even where they leave the mapped streets.
-  streets=new StreetMap([...streetsFrom(data),{line:route,halfWidth:2}],[...buildingsFrom(data),familyMartFootprint()]);
+  streets=riderStreets(data,route);
   layer.scene.add(bike.group,makeFamilyMart());traffic=new TrafficManager(roads);layer.scene.add(traffic.group);addTrees(roads);
   map.addLayer(layer);hud.setupMinimap(roads,route);hud.ready(bikeRoute.source);ready=true;
   // Face the first meaningful route segment, not the nearest waypoint jitter.

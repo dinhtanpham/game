@@ -13,3 +13,11 @@ test('a shift requires arriving, and each task rewards mood only once',()=>{
   mission.completeTask(1);assert.equal(mission.phase,'shift');
   mission.completeTask(2);assert.equal(mission.phase,'free');assert.equal(mission.completed.size,3);
 });
+
+test('leaving the store radius before starting a shift removes store access',()=>{
+  const mission=new MissionSystem();mission.start();
+  mission.update(toWorld(FAMILY_MART));assert.equal(mission.arrived,true);
+  mission.update(toWorld(HOME));assert.equal(mission.arrived,false);
+  assert.equal(mission.enter(),false);assert.equal(mission.phase,'commute');
+  mission.update(toWorld(FAMILY_MART));assert.equal(mission.enter(),true);
+});

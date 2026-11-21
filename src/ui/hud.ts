@@ -38,7 +38,7 @@ export class HUD {
     document.getElementById('eta')!.textContent=`~ ${Math.max(1,Math.ceil(d/220))}`;
     document.getElementById('mood-value')!.textContent=`${mission.mood}%`;
     document.getElementById('mood-bar')!.style.width=`${mission.mood}%`;
-    if(mission.arrived&&mission.phase==='commute')document.getElementById('start-label')!.textContent='Vào cửa hàng · E';
+    if(mission.phase==='commute')document.getElementById('start-label')!.textContent=mission.arrived?'Vào cửa hàng · E':'Đang đạp xe · Giữ W / ↑';
   }
   phase(phase:string) {
     const label=document.getElementById('start-label')!;

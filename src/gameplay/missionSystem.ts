@@ -11,7 +11,7 @@ export class MissionSystem {
   start() {this.phase='commute';}
   update(position:Point) {
     const d=distance(position,toWorld(FAMILY_MART));
-    if(this.phase==='commute'&&d<27){this.arrived=true;}
+    if(this.phase==='commute')this.arrived=d<27;
     return d;
   }
   enter() {if(this.arrived&&this.phase==='commute'){this.phase='shift';this.onArrival();return true;}return this.phase==='shift';}

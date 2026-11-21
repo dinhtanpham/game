@@ -33,3 +33,10 @@ export function pointAlong(p: Point, line: Point[], ahead: number): Point {
   }
   return line[line.length - 1];
 }
+/** Meters left along `line` from the nearest projection of `p` to its last point. */
+export function remainingAlong(p: Point, line: Point[]): number {
+  const near = nearestOnLine(p, line);
+  let total = distance(near.point, line[near.index + 1] ?? near.point);
+  for (let i = near.index + 1; i < line.length - 1; i++) total += distance(line[i], line[i + 1]);
+  return total;
+}

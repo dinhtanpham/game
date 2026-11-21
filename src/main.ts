@@ -8,7 +8,7 @@ import type { StreetMap } from './engine/streetMap';
 import { loadRoute } from './map/routeService';
 import { ThreeLayer } from './engine/threeLayer';
 import { InputManager } from './engine/inputManager';
-import { toWorld, toLngLat, distance, type Point } from './engine/worldCoords';
+import { toWorld, toLngLat, distance, nearestOnLine, remainingAlong, type Point } from './engine/worldCoords';
 import { PlayerBike } from './entities/playerBike';
 import { makeFamilyMart } from './entities/familyMart';
 import { TrafficManager } from './entities/trafficManager';
@@ -104,6 +104,11 @@ function placeLabel(id:string,position:[number,number],height:number) {
   el.style.left=`${p.x}px`;el.style.top=`${p.y-height}px`;
   el.style.display=p.x<10||p.x>innerWidth-10||p.y<100||p.y>innerHeight-70?'none':'';
 }
+// On the route, count the meters still to ride; off it, fall back to the straight line.
+function distanceLeft(straight:number){
+  if(route.length<2||nearestOnLine(bike.position,route).distance>20)return straight;
+  return remainingAlong(bike.position,route)+distance(route[route.length-1],toWorld(FAMILY_MART));
+}
 function frame(now:number) {
   // Catch up slow frames using small simulation steps, without jumping through corners.
   // Long stalls are capped; hidden-tab time is discarded by visibilitychange.
@@ -122,7 +127,7 @@ function frame(now:number) {
       const lookAhead={x:bike.position.x+Math.sin(bike.heading)*10,z:bike.position.z-Math.cos(bike.heading)*10};
       map.jumpTo({center:toLngLat(lookAhead),bearing:cameraBearing,zoom:19.6,pitch:58});
     }
-    if(now-lastHUD>120){hud.update(bike.speed,mission.update(bike.position),mission);hud.minimap(bike.position);placeLabel('home-label',HOME,27);placeLabel('store-label',FAMILY_MART,50);document.getElementById('north-arrow')!.style.transform=`rotate(${-map.getBearing()}deg)`;lastHUD=now;}
+    if(now-lastHUD>120){hud.update(bike.speed,distanceLeft(mission.update(bike.position)),mission);hud.minimap(bike.position);placeLabel('home-label',HOME,27);placeLabel('store-label',FAMILY_MART,50);document.getElementById('north-arrow')!.style.transform=`rotate(${-map.getBearing()}deg)`;lastHUD=now;}
   }
   requestAnimationFrame(frame);
 }

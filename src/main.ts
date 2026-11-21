@@ -100,10 +100,17 @@ function placeLabel(id:string,position:[number,number],height:number) {
   el.style.display=p.x<10||p.x>innerWidth-10||p.y<100||p.y>innerHeight-70?'none':'';
 }
 function frame(now:number) {
-  const dt=Math.min(.04,(now-last)/1000);last=now;
+  // Catch up slow frames using small simulation steps, without jumping through corners.
+  // Long stalls are capped; hidden-tab time is discarded by visibilitychange.
+  const dt=Math.min(.5,(now-last)/1000);last=now;
   if(!viewPaused){
-    if(guide&&mission.arrived&&mission.phase==='commute'&&distance(bike.position,toWorld(FAMILY_MART))<9){bike.speed=0;input.keys.clear();}
-    bike.update(dt,input,roads,route,guide);traffic.update(dt,bike.position);mission.update(bike.position);
+    let remaining=dt;
+    while(remaining>0){
+      const step=Math.min(.04,remaining);
+      if(guide&&mission.arrived&&mission.phase==='commute'&&distance(bike.position,toWorld(FAMILY_MART))<9){bike.speed=0;input.keys.clear();}
+      bike.update(step,input,roads,route,guide);traffic.update(step,bike.position);mission.update(bike.position);
+      remaining-=step;
+    }
     if(!overview){
       const heading=bike.heading*180/Math.PI;
       const delta=((heading-cameraBearing+540)%360)-180;cameraBearing+=delta*Math.min(1,dt*2.4);

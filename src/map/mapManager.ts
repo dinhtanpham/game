@@ -14,7 +14,7 @@ export function createMap() {
   };
   return new maplibregl.Map({ container:'map', style, center:HOME, zoom:CAMERA.zoom,pitch:CAMERA.pitch,bearing:CAMERA.bearing,
     maxPitch:70,minZoom:15,maxZoom:20.5,maxBounds:BOUNDS,antialias:true,attributionControl:false,dragRotate:false,pitchWithRotate:false,
-    touchPitch:false,keyboard:false,canvasContextAttributes:{antialias:true} } as maplibregl.MapOptions);
+    touchPitch:false,keyboard:false,pixelRatio:Math.min(devicePixelRatio,1.5),canvasContextAttributes:{antialias:true} } as maplibregl.MapOptions);
 }
 export function installWorld(map:maplibregl.Map,data:WorldData,route:LngLat[]) {
   map.addSource('world',{type:'geojson',data:data as GeoJSON.FeatureCollection});

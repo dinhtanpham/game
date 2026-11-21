@@ -3,12 +3,14 @@ import './style.css';
 import * as THREE from 'three';
 import { LngLatBounds } from 'maplibre-gl';
 import { createMap, installWorld, setMapMode, type MapMode, type WorldData } from './map/mapManager';
+import { streetsFrom, buildingsFrom } from './map/worldData';
+import { StreetMap } from './engine/streetMap';
 import { loadRoute } from './map/routeService';
 import { ThreeLayer } from './engine/threeLayer';
 import { InputManager } from './engine/inputManager';
 import { toWorld, toLngLat, distance, type Point } from './engine/worldCoords';
 import { PlayerBike } from './entities/playerBike';
-import { makeFamilyMart } from './entities/familyMart';
+import { makeFamilyMart, familyMartFootprint } from './entities/familyMart';
 import { TrafficManager } from './entities/trafficManager';
 import { MissionSystem } from './gameplay/missionSystem';
 import { STORE_TASKS } from './gameplay/storeTasks';
@@ -26,7 +28,7 @@ try { map=createMap(); }
 catch {document.getElementById('start-label')!.textContent='Trình duyệt cần hỗ trợ WebGL';hud.toast('Hãy bật tăng tốc đồ họa hoặc mở bằng Chrome / Safari mới hơn.');throw new Error('WebGL unavailable');}
 const bike=new PlayerBike(), layer=new ThreeLayer();
 let ready=false,guide=true,overview=false,cameraBearing=CAMERA.bearing;
-let roads:Point[][]=[],route:Point[]=[],traffic:TrafficManager;
+let roads:Point[][]=[],route:Point[]=[],streets:StreetMap,traffic:TrafficManager;
 let last=performance.now(),lastHUD=0,viewPaused=false;
 modals.onOpen=()=>{input.enabled=false;input.keys.clear();bike.speed=0;};
 modals.onClose=()=>{input.enabled=ready&&mission.phase!=='ready';};
@@ -88,6 +90,8 @@ async function boot() {
   const [data,bikeRoute]=await Promise.all([fetch('/data/kadoma.geojson').then(r=>{if(!r.ok)throw new Error('Map data unavailable');return r.json() as Promise<WorldData>;}),loadRoute()]);
   if(!map.loaded())await new Promise<void>(resolve=>map.once('load',()=>resolve()));
   route=bikeRoute.coordinates.map(toWorld);roads=installWorld(map,data,bikeRoute.coordinates);
+  // The saved route's home and store entrance connectors are rideable even where they leave the mapped streets.
+  streets=new StreetMap([...streetsFrom(data),{line:route,halfWidth:2}],[...buildingsFrom(data),familyMartFootprint()]);
   layer.scene.add(bike.group,makeFamilyMart());traffic=new TrafficManager(roads);layer.scene.add(traffic.group);addTrees(roads);
   map.addLayer(layer);hud.setupMinimap(roads,route);hud.ready(bikeRoute.source);ready=true;
   // Face the first meaningful route segment, not the nearest waypoint jitter.
@@ -109,7 +113,7 @@ function frame(now:number) {
     while(remaining>0){
       const step=Math.min(.04,remaining);
       if(guide&&mission.arrived&&mission.phase==='commute'&&distance(bike.position,toWorld(FAMILY_MART))<9){bike.speed=0;input.keys.clear();}
-      bike.update(step,input,roads,route,guide);traffic.update(step,bike.position);mission.update(bike.position);
+      bike.update(step,input,streets,route,guide);traffic.update(step,bike.position);mission.update(bike.position);
       remaining-=step;
     }
     if(!overview){

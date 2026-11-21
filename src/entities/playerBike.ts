@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toWorld, nearestOnLine, distance, type Point } from '../engine/worldCoords';
+import { toWorld, nearestOnLine, pointAlong, distance, type Point } from '../engine/worldCoords';
 import { HOME } from '../config/locations';
 import type { InputManager } from '../engine/inputManager';
 export function box(parent: THREE.Object3D, size: number[], position: number[], color: string | number, radius = 0) {
@@ -60,8 +60,8 @@ export class PlayerBike {
     const target = input.throttle * (input.sprint ? 8.5 : 5.5);
     this.speed += (target - this.speed) * Math.min(1, dt * (input.throttle ? 2.2 : 3));
     if (guide && Math.abs(this.speed)>0.05 && !input.steer) {
-      const near = nearestOnLine(this.position,route);
-      const toward = this.speed >= 0 ? route[Math.min(near.index+1,route.length-1)] : route[near.index];
+      // Chase a point a few meters along the route so the bike never orbits a waypoint it has reached.
+      const toward = this.speed >= 0 ? pointAlong(this.position,route,4) : route[nearestOnLine(this.position,route).index];
       const desired = Math.atan2(toward.x-this.position.x,-(toward.z-this.position.z));
       let delta = Math.atan2(Math.sin(desired-this.heading),Math.cos(desired-this.heading));
       if (this.speed<0) delta = Math.atan2(Math.sin(delta+Math.PI),Math.cos(delta+Math.PI));

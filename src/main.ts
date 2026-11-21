@@ -12,6 +12,7 @@ import { makeFamilyMart } from './entities/familyMart';
 import { TrafficManager } from './entities/trafficManager';
 import { MissionSystem } from './gameplay/missionSystem';
 import { STORE_TASKS } from './gameplay/storeTasks';
+import { TASK_STEPS, playStoreTask } from './gameplay/storeTaskGames';
 import { openStressRelief } from './gameplay/stressRelief';
 import { SoundManager } from './audio/soundManager';
 import { HUD } from './ui/hud';
@@ -38,16 +39,16 @@ function showDashboard() {
     return;
   }
   modals.open(`<div class="modal-kicker">ファミリーマート · FURUKAWACHO</div><h2 id="modal-title">Ca làm của mình.</h2><p>Không cần vội. Làm từng việc nhỏ, rồi ngày sẽ đâu vào đấy.</p><div class="task-list">${STORE_TASKS.map((task,i)=>`<button class="task-card ${mission.completed.has(i)?'done':''}" data-task="${i}" ${mission.completed.has(i)?'disabled':''}><span>${task.icon}</span><div><strong>${task.title}</strong><small>${task.subtitle}</small></div><b>${mission.completed.has(i)?'✓':'↗'}</b></button>`).join('')}</div><p>${mission.completed.size}/3 việc đã xong · Tâm trạng +7 cho mỗi việc</p>`);
-  document.querySelectorAll<HTMLButtonElement>('[data-task]').forEach(button=>button.addEventListener('click',()=>showTask(Number(button.dataset.task),0)));
+  document.querySelectorAll<HTMLButtonElement>('[data-task]').forEach(button=>button.addEventListener('click',()=>showTask(Number(button.dataset.task))));
 }
-function showTask(id:number,step:number) {
-  const task=STORE_TASKS[id],done=step>=task.steps.length;
-  modals.open(`<div class="modal-kicker">CÔNG VIỆC ${id+1} / 3</div><h2 id="modal-title">${task.title}</h2><div class="task-art">${task.icon}</div><div class="step-progress">${task.steps.map((_,i)=>`<span class="${i<step?'done':''}"></span>`).join('')}</div><p>${done?task.done:task.steps[step]}</p><button class="primary full" id="task-action">${done?'Về quầy quản lý':step===0?task.action:step===task.steps.length-1?'Hoàn tất':'Tiếp tục'} <span>${done?'✓':'→'}</span></button>`);
-  on('task-action',()=>{
-    if(done){showDashboard();return;}
-    sound.click();
-    if(step===task.steps.length-1){mission.completeTask(id);sound.success();hud.phase(mission.phase);}
-    showTask(id,step+1);
+function showTask(id:number) {
+  const task=STORE_TASKS[id];
+  modals.open(`<div class="modal-kicker">CÔNG VIỆC ${id+1} / 3</div><h2 id="modal-title">${task.title}</h2><div class="step-progress">${Array.from({length:TASK_STEPS},()=>'<span></span>').join('')}</div><div class="task-stage"></div>`);
+  const dots=document.querySelectorAll('.step-progress span'),stage=document.querySelector<HTMLElement>('.task-stage')!;
+  playStoreTask(id,stage,{click:()=>sound.click(),success:()=>sound.success(),progress:step=>dots.forEach((dot,i)=>dot.classList.toggle('done',i<step))},()=>{
+    mission.completeTask(id);sound.success();hud.phase(mission.phase);
+    stage.innerHTML=`<div class="task-art">${task.icon}</div><p>${task.done}</p><p class="task-reward">Tâm trạng +7 · ${mission.mood}%</p><button class="primary full" id="task-action">Về quầy quản lý <span>✓</span></button>`;
+    on('task-action',showDashboard);document.getElementById('task-action')!.focus();
   });
 }
 function interact() {

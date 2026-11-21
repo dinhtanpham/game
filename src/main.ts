@@ -17,7 +17,7 @@ import { STORE_TASKS } from './gameplay/storeTasks';
 import { TASK_STEPS, playStoreTask } from './gameplay/storeTaskGames';
 import { openStressRelief } from './gameplay/stressRelief';
 import { SoundManager } from './audio/soundManager';
-import { HUD } from './ui/hud';
+import { HUD, soundIcon } from './ui/hud';
 import { Modals } from './ui/modals';
 import { HOME, FAMILY_MART, CAMERA } from './config/locations';
 
@@ -65,7 +65,7 @@ function interact() {
 input.onInteract=interact;input.onBell=()=>{sound.bell();hud.toast('Kính coong! Nhường đường cho chiếc xe cam nhé.');};
 input.onCamera=toggleCamera;
 on('start',interact);on('bell',input.onBell);
-on('sound',()=>{sound.unlock();sound.muted=!sound.muted;document.getElementById('sound')!.textContent=sound.muted?'♪':'♫';document.getElementById('sound')!.setAttribute('aria-pressed',String(sound.muted));hud.toast(sound.muted?'Đã tắt âm thanh':'Đã bật âm thanh');});
+on('sound',()=>{sound.unlock();sound.muted=!sound.muted;const button=document.getElementById('sound')!;button.innerHTML=soundIcon(sound.muted);button.classList.toggle('muted',sound.muted);button.title=sound.muted?'Bật âm thanh':'Tắt âm thanh';button.setAttribute('aria-pressed',String(!sound.muted));hud.toast(sound.muted?'Đã tắt âm thanh':'Đã bật âm thanh');});
 on('relief',()=>openStressRelief(modals,sound,()=>{const before=mission.mood;mission.mood=Math.min(100,mission.mood+15);return mission.mood-before;}));
 on('guide',()=>{guide=!guide;document.getElementById('guide')!.classList.toggle('active',guide);document.getElementById('guide')!.setAttribute('aria-pressed',String(guide));hud.toast(guide?'Bám tuyến: giữ W / ↑, xe sẽ giúp bạn rẽ.':'Tự lái: A / D hoặc ← / → để rẽ.');});
 on('reset',()=>{bike.reset();overview=false;hud.toast('Chiếc xe cam đã về nhà. Bắt đầu lại thật nhẹ nhàng.');});

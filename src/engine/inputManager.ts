@@ -6,6 +6,8 @@ export class InputManager {
   onCamera = () => {};
   constructor() {
     window.addEventListener('keydown', e => {
+      // Paused gameplay must not consume native keyboard actions inside dialogs.
+      if (!this.enabled) return;
       if ((e.target as HTMLElement).matches('input, textarea')) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       this.keys.add(e.code);

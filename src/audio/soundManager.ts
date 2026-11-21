@@ -11,7 +11,15 @@ export class SoundManager {
     oscillator.start(t); oscillator.stop(t + duration);
   }
   bell() { this.unlock(); [0, 0.12].forEach(t => { this.tone(1568,t,0.8); this.tone(2352,t,0.5,'sine',0.04); }); }
-  chime() { this.unlock(); [740,587,440,587,659,880,659,740,659,440,587].forEach((n,i) => this.tone(n,i*0.17,0.5)); }
+  chime() {
+    this.unlock();
+    // Two door-chime phrases; the last note of each rings out, with a breath between them.
+    [[740,587,440,587,659,880],[659,740,659,440,587]].forEach((phrase,p) => phrase.forEach((n,i) => {
+      const last = i === phrase.length - 1;
+      this.tone(n, p * 1.25 + i * 0.19, last ? 1.1 : 0.45, 'sine', last ? 0.1 : 0.08);
+      this.tone(n * 2, p * 1.25 + i * 0.19, 0.25, 'sine', 0.015);
+    }));
+  }
   success() { this.unlock(); [523,659,784,1047].forEach((n,i) => this.tone(n,i*0.1,0.35)); }
   click() { this.unlock(); this.tone(800,0,0.08,'sine',0.06); }
   shred() {

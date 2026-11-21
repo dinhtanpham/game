@@ -41,6 +41,7 @@ export class HUD {
     if(mission.phase==='commute')document.getElementById('start-label')!.textContent=mission.arrived?'Vào cửa hàng · E':'Đang đạp xe · Giữ W / ↑';
   }
   phase(phase:string) {
+    document.documentElement.dataset.phase=phase;
     const label=document.getElementById('start-label')!;
     if(phase==='commute'){label.textContent='Đang đạp xe · Giữ W / ↑';document.getElementById('greeting')!.innerHTML='Một vòng phố nhỏ,<br>một ngày <span class="serif">mới.</span>';}
     if(phase==='shift'){label.textContent='Tiếp tục ca làm · E';document.getElementById('chapter-number')!.textContent='02';document.getElementById('chapter-title')!.textContent='CA LÀM NHỎ CỦA BẠN';document.getElementById('greeting')!.innerHTML='Chào mừng về,<br><span class="serif">FamilyMart.</span>';}

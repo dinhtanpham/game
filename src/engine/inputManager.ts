@@ -1,3 +1,5 @@
+export const touchFirst=matchMedia('(pointer: coarse)').matches;
+
 export class InputManager {
   keys = new Set<string>();
   enabled = false;
@@ -23,6 +25,7 @@ export class InputManager {
   }
   bindTouch() {
     document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(button => {
+      button.addEventListener('contextmenu', e => e.preventDefault());
       const key = button.dataset.key!;
       button.addEventListener('pointerdown', e => {
         e.preventDefault(); button.setPointerCapture(e.pointerId);

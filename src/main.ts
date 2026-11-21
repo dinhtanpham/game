@@ -7,7 +7,7 @@ import { riderStreets, streetsFrom } from './map/worldData';
 import type { StreetMap } from './engine/streetMap';
 import { loadRoute } from './map/routeService';
 import { ThreeLayer } from './engine/threeLayer';
-import { InputManager } from './engine/inputManager';
+import { InputManager, touchFirst } from './engine/inputManager';
 import { toWorld, toLngLat, distance, nearestOnLine, remainingAlong, type Point } from './engine/worldCoords';
 import { PlayerBike } from './entities/playerBike';
 import { makeFamilyMart } from './entities/familyMart';
@@ -37,7 +37,7 @@ const on=(id:string,fn:()=>void)=>document.getElementById(id)!.addEventListener(
 function showDashboard() {
   if(mission.phase==='free') {
     modals.open(`<div class="modal-kicker">CA LÀM HOÀN THÀNH · 3/3</div><h2 id="modal-title">Một ngày nhỏ.<br>Ba điều thật tốt.</h2><p>Famichiki đã giòn, kệ hàng đã đầy, khách đã mỉm cười. Giờ là lúc dành chút thời gian cho chính mình.</p><div class="task-art">✳</div><button class="primary full" id="free-ride">Đi dạo một vòng thôi <span>↗</span></button>`);
-    on('free-ride',()=>{modals.close();hud.toast('Tự do khám phá · WASD / phím mũi tên để lái');});
+    on('free-ride',()=>{modals.close();hud.toast(touchFirst?'Tự do khám phá · dùng các nút mũi tên để lái':'Tự do khám phá · WASD / phím mũi tên để lái');});
     return;
   }
   modals.open(`<div class="modal-kicker">ファミリーマート · FURUKAWACHO</div><h2 id="modal-title">Ca làm của mình.</h2><p>Không cần vội. Làm từng việc nhỏ, rồi ngày sẽ đâu vào đấy.</p><div class="task-list">${STORE_TASKS.map((task,i)=>`<button class="task-card ${mission.completed.has(i)?'done':''}" data-task="${i}" ${mission.completed.has(i)?'disabled':''}><span>${task.icon}</span><div><strong>${task.title}</strong><small>${task.subtitle}</small></div><b>${mission.completed.has(i)?'✓':'↗'}</b></button>`).join('')}</div><p>${mission.completed.size}/3 việc đã xong · Tâm trạng +7 cho mỗi việc</p>`);
@@ -56,10 +56,10 @@ function showTask(id:number) {
 function interact() {
   if(!ready)return;
   sound.unlock();
-  if(mission.phase==='ready'){mission.start();input.enabled=true;hud.phase('commute');hud.toast('Giữ W / ↑ để đạp. Bám tuyến sẽ giúp bạn rẽ đúng đường.');return;}
+  if(mission.phase==='ready'){mission.start();input.enabled=true;hud.phase('commute');hud.toast(touchFirst?'Giữ nút ĐẠP ở góc phải để đi. Bám tuyến sẽ giúp bạn rẽ đúng đường.':'Giữ W / ↑ để đạp. Bám tuyến sẽ giúp bạn rẽ đúng đường.');return;}
   if(mission.phase==='commute'){
     if(mission.enter()){sound.chime();hud.phase('shift');showDashboard();}
-    else hud.toast('Giữ W hoặc nút ↑. Đi theo nét cam để đến FamilyMart nhé.');
+    else hud.toast(touchFirst?'Giữ nút ĐẠP. Đi theo nét cam để đến FamilyMart nhé.':'Giữ W hoặc nút ↑. Đi theo nét cam để đến FamilyMart nhé.');
   } else showDashboard();
 }
 input.onInteract=interact;input.onBell=()=>{sound.bell();hud.toast('Kính coong! Nhường đường cho chiếc xe cam nhé.');};
@@ -68,12 +68,12 @@ on('start',interact);on('bell',input.onBell);
 on('sound',()=>{sound.unlock();sound.muted=!sound.muted;const button=document.getElementById('sound')!;button.innerHTML=soundIcon(sound.muted);button.classList.toggle('muted',sound.muted);button.title=sound.muted?'Bật âm thanh':'Tắt âm thanh';button.setAttribute('aria-pressed',String(!sound.muted));hud.toast(sound.muted?'Đã tắt âm thanh':'Đã bật âm thanh');});
 on('relief',()=>openStressRelief(modals,sound,()=>{const before=mission.mood;mission.mood=Math.min(100,mission.mood+15);return mission.mood-before;}));
 function setGuide(next:boolean){guide=next;const button=document.getElementById('guide')!;button.classList.toggle('active',next);button.setAttribute('aria-pressed',String(next));}
-on('guide',()=>{setGuide(!guide);hud.toast(guide?'Bám tuyến: giữ W / ↑, xe sẽ giúp bạn rẽ.':'Tự lái: A / D hoặc ← / → để rẽ.');});
+on('guide',()=>{setGuide(!guide);hud.toast(guide?(touchFirst?'Bám tuyến: giữ nút ĐẠP, xe sẽ giúp bạn rẽ.':'Bám tuyến: giữ W / ↑, xe sẽ giúp bạn rẽ.'):(touchFirst?'Tự lái: dùng nút ← / → để rẽ.':'Tự lái: A / D hoặc ← / → để rẽ.'));});
 on('reset',()=>{bike.reset();overview=false;hud.toast('Chiếc xe cam đã về nhà. Bắt đầu lại thật nhẹ nhàng.');});
 on('camera',toggleCamera);
 on('compass',()=>{if(!ready)return;overview=true;map.easeTo({bearing:0,pitch:35,zoom:17.8,duration:650});});
 on('help',()=>modals.open(`<div class="modal-kicker">HƯỚNG DẪN CHƠI</div><h2 id="modal-title">Cứ thong thả thôi.</h2><p><b>W / ↑</b> đạp xe · <b>S / ↓</b> phanh và lùi<br><b>A / D · ← / →</b> rẽ trái, phải<br><b>Shift</b> đạp nhanh · <b>Space</b> chuông xe<br><b>E</b> vào cửa hàng khi ở gần · <b>C</b> đổi góc nhìn</p><p><b>Bám tuyến</b> đang bật: chỉ cần giữ nút đạp, xe sẽ tự rẽ theo đường cam. Tắt để tự lái trên các đường phố đã có trên bản đồ. Trên điện thoại, giữ các nút mũi tên bên dưới.</p><p>Đến FamilyMart, bấm “Vào cửa hàng” và hoàn thành ba việc nhỏ. Sau đó tự do khám phá hoặc bỏ lại muộn phiền.</p><p>Dữ liệu đường phố và tòa nhà thật từ OpenStreetMap, mô hình và nhân vật cách điệu. Ảnh vệ tinh miễn phí từ GSI Nhật Bản; có thể không tải khi dịch vụ bận. Bản đầu tiên giới hạn quanh tuyến nhà — cửa hàng.</p>`));
-function toggleCamera(){if(!ready)return;overview=!overview;if(overview){const bounds=new LngLatBounds();route.forEach(p=>bounds.extend(toLngLat(p)));const vertical=Math.min(180,innerHeight*.2);map.fitBounds(bounds,{padding:{top:vertical,bottom:vertical,left:Math.min(innerWidth*.35,380),right:60},pitch:35,bearing:0,duration:800});}hud.toast(overview?'Góc nhìn toàn tuyến · Bấm C để bám theo xe':'Góc nhìn theo xe');}
+function toggleCamera(){if(!ready)return;overview=!overview;if(overview){const bounds=new LngLatBounds();route.forEach(p=>bounds.extend(toLngLat(p)));const vertical=Math.min(180,innerHeight*.2);map.fitBounds(bounds,{padding:{top:vertical,bottom:vertical,left:Math.min(innerWidth*.35,380),right:60},pitch:35,bearing:0,duration:800});}hud.toast(overview?(touchFirst?'Góc nhìn toàn tuyến · Chạm lại nút góc nhìn để bám theo xe':'Góc nhìn toàn tuyến · Bấm C để bám theo xe'):'Góc nhìn theo xe');}
 document.querySelectorAll<HTMLButtonElement>('[data-style]').forEach(button=>button.addEventListener('click',()=>{if(!ready)return;const mode=button.dataset.style as MapMode;setMapMode(map,mode);layer.setNight(mode==='night');document.querySelectorAll('[data-style]').forEach(el=>{el.classList.toggle('active',el===button);el.setAttribute('aria-pressed',String(el===button));});document.getElementById('gsi-credit')!.textContent=mode==='satellite'?'Ảnh hàng không © GSI Nhật Bản':'GSI';sound.click();if(mode==='satellite')hud.toast('Ảnh hàng không GSI Nhật Bản · cần kết nối mạng');}));
 map.on('dragstart',()=>{overview=true;});map.on('zoomstart',e=>{if(e.originalEvent)overview=true;});
 document.addEventListener('visibilitychange',()=>{viewPaused=document.hidden;last=performance.now();});

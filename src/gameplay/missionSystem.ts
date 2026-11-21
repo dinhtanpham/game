@@ -1,5 +1,11 @@
 import { FAMILY_MART } from '../config/locations';
 import { distance, toWorld, type Point } from '../engine/worldCoords';
+export function moodLabel(mood:number) {
+  if(mood>=90)return 'Nhẹ tênh, thảnh thơi';
+  if(mood>=70)return 'Lòng nhẹ, ngày vui';
+  if(mood>=50)return 'Hơi mệt một chút';
+  return 'Lòng đang hơi nặng';
+}
 export type Phase = 'ready' | 'commute' | 'shift' | 'free';
 export class MissionSystem {
   phase:Phase='ready';

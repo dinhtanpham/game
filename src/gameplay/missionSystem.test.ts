@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MissionSystem } from './missionSystem';
+import { MissionSystem, moodLabel } from './missionSystem';
 import { HOME, FAMILY_MART } from '../config/locations';
 import { toWorld } from '../engine/worldCoords';
 
@@ -20,4 +20,10 @@ test('leaving the store radius before starting a shift removes store access',()=
   mission.update(toWorld(HOME));assert.equal(mission.arrived,false);
   assert.equal(mission.enter(),false);assert.equal(mission.phase,'commute');
   mission.update(toWorld(FAMILY_MART));assert.equal(mission.enter(),true);
+});
+
+test('the mood title follows the mood value',()=>{
+  assert.equal(moodLabel(72),'Lòng nhẹ, ngày vui');
+  assert.equal(moodLabel(100),'Nhẹ tênh, thảnh thơi');
+  assert.equal(moodLabel(40),'Lòng đang hơi nặng');
 });

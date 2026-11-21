@@ -63,7 +63,7 @@ input.onInteract=interact;input.onBell=()=>{sound.bell();hud.toast('Kính coong!
 input.onCamera=toggleCamera;
 on('start',interact);on('bell',input.onBell);
 on('sound',()=>{sound.unlock();sound.muted=!sound.muted;document.getElementById('sound')!.textContent=sound.muted?'♪':'♫';document.getElementById('sound')!.setAttribute('aria-pressed',String(sound.muted));hud.toast(sound.muted?'Đã tắt âm thanh':'Đã bật âm thanh');});
-on('relief',()=>openStressRelief(modals,sound,()=>{mission.mood=Math.min(100,mission.mood+15);}));
+on('relief',()=>openStressRelief(modals,sound,()=>{const before=mission.mood;mission.mood=Math.min(100,mission.mood+15);return mission.mood-before;}));
 on('guide',()=>{guide=!guide;document.getElementById('guide')!.classList.toggle('active',guide);document.getElementById('guide')!.setAttribute('aria-pressed',String(guide));hud.toast(guide?'Bám tuyến: giữ W / ↑, xe sẽ giúp bạn rẽ.':'Tự lái: A / D hoặc ← / → để rẽ.');});
 on('reset',()=>{bike.reset();overview=false;hud.toast('Chiếc xe cam đã về nhà. Bắt đầu lại thật nhẹ nhàng.');});
 on('camera',toggleCamera);

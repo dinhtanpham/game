@@ -22,3 +22,14 @@ export function nearestOnLine(p: Point, line: Point[]) {
   }
   return best;
 }
+/** The point `ahead` meters further along `line` from the nearest projection of `p`. */
+export function pointAlong(p: Point, line: Point[], ahead: number): Point {
+  const near = nearestOnLine(p, line);
+  let from = near.point, left = ahead;
+  for (let i = near.index + 1; i < line.length; i++) {
+    const step = distance(from, line[i]);
+    if (step >= left) return { x: from.x + (line[i].x - from.x) * left / step, z: from.z + (line[i].z - from.z) * left / step };
+    left -= step; from = line[i];
+  }
+  return line[line.length - 1];
+}

@@ -64,6 +64,7 @@ function playOnigiri(stage:HTMLElement,fx:TaskFx,onDone:()=>void) {
     fx.click();picked=i;items.forEach((other,j)=>other.setAttribute('aria-pressed',String(j===i)));
     hint(stage,`Đang cầm onigiri ${kind(tray[i]).name}. Đặt vào kệ nào?`);
   }));
+  focusFirst(stage);
   stage.querySelectorAll<HTMLButtonElement>('[data-row]').forEach(row=>row.addEventListener('click',()=>{
     const rowId=row.dataset.row as OnigiriId;
     if(picked<0){hint(stage,'Chọn một onigiri trong khay trước nhé.','warn');nope(row);return;}

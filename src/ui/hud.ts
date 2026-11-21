@@ -38,8 +38,10 @@ export class HUD {
   ready(source:string) { const button=document.getElementById('start') as HTMLButtonElement;button.disabled=false;document.getElementById('start-label')!.textContent='Bắt đầu một ngày mới';document.getElementById('route-label')!.textContent=source==='live'?'Tuyến xe đạp · đường phố thực':source==='saved'?'Tuyến xe đạp đã lưu · đường phố thực':'Tuyến dự phòng · dịch vụ đang bận'; }
   update(speed:number,d:number,mission:MissionSystem) {
     document.getElementById('speed')!.textContent=String(Math.round(Math.abs(speed)*3.6));
-    document.getElementById('distance')!.textContent=String(Math.round(d));document.getElementById('store-label-distance')!.textContent=`${Math.round(d)} m`;
-    document.getElementById('eta')!.textContent=`~ ${Math.max(1,Math.ceil(d/220))}`;
+    if(mission.phase!=='free'){
+      document.getElementById('distance')!.textContent=String(Math.round(d));document.getElementById('store-label-distance')!.textContent=`${Math.round(d)} m`;
+      document.getElementById('eta')!.textContent=`~ ${Math.max(1,Math.ceil(d/220))}`;
+    }
     document.getElementById('mood-value')!.textContent=`${mission.mood}%`;
     document.getElementById('mood-bar')!.style.width=`${mission.mood}%`;
     document.getElementById('mood-title')!.textContent=moodLabel(mission.mood);
@@ -50,7 +52,7 @@ export class HUD {
     const label=document.getElementById('start-label')!;
     if(phase==='commute'){label.textContent='Đang đạp xe · Giữ W / ↑';document.getElementById('greeting')!.innerHTML='Một vòng phố nhỏ,<br>một ngày <span class="serif">mới.</span>';}
     if(phase==='shift'){label.textContent='Tiếp tục ca làm · E';document.getElementById('chapter-number')!.textContent='02';document.getElementById('chapter-title')!.textContent='CA LÀM NHỎ CỦA BẠN';document.getElementById('greeting')!.innerHTML='Chào mừng về,<br><span class="serif">FamilyMart.</span>';}
-    if(phase==='free'){label.textContent='Ca làm đã xong · Xem thành quả';document.getElementById('chapter-number')!.textContent='03';document.getElementById('chapter-title')!.textContent='THẢNH THƠI KHÁM PHÁ';document.getElementById('greeting')!.innerHTML='Xong việc rồi,<br>mình <span class="serif">đi thôi.</span>';document.getElementById('intro')!.textContent='Cả phố nhỏ là của bạn. Tắt bám tuyến để tự do khám phá nhé.';}
+    if(phase==='free'){label.textContent='Ca làm đã xong · Xem thành quả';document.getElementById('chapter-number')!.textContent='03';document.getElementById('chapter-title')!.textContent='THẢNH THƠI KHÁM PHÁ';document.getElementById('greeting')!.innerHTML='Xong việc rồi,<br>mình <span class="serif">đi thôi.</span>';document.getElementById('intro')!.textContent='Cả phố nhỏ là của bạn. A / D hoặc ← / → để rẽ, đi đâu tùy thích.';}
     const count=phase==='free'?3:phase==='shift'?2:1;
     document.querySelectorAll('.mission-progress>span').forEach((el,i)=>el.classList.toggle('active',i<count));
   }

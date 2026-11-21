@@ -29,7 +29,8 @@ catch {document.getElementById('start-label')!.textContent='Trình duyệt cần
 const bike=new PlayerBike(), layer=new ThreeLayer();
 let ready=false,guide=true,overview=false,cameraBearing=CAMERA.bearing;
 // A map drag or pinch leaves follow mode until the rider next presses pedal or steer.
-let gestureOverview=false,wasRiding=false;
+const MOVE_KEYS=['KeyW','ArrowUp','KeyS','ArrowDown','KeyA','ArrowLeft','KeyD','ArrowRight'];
+let gestureOverview=false,heldMoves=0;
 let roads:Point[][]=[],route:Point[]=[],streets:StreetMap,traffic:TrafficManager;
 let last=performance.now(),lastHUD=0,viewPaused=false;
 modals.onOpen=()=>{input.enabled=false;input.keys.clear();bike.speed=0;};
@@ -124,9 +125,9 @@ function frame(now:number) {
       bike.update(step,input,streets,route,guide);traffic.update(step,bike.position);mission.update(bike.position);
       remaining-=step;
     }
-    const riding=input.throttle!==0||input.steer!==0;
-    if(gestureOverview&&riding&&!wasRiding){overview=false;gestureOverview=false;}
-    wasRiding=riding;
+    const held=input.enabled?MOVE_KEYS.filter(k=>input.keys.has(k)).length:0;
+    if(gestureOverview&&held>heldMoves){overview=false;gestureOverview=false;}
+    heldMoves=held;
     if(!overview){
       const heading=bike.heading*180/Math.PI;
       const delta=((heading-cameraBearing+540)%360)-180;cameraBearing+=delta*Math.min(1,dt*2.4);

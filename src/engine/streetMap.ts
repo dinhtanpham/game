@@ -56,12 +56,12 @@ export class StreetMap {
   buildingAt(p: Point) { return this.cell(this.buildings, p).find(polygon => insidePolygon(p, polygon)); }
 
   /** A move is allowed onto paved street, out of a building the bike already overlaps, but never into a building. */
-  canMove(from: Point, to: Point) {
+  canMove(from: Point, to: Point, guided = false) {
     const here = this.cell(this.segments, to).filter(s => project(to, s.a, s.b).distance <= s.reach);
     if (!here.length) return false;
-    if (here.some(s => s.guide)) return true;
-    const building = this.buildingAt(to);
-    return !building || building === this.buildingAt(from);
+    if (guided && here.some(s => s.guide)) return true;
+    const inside = this.cell(this.buildings, from).filter(polygon => insidePolygon(from, polygon));
+    return !this.cell(this.buildings, to).some(polygon => !inside.includes(polygon) && insidePolygon(to, polygon));
   }
 
   nearest(p: Point): Nearest {

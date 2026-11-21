@@ -1,6 +1,6 @@
 import type { LngLat } from '../config/locations';
 import { toWorld, type Point } from '../engine/worldCoords';
-import { StreetMap, type Street } from '../engine/streetMap';
+import { StreetMap, insidePolygon, type Street } from '../engine/streetMap';
 import { familyMartFootprint } from '../entities/familyMart';
 import type { WorldData } from './mapManager';
 export function streetsFrom(data:WorldData):Street[] {
@@ -12,6 +12,15 @@ export function buildingsFrom(data:WorldData):Point[][] {
 
 /** Streets the rider may use: the map's paved streets plus the assisted route, which also covers the home and store entrance connectors. */
 export function riderStreets(data:WorldData,route:Point[]):StreetMap {
-  // The route's final point is the centre of the store, so the override stops at its entrance.
-  return new StreetMap([...streetsFrom(data),{line:route,halfWidth:2},{line:route.slice(0,-1),halfWidth:2,guide:true}],[...buildingsFrom(data),familyMartFootprint()]);
+  const store=familyMartFootprint();
+  return new StreetMap([...streetsFrom(data),{line:route,halfWidth:2},{line:untilStore(route,store),halfWidth:2,guide:true}],[...buildingsFrom(data),store]);
+}
+
+/** The route ends at the centre of the store, so its building override stops where the final leg reaches the store's walls. */
+function untilStore(route:Point[],store:Point[]):Point[] {
+  const a=route[route.length-2],b=route[route.length-1],length=Math.hypot(b.x-a.x,b.z-a.z);
+  let d=length;
+  while(d>0&&insidePolygon({x:a.x+(b.x-a.x)*d/length,z:a.z+(b.z-a.z)*d/length},store))d-=0.25;
+  d=Math.max(0,d-4.5); // the corridor reaches 2 m + curb margin past its end
+  return [...route.slice(0,-1),{x:a.x+(b.x-a.x)*d/length,z:a.z+(b.z-a.z)*d/length}];
 }

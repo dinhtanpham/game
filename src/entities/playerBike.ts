@@ -69,16 +69,16 @@ export class PlayerBike {
       this.heading += Math.max(-2.5*dt,Math.min(2.5*dt,delta));
     }
     this.heading += input.steer * dt * (this.speed >= 0 ? 1 : -1) * Math.min(1.8,Math.abs(this.speed)*0.65);
-    this.move({ x:Math.sin(this.heading)*this.speed*dt, z:-Math.cos(this.heading)*this.speed*dt }, streets, dt);
+    this.move({ x:Math.sin(this.heading)*this.speed*dt, z:-Math.cos(this.heading)*this.speed*dt }, streets, dt, guide);
     this.group.position.set(this.position.x,0.2,this.position.z); this.group.rotation.y=-this.heading;
     this.group.rotation.z = -input.steer * Math.min(0.09,Math.abs(this.speed)*0.012);
     this.wheels.forEach(w=>w.rotation.x-=this.speed*dt/0.36);
     this.pedal.rotation.x = Math.sin(performance.now()*0.009)*Math.min(0.16,Math.abs(this.speed)*0.04);
   }
   /** Ride along the street, sliding along curbs and walls instead of passing through them. */
-  private move(step: Point, streets: StreetMap, dt: number) {
+  private move(step: Point, streets: StreetMap, dt: number, guided: boolean) {
     const from = this.position, to = { x:from.x+step.x, z:from.z+step.z };
-    if (streets.canMove(from,to)) { this.position = to; return; }
+    if (streets.canMove(from,to,guided)) { this.position = to; return; }
     const nearest = streets.nearest(from);
     if (!streets.onStreet(from)) {
       // Recover toward the nearest street if the bike is somehow off the map's streets.
@@ -94,7 +94,7 @@ export class PlayerBike {
       const reach = length*Math.max(0.35,Math.cos(a));
       return { x:from.x+Math.sin(base+a)*reach, z:from.z-Math.cos(base+a)*reach };
     });
-    const next = length < 1e-5 ? undefined : [slide,...fan].find(p=>streets.canMove(from,p));
+    const next = length < 1e-5 ? undefined : [slide,...fan].find(p=>streets.canMove(from,p,guided));
     if (!next) { this.speed *= Math.max(0,1-dt*9); return; }
     this.position = next;
     this.speed *= Math.max(0,1-dt*1.5);

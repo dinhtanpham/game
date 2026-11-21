@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { StreetMap } from './streetMap';
+import { StreetMap, insidePolygon } from './streetMap';
+import { familyMartFootprint } from '../entities/familyMart';
 import { PlayerBike } from '../entities/playerBike';
 import type { InputManager } from './inputManager';
 import { streetsFrom, buildingsFrom, riderStreets } from '../map/worldData';
@@ -57,13 +58,27 @@ test('every route source stays rideable end to end, even where its line clips a 
   for (const coordinates of [FALLBACK_ROUTE, [HOME, ...saved, FAMILY_MART]]) {
     const route = coordinates.map(toWorld), streets = riderStreets(data, route);
     let from = route[0];
-    for (let i = 1; i < route.length - 1; i++) {
+    const store = route[route.length - 1];
+    for (let i = 1; i < route.length; i++) {
       const a = route[i - 1], b = route[i], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.3);
       for (let k = 1; k <= n; k++) {
         const to = { x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n };
-        assert.ok(streets.canMove(from, to), `blocked on leg ${i}`);
+        if (i === route.length - 1 && !streets.canMove(from, to, true)) break;
+        assert.ok(streets.canMove(from, to, true), `blocked on leg ${i}`);
         from = to;
       }
     }
+    // The ride ends at the store's wall, well inside the 27 m arrival radius and outside the store itself.
+    assert.ok(Math.hypot(from.x - store.x, from.z - store.z) < 12, `stopped ${Math.hypot(from.x - store.x, from.z - store.z).toFixed(1)}m from the store`);
+    assert.ok(!insidePolygon(from, familyMartFootprint()));
   }
+});
+
+test('in free roam the route corridor does not let the bike ride through houses', () => {
+  const data = JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')) as WorldData;
+  const route = FALLBACK_ROUTE.map(toWorld), streets = riderStreets(data, route);
+  const a = route[1], b = route[2];
+  const blocked = Array.from({ length: 200 }, (_, k) => ({ x: a.x + (b.x - a.x) * k / 200, z: a.z + (b.z - a.z) * k / 200 }))
+    .some((p, k, all) => k > 0 && streets.canMove(all[k - 1], p, true) && !streets.canMove(all[k - 1], p, false));
+  assert.ok(blocked, 'a house on the fallback route stops a free-roaming bike');
 });

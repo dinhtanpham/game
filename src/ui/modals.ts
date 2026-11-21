@@ -13,7 +13,8 @@ export class Modals {
         const items=Array.from(this.root.querySelectorAll<HTMLElement>('button:not(:disabled),textarea,input,a[href]'));
         if(!items.length)return;
         const first=items[0],last=items[items.length-1];
-        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+        if(!this.root.contains(document.activeElement)){e.preventDefault();(e.shiftKey?last:first).focus();}
+        else if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
         else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
       }
     });
@@ -22,7 +23,7 @@ export class Modals {
     if(this.root.hidden)this.previousFocus=document.activeElement as HTMLElement;
     this.root.innerHTML=`<section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="close-modal icon-btn" aria-label="Đóng">×</button>${content}</section>`;
     this.root.hidden=false;this.onOpen();this.root.querySelector('.close-modal')!.addEventListener('click',()=>this.close());
-    this.root.querySelector<HTMLElement>('textarea, button:not(.close-modal)')?.focus();
+    (this.root.querySelector<HTMLElement>('textarea, button:not(.close-modal):not(:disabled)') || this.root.querySelector<HTMLElement>('.close-modal'))?.focus();
   }
   close() {this.root.hidden=true;this.onClose();this.previousFocus?.focus();}
 }

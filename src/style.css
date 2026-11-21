@@ -48,3 +48,18 @@
 #sound.muted{color:#b3b9a6}.bell-btn svg{margin-bottom:1px}
 [data-theme=night] .map-style.active{color:#eef2e3}[data-theme=night] .map-style{color:#a9b7a6}.bottom-bar .attribution{font-size:8px;color:#5f6b57;background:var(--paper);padding:4px 9px;border-radius:10px;white-space:nowrap}[data-theme=night] .bottom-bar .attribution{color:#d4ddc8}
 :root[data-phase=free] .journey-metrics,:root[data-phase=free] #store-label-distance,:root[data-phase=free] #guide,:root[data-phase=free] .ride-dock .dock-divider{display:none}
+.topbar,.journey-panel,.map-tools,.camera-tools,.mood-card,.mini-map,.ride-dock,.touch-controls,.bottom-bar,#toast{z-index:2}.place-label{z-index:1}
+@media(max-width:800px) and (max-height:760px) and (orientation:portrait){:root:not([data-phase]) :is(.journey-metrics,.route-status){display:none}.destination{margin:10px 0 12px}.mood-card,.mini-map{bottom:180px}}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  .topbar{top:max(10px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right))}.location-chip,.mood-card,.mini-map{display:none}
+  .brand-symbol{font-size:34px}.brand strong{font-size:14px}.brand small{font-size:6px}.icon-btn{width:33px;height:33px;font-size:16px}
+  .map-tools{top:max(12px,env(safe-area-inset-top));right:calc(max(16px,env(safe-area-inset-right)) + 84px);padding:3px;gap:1px}.map-style{font-size:0;padding:6px 7px}.map-style>span{font-size:15px;margin:0}
+  .journey-panel{top:62px;left:max(16px,env(safe-area-inset-left));width:230px;padding:13px 14px;border-radius:12px}.journey-panel :is(.eyebrow,.intro,.route-status,.mission-progress,.destination){display:none}:root:not([data-phase]) .journey-panel .journey-metrics{display:none}:root:not([data-phase]) .journey-panel h1{display:block}
+  h1{font-size:18px;line-height:1.3;margin:0 0 10px}.chapter{font-size:6px;margin-bottom:10px}.primary{font-size:10px;padding:10px 12px;border-radius:7px}.primary>span:last-child{font-size:15px}
+  .camera-tools{top:62px;right:max(16px,env(safe-area-inset-right));gap:8px}.camera-tools .icon-btn{width:33px;height:33px;font-size:18px}
+  .touch-controls{bottom:max(14px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right))}
+  .touch-controls button{width:56px;height:56px;font-size:24px}.touch-controls .pedal{width:66px;height:66px}.touch-controls .brake{width:46px;height:46px;font-size:20px}
+  .ride-dock{bottom:max(12px,env(safe-area-inset-bottom));left:50%;padding:8px 12px;gap:10px;border-radius:12px}.bike-dock-icon{width:28px}.speed strong{font-size:22px}.dock-divider{height:24px}
+  .bottom-bar{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px);left:auto;right:max(16px,env(safe-area-inset-right));font-size:6px}.bottom-bar>span:first-child,.keyboard-help{display:none}
+  #toast{top:62px;max-width:min(380px,46%);font-size:10px;padding:9px 14px}
+}

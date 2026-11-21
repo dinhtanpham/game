@@ -14,5 +14,17 @@ export class SoundManager {
   chime() { this.unlock(); [740,587,440,587,659,880,659,740,659,440,587].forEach((n,i) => this.tone(n,i*0.17,0.5)); }
   success() { this.unlock(); [523,659,784,1047].forEach((n,i) => this.tone(n,i*0.1,0.35)); }
   click() { this.unlock(); this.tone(800,0,0.08,'sine',0.06); }
-  shred() { this.unlock(); for (let i=0; i<16; i++) this.tone(100+Math.random()*160,i*0.045,0.07,'sawtooth',0.025); }
+  shred() {
+    this.unlock();
+    if (this.muted || !this.context) return;
+    // Paper-like: band-passed noise chopped into short tears over a low motor hum.
+    const ctx = this.context, t = ctx.currentTime, duration = 0.8, length = Math.floor(ctx.sampleRate * duration);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) { const s = i / ctx.sampleRate; data[i] = (Math.random() * 2 - 1) * (0.55 + 0.45 * Math.sin(s * 2 * Math.PI * 23)) * Math.min(1, (duration - s) * 5); }
+    const noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), envelope = ctx.createGain();
+    noise.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = 2200; filter.Q.value = 0.7;
+    envelope.gain.setValueAtTime(0, t); envelope.gain.linearRampToValueAtTime(0.22, t + 0.03); envelope.gain.setValueAtTime(0.22, t + duration - 0.2); envelope.gain.linearRampToValueAtTime(0, t + duration);
+    noise.connect(filter); filter.connect(envelope); envelope.connect(ctx.destination); noise.start(t); noise.stop(t + duration);
+    this.tone(95, 0, duration, 'triangle', 0.05);
+  }
 }

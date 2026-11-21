@@ -35,3 +35,4 @@
   .pedal small{font-size:8px;letter-spacing:1px}
   .mood-card,.mini-map{bottom:225px}
 }
+.modal .privacy-note.hint{color:#c9733f}.modal .mood-gain{display:inline-block;margin:0 0 18px;padding:6px 12px;border-radius:999px;background:#eef1e4;color:#6f845d;font-size:9px;letter-spacing:.4px}[data-theme=night] .modal .mood-gain{background:#3e5650;color:#c6d6b4}

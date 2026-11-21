@@ -1,4 +1,4 @@
-import type { MissionSystem } from '../gameplay/missionSystem';
+import { moodLabel, type MissionSystem } from '../gameplay/missionSystem';
 import type { Point } from '../engine/worldCoords';
 const bikeIcon=`<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="22" r="8"/><circle cx="38" cy="22" r="8"/><path d="m10 22 9-16 10 16H10m9-16h15l4 16M16 3h7m7-2h6l-2 5"/></svg>`;
 export class HUD {
@@ -38,6 +38,7 @@ export class HUD {
     document.getElementById('eta')!.textContent=`~ ${Math.max(1,Math.ceil(d/220))}`;
     document.getElementById('mood-value')!.textContent=`${mission.mood}%`;
     document.getElementById('mood-bar')!.style.width=`${mission.mood}%`;
+    document.getElementById('mood-title')!.textContent=moodLabel(mission.mood);
     if(mission.phase==='commute')document.getElementById('start-label')!.textContent=mission.arrived?'Vào cửa hàng · E':'Đang đạp xe · Giữ W / ↑';
   }
   phase(phase:string) {

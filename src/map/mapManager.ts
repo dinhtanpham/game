@@ -1,10 +1,13 @@
 import * as maplibregl from 'maplibre-gl';
 import { type StyleSpecification, type GeoJSONSource } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { HOME, BOUNDS, CAMERA, type LngLat } from '../config/locations';
 import { toWorld, type Point } from '../engine/worldCoords';
 export type MapMode = 'morning' | 'night' | 'satellite';
 export interface WorldData { type:'FeatureCollection'; features: GeoJSON.Feature[] }
 export function createMap() {
+  // Vite prebundling relocates the library: keep the ESM worker URL explicit.
+  maplibregl.setWorkerUrl(workerUrl);
   const style: StyleSpecification = {
     version:8, sources:{}, layers:[{id:'ground',type:'background',paint:{'background-color':'#e5e9dc'}}],
     light:{anchor:'viewport',color:'#fff5d7',intensity:0.38,position:[1.5,205,45]}

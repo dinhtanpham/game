@@ -1,4 +1,5 @@
-import maplibregl, { type StyleSpecification, type GeoJSONSource } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import { type StyleSpecification, type GeoJSONSource } from 'maplibre-gl';
 import { HOME, BOUNDS, CAMERA, type LngLat } from '../config/locations';
 import { toWorld, type Point } from '../engine/worldCoords';
 export type MapMode = 'morning' | 'night' | 'satellite';

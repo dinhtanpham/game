@@ -28,6 +28,8 @@ try { map=createMap(); }
 catch {document.getElementById('start-label')!.textContent='Trình duyệt cần hỗ trợ WebGL';hud.toast('Hãy bật tăng tốc đồ họa hoặc mở bằng Chrome / Safari mới hơn.');throw new Error('WebGL unavailable');}
 const bike=new PlayerBike(), layer=new ThreeLayer();
 let ready=false,guide=true,overview=false,cameraBearing=CAMERA.bearing;
+// A map drag or pinch leaves follow mode until the rider next presses pedal or steer.
+let gestureOverview=false,wasRiding=false;
 let roads:Point[][]=[],route:Point[]=[],streets:StreetMap,traffic:TrafficManager;
 let last=performance.now(),lastHUD=0,viewPaused=false;
 modals.onOpen=()=>{input.enabled=false;input.keys.clear();bike.speed=0;};
@@ -71,11 +73,11 @@ function setGuide(next:boolean){guide=next;const button=document.getElementById(
 on('guide',()=>{setGuide(!guide);hud.toast(guide?(touchFirst?'Bám tuyến: giữ nút ĐẠP, xe sẽ giúp bạn rẽ.':'Bám tuyến: giữ W / ↑, xe sẽ giúp bạn rẽ.'):(touchFirst?'Tự lái: dùng nút ← / → để rẽ.':'Tự lái: A / D hoặc ← / → để rẽ.'));});
 on('reset',()=>{bike.reset();overview=false;hud.toast('Chiếc xe cam đã về nhà. Bắt đầu lại thật nhẹ nhàng.');});
 on('camera',toggleCamera);
-on('compass',()=>{if(!ready)return;overview=true;map.easeTo({bearing:0,pitch:35,zoom:17.8,duration:650});});
+on('compass',()=>{if(!ready)return;overview=true;gestureOverview=false;map.easeTo({bearing:0,pitch:35,zoom:17.8,duration:650});});
 on('help',()=>modals.open(`<div class="modal-kicker">HƯỚNG DẪN CHƠI</div><h2 id="modal-title">Cứ thong thả thôi.</h2><p><b>W / ↑</b> đạp xe · <b>S / ↓</b> phanh và lùi<br><b>A / D · ← / →</b> rẽ trái, phải<br><b>Shift</b> đạp nhanh · <b>Space</b> chuông xe<br><b>E</b> vào cửa hàng khi ở gần · <b>C</b> đổi góc nhìn</p><p><b>Bám tuyến</b> đang bật: chỉ cần giữ nút đạp, xe sẽ tự rẽ theo đường cam. Tắt để tự lái trên các đường phố đã có trên bản đồ. Trên điện thoại, giữ các nút mũi tên bên dưới.</p><p>Đến FamilyMart, bấm “Vào cửa hàng” và hoàn thành ba việc nhỏ. Sau đó tự do khám phá hoặc bỏ lại muộn phiền.</p><p>Dữ liệu đường phố và tòa nhà thật từ OpenStreetMap, mô hình và nhân vật cách điệu. Ảnh vệ tinh miễn phí từ GSI Nhật Bản; có thể không tải khi dịch vụ bận. Bản đầu tiên giới hạn quanh tuyến nhà — cửa hàng.</p>`));
-function toggleCamera(){if(!ready)return;overview=!overview;if(overview){const bounds=new LngLatBounds();route.forEach(p=>bounds.extend(toLngLat(p)));const vertical=Math.min(180,innerHeight*.2);map.fitBounds(bounds,{padding:{top:vertical,bottom:vertical,left:Math.min(innerWidth*.35,380),right:60},pitch:35,bearing:0,duration:800});}hud.toast(overview?(touchFirst?'Góc nhìn toàn tuyến · Chạm lại nút góc nhìn để bám theo xe':'Góc nhìn toàn tuyến · Bấm C để bám theo xe'):'Góc nhìn theo xe');}
+function toggleCamera(){if(!ready)return;overview=!overview;gestureOverview=false;if(overview){const bounds=new LngLatBounds();route.forEach(p=>bounds.extend(toLngLat(p)));const vertical=Math.min(180,innerHeight*.2);map.fitBounds(bounds,{padding:{top:vertical,bottom:vertical,left:Math.min(innerWidth*.35,380),right:60},pitch:35,bearing:0,duration:800});}hud.toast(overview?(touchFirst?'Góc nhìn toàn tuyến · Chạm lại nút góc nhìn để bám theo xe':'Góc nhìn toàn tuyến · Bấm C để bám theo xe'):'Góc nhìn theo xe');}
 document.querySelectorAll<HTMLButtonElement>('[data-style]').forEach(button=>button.addEventListener('click',()=>{if(!ready)return;const mode=button.dataset.style as MapMode;setMapMode(map,mode);layer.setNight(mode==='night');document.querySelectorAll('[data-style]').forEach(el=>{el.classList.toggle('active',el===button);el.setAttribute('aria-pressed',String(el===button));});document.getElementById('gsi-credit')!.textContent=mode==='satellite'?'Ảnh hàng không © GSI Nhật Bản':'GSI';sound.click();if(mode==='satellite')hud.toast('Ảnh hàng không GSI Nhật Bản · cần kết nối mạng');}));
-map.on('dragstart',()=>{overview=true;});map.on('zoomstart',e=>{if(e.originalEvent)overview=true;});
+map.on('dragstart',()=>{overview=true;gestureOverview=true;});map.on('zoomstart',e=>{if(e.originalEvent){overview=true;gestureOverview=true;}});
 document.addEventListener('visibilitychange',()=>{viewPaused=document.hidden;last=performance.now();});
 let lastMapError=0;
 map.on('error',()=>{if(performance.now()-lastMapError>8000){lastMapError=performance.now();hud.toast('Một lớp bản đồ chưa tải được. Bạn vẫn có thể đạp xe trên bản đồ có sẵn.');}});
@@ -122,6 +124,9 @@ function frame(now:number) {
       bike.update(step,input,streets,route,guide);traffic.update(step,bike.position);mission.update(bike.position);
       remaining-=step;
     }
+    const riding=input.throttle!==0||input.steer!==0;
+    if(gestureOverview&&riding&&!wasRiding){overview=false;gestureOverview=false;}
+    wasRiding=riding;
     if(!overview){
       const heading=bike.heading*180/Math.PI;
       const delta=((heading-cameraBearing+540)%360)-180;cameraBearing+=delta*Math.min(1,dt*2.4);

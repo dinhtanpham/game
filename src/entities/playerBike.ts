@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toWorld, nearestOnLine, pointAlong, distance, type Point } from '../engine/worldCoords';
+import type { StreetMap } from '../engine/streetMap';
 import { HOME } from '../config/locations';
 import type { InputManager } from '../engine/inputManager';
 export function box(parent: THREE.Object3D, size: number[], position: number[], color: string | number, radius = 0) {
@@ -56,7 +57,7 @@ export class PlayerBike {
     this.group.add(this.pedal); this.group.scale.setScalar(1.55);
     const halo = new THREE.Mesh(new THREE.RingGeometry(1.7,1.9,48),new THREE.MeshBasicMaterial({color:'#ef9557',transparent:true,opacity:0.55,side:THREE.DoubleSide})); halo.rotation.x=-Math.PI/2;halo.position.y=0.06;this.group.add(halo);
   }
-  update(dt: number, input: InputManager, roads: Point[][], route: Point[], guide: boolean) {
+  update(dt: number, input: InputManager, streets: StreetMap, route: Point[], guide: boolean) {
     const target = input.throttle * (input.sprint ? 8.5 : 5.5);
     this.speed += (target - this.speed) * Math.min(1, dt * (input.throttle ? 2.2 : 3));
     if (guide && Math.abs(this.speed)>0.05 && !input.steer) {
@@ -68,16 +69,39 @@ export class PlayerBike {
       this.heading += Math.max(-2.5*dt,Math.min(2.5*dt,delta));
     }
     this.heading += input.steer * dt * (this.speed >= 0 ? 1 : -1) * Math.min(1.8,Math.abs(this.speed)*0.65);
-    const proposed = { x:this.position.x+Math.sin(this.heading)*this.speed*dt, z:this.position.z-Math.cos(this.heading)*this.speed*dt };
-    // Keep the bike on mapped streets, without teleporting it to remote segments.
-    let closest = nearestOnLine(proposed,route);
-    for(const road of roads) {const p=nearestOnLine(proposed,road);if(p.distance<closest.distance)closest=p;}
-    if (closest.distance < 7 || distance(this.position,proposed)===0) this.position=proposed;
-    else { this.speed *= Math.max(0,1-dt*7); if(closest.distance<10){this.position.x+=(closest.point.x-this.position.x)*dt;this.position.z+=(closest.point.z-this.position.z)*dt;} }
+    this.move({ x:Math.sin(this.heading)*this.speed*dt, z:-Math.cos(this.heading)*this.speed*dt }, streets, dt, guide);
     this.group.position.set(this.position.x,0.2,this.position.z); this.group.rotation.y=-this.heading;
     this.group.rotation.z = -input.steer * Math.min(0.09,Math.abs(this.speed)*0.012);
     this.wheels.forEach(w=>w.rotation.x-=this.speed*dt/0.36);
     this.pedal.rotation.x = Math.sin(performance.now()*0.009)*Math.min(0.16,Math.abs(this.speed)*0.04);
+  }
+  /** Ride along the street, sliding along curbs and walls instead of passing through them. */
+  private move(step: Point, streets: StreetMap, dt: number, guided: boolean) {
+    const from = this.position, to = { x:from.x+step.x, z:from.z+step.z };
+    if (streets.canMove(from,to,guided)) { this.position = to; return; }
+    const nearest = streets.nearest(from);
+    if (!streets.onStreet(from)) {
+      // Recover toward the nearest street if the bike is somehow off the map's streets.
+      this.speed *= Math.max(0,1-dt*7);
+      this.position = { x:from.x+(nearest.point.x-from.x)*Math.min(1,dt*2), z:from.z+(nearest.point.z-from.z)*Math.min(1,dt*2) };
+      return;
+    }
+    const along = step.x*nearest.tangent.x+step.z*nearest.tangent.z;
+    const slide = { x:from.x+nearest.tangent.x*along, z:from.z+nearest.tangent.z*along };
+    // Otherwise glance off the wall or corner: try headings fanning out from the blocked one.
+    const length = Math.hypot(step.x,step.z), base = Math.atan2(step.x,-step.z);
+    const fan = [0.3,0.6,0.9,1.2,1.5,1.8].flatMap(a=>[a,-a]).map(a=>{
+      const reach = length*Math.max(0.35,Math.cos(a));
+      return { x:from.x+Math.sin(base+a)*reach, z:from.z-Math.cos(base+a)*reach };
+    });
+    const next = length < 1e-5 ? undefined : [slide,...fan].find(p=>streets.canMove(from,p,guided));
+    if (!next) { this.speed *= Math.max(0,1-dt*9); return; }
+    this.position = next;
+    this.speed *= Math.max(0,1-dt*1.5);
+    // Turn the bike toward where it actually went instead of grinding against the wall.
+    const moved = Math.atan2(next.x-from.x,-(next.z-from.z)) + (this.speed < 0 ? Math.PI : 0);
+    const delta = Math.atan2(Math.sin(moved-this.heading),Math.cos(moved-this.heading));
+    this.heading += delta*Math.min(1,dt*3);
   }
   reset() { this.position=toWorld(HOME);this.speed=0;this.heading=2.3; }
 }

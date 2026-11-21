@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { box } from './playerBike';
 import { FAMILY_MART } from '../config/locations';
-import { toWorld } from '../engine/worldCoords';
+import { toWorld, type Point } from '../engine/worldCoords';
 export function makeFamilyMart() {
   const group = new THREE.Group(), p = toWorld(FAMILY_MART);
   group.position.set(p.x,0,p.z);
@@ -21,4 +21,9 @@ export function makeFamilyMart() {
   box(group,[1.2,2.3,0.8],[7,1.15,6.4],'#e87964');
   const ring=new THREE.Mesh(new THREE.RingGeometry(9,9.35,64),new THREE.MeshBasicMaterial({color:'#71b895',side:THREE.DoubleSide,transparent:true,opacity:0.75}));ring.rotation.x=-Math.PI/2;ring.position.set(0,0.18,10);group.add(ring);
   return group;
+}
+/** Footprint of the hero store body, so riders stop at its walls instead of riding through them. */
+export function familyMartFootprint(): Point[] {
+  const p = toWorld(FAMILY_MART);
+  return [[-8,-5.5],[8,-5.5],[8,5.5],[-8,5.5]].map(([x,z])=>({x:p.x+x,z:p.z+z}));
 }

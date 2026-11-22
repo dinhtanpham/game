@@ -9,7 +9,7 @@ export const district = {
   city: 'Kadoma, Osaka',
   japanese: '古川町',
   origin: [135.5986938, 34.7442579] as LngLat,
-  bounds: [toWorld([135.5925, 34.7455]), toWorld([135.6002, 34.7395])],
+  bounds: [toWorld([135.5885, 34.7462]), toWorld([135.6032, 34.7360])],
   dataUrl: '/data/kadoma.geojson',
   landmarks: [
     { name: 'FamilyMart', point: toWorld(FAMILY_MART) },
@@ -35,8 +35,16 @@ export function parseDistrict(data: WorldData) {
   const buildings: Footprint[] = [];
   const parks: Point[][][] = [];
   const waterways: Point[][] = [];
+  const rails: Point[][] = [];
+  const signals: Point[] = [];
+  const shops: { name: string; point: Point }[] = [];
   for (const { geometry, properties } of data.features) {
     if (!geometry) continue;
+    if (geometry.type === 'Point') {
+      const point = toWorld(geometry.coordinates as LngLat);
+      if (properties?.kind === 'signal') signals.push(point);
+      if (properties?.kind === 'shop') shops.push({ name: String(properties.name), point });
+    }
     if (geometry.type === 'LineString') {
       const line = geometry.coordinates.map(point => toWorld(point as LngLat));
       if (line.length < 2) continue;
@@ -48,6 +56,7 @@ export function parseDistrict(data: WorldData) {
         bridge: properties.bridge === true,
       });
       if (properties?.kind === 'water') waterways.push(line);
+      if (properties?.kind === 'rail') rails.push(line);
     }
     if (geometry.type === 'Polygon') {
       const rings = geometry.coordinates.map(ring => {
@@ -64,7 +73,7 @@ export function parseDistrict(data: WorldData) {
       if (properties?.kind === 'park') parks.push(rings);
     }
   }
-  return { roads, buildings, parks, waterways };
+  return { roads, buildings, parks, waterways, rails, signals, shops };
 }
 
 export async function loadDistrict() {

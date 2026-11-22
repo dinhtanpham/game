@@ -1,7 +1,7 @@
 """Convert the OSM API snapshot into small, attributed, offline-friendly GeoJSON.
 
 Source: https://api.openstreetmap.org/api/0.6/map
-BBox: 135.5925,34.7395,135.6002,34.7455. OSM data is licensed ODbL 1.0.
+BBox: 135.5885,34.7360,135.6032,34.7462. OSM data is licensed ODbL 1.0.
 Usage: python3 scripts/import-osm.py public/data/osm.xml
 """
 import json
@@ -13,6 +13,14 @@ root = ET.parse(sys.argv[1]).getroot()
 nodes = {n.attrib['id']: [round(float(n.attrib['lon']), 7), round(float(n.attrib['lat']), 7)] for n in root.findall('node')}
 features = []
 colors = ['#dedfd3', '#e8e4d6', '#d4dccb', '#d7dfd9', '#e4dacb', '#e6dfd7', '#cbd6ce']
+for node in root.findall('node'):
+    tags = {t.attrib['k']: t.attrib['v'] for t in node.findall('tag')}
+    kind = 'signal' if tags.get('highway') == 'traffic_signals' else 'shop' if tags.get('name') and ('shop' in tags or 'amenity' in tags) else ''
+    if kind:
+        props = {'kind': kind}
+        if kind == 'shop':
+            props['name'] = tags['name']
+        features.append({'type': 'Feature', 'properties': props, 'geometry': {'type': 'Point', 'coordinates': nodes[node.attrib['id']]}})
 for way in root.findall('way'):
     tags = {t.attrib['k']: t.attrib['v'] for t in way.findall('tag')}
     coords = [nodes[n.attrib['ref']] for n in way.findall('nd') if n.attrib['ref'] in nodes]
@@ -42,6 +50,8 @@ for way in root.findall('way'):
         geometry = {'type': 'Polygon', 'coordinates': [coords]}
     elif 'waterway' in tags:
         props = {'kind': 'water'}
+    elif tags.get('railway') == 'rail':
+        props = {'kind': 'rail'}
     elif tags.get('leisure') == 'park' and len(coords) >= 4 and coords[0] == coords[-1]:
         props = {'kind': 'park'}
         geometry = {'type': 'Polygon', 'coordinates': [coords]}

@@ -4,7 +4,7 @@ import { district, roadClass, type DistrictData } from './district';
 export class Minimap {
   private map = document.createElement('canvas');
   private ctx: CanvasRenderingContext2D;
-  private scale = 3;
+  private scale = 2;
   private inset = 240;
   private diameter = 336;
   private last: Point = { x: Infinity, z: Infinity };

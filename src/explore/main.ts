@@ -139,19 +139,20 @@ async function explore() {
     // Trace the real footprint walls behind the character. Pull in immediately and ease out as space opens up.
     anchor.set(follow.x, 1.32, follow.z);
     desired.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-    let reach = 4.6;
+    let reach = 4.6, overVehicle = false;
     for (let d = 0.25; d < 4.61; d += 0.19) {
       eye.copy(anchor).addScaledVector(desired, d);
       if (walkable.blockedByWall({ x: eye.x, z: eye.z }, 0.25, eye.y - 0.09)) {
         reach = Math.max(0.24, d - 0.23);
         break;
       }
+      overVehicle ||= traffic.blocks({ x: eye.x, z: eye.z }, 0.35);
     }
     cameraDistance = Math.min(reach, damp(cameraDistance, reach, 4, dt));
     camera.position.copy(anchor).addScaledVector(desired, cameraDistance);
-    // Vehicles come and go behind her, so the camera rises over their roofs instead of closing in on her.
-    const inVehicle = traffic.blocks({ x: camera.position.x, z: camera.position.z }, 0.6);
-    cameraLift = damp(cameraLift, inVehicle ? Math.max(0, 3.5 - camera.position.y) : 0, inVehicle ? 9 : 4, dt);
+    // Vehicles come and go behind her, so the camera rises to see over one anywhere between it and her
+    // instead of closing in on her.
+    cameraLift = damp(cameraLift, overVehicle ? Math.max(0, 4.2 - camera.position.y) : 0, overVehicle ? 9 : 4, dt);
     camera.position.y += cameraLift;
     look.set(follow.x + Math.sin(yaw) * 3.6, 1.14 - pitch * 0.48, follow.z - Math.cos(yaw) * 3.6);
     camera.lookAt(look);

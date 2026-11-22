@@ -141,7 +141,7 @@ async function explore() {
     let reach = 4.6;
     for (let d = 0.25; d < 4.61; d += 0.19) {
       eye.copy(anchor).addScaledVector(desired, d);
-      if (walkable.blockedByWall({ x: eye.x, z: eye.z }, 0.25, eye.y - 0.09)) {
+      if (walkable.blockedByWall({ x: eye.x, z: eye.z }, 0.25, eye.y - 0.09) || eye.y < 2.3 && traffic.blocks({ x: eye.x, z: eye.z }, 0.35)) {
         reach = Math.max(0.24, d - 0.23);
         break;
       }

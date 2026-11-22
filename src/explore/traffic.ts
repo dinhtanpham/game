@@ -270,7 +270,10 @@ export class Traffic {
           const gap = x * d.x + z * d.z - reach - clearance;
           return gap > -clearance - reach && gap < range && Math.abs(x * d.z - z * d.x) < half ? Math.max(0, gap) : Infinity;
         };
-        for (const person of people) limit = Math.min(limit, ahead(person, 12, 1.6, kind.width / 2 + 0.75) * 1.3);
+        // Brake hard enough to stop short of anyone in the lane.
+        let hazard = Infinity;
+        for (const person of people) hazard = Math.min(hazard, ahead(person, 18, 1.6, kind.width / 2 + 0.75));
+        limit = Math.min(limit, Math.sqrt(11 * hazard));
         let queued = false;
         if (vehicle.ghost <= 0) for (const other of this.vehicles) {
           if (other === vehicle || other.direction.x * d.x + other.direction.z * d.z < -0.35) continue;
@@ -284,7 +287,7 @@ export class Traffic {
         vehicle.stuck = queued && vehicle.speed < 0.3 ? vehicle.stuck + dt : 0;
         if (vehicle.stuck > 5) { vehicle.ghost = 3; vehicle.stuck = 0; }
         vehicle.ghost -= dt;
-        vehicle.speed += THREE.MathUtils.clamp(limit - vehicle.speed, -9 * dt, 2.1 * dt);
+        vehicle.speed += THREE.MathUtils.clamp(limit - vehicle.speed, (hazard < 18 ? -14 : -9) * dt, 2.1 * dt);
         vehicle.along += vehicle.speed * dt;
         if (vehicle.along >= leg.edge.length && vehicle.next) {
           vehicle.along -= leg.edge.length;

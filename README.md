@@ -1,6 +1,6 @@
 # Kadoma Stories
 
-A Vietnamese-language 3D game set on real streets in Furukawachō, Kadoma, Osaka. The default mode is third-person walking exploration. Orange Mamachari, the bicycle game, is available at `/?mode=bike`. Built with strict TypeScript, Vite, three.js and MapLibre GL JS. No API keys or paid map services are required.
+A Vietnamese-language 3D game set on real streets around the FamilyMart in Suehirochō, near Furukawabashi Station in Kadoma, Osaka. The default mode is third-person walking exploration. Orange Mamachari, the bicycle game, is available at `/?mode=bike`. Built with strict TypeScript, Vite, three.js and MapLibre GL JS. No API keys or paid map services are required.
 
 ## Run
 
@@ -22,8 +22,9 @@ The production build is the static `dist/` directory. Deploy it to any static ho
 
 - Use **W / A / S / D** or the arrow keys to walk. Hold **Shift** to run and drag to orbit the camera.
 - On touch screens, use the joystick on the left, hold **Chạy** to run and drag the scene to orbit.
-- Press **R** or use the reset button to return to the starting street. The north-up minimap shows your heading and live coordinates.
-- The street layout, building footprints, parks and waterways come from the local OpenStreetMap snapshot. Façades, roof shapes, paving, utilities and pedestrian appearance are generated for the scene. Pedestrians walk on paths or along street edges. The scene is limited to the snapshot around Furukawachō.
+- Press **E** or the bicycle button to ride the orange mamachari; on foot she pushes it alongside. Its front basket is bent and held together with zip ties.
+- Press **R** or use the reset button to return to the FamilyMart forecourt. The north-up minimap shows your heading and live coordinates.
+- The street layout, building footprints, parks and waterways come from the local OpenStreetMap snapshot. Railway lines, traffic signals and shop names come from the same snapshot. Façades, roof shapes, paving, utilities, the FamilyMart forecourt, vehicles and pedestrian appearance are generated for the scene. Pedestrians walk on paths or along street edges, cars keep left and stop at signals, and Keihan trains pass on the viaduct. The scene is limited to the snapshot around Suehirochō and Furukawachō.
 
 ## Orange Mamachari
 

@@ -72,7 +72,7 @@ async function explore() {
   const follow = new THREE.Vector3(), anchor = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
   const desired = new THREE.Vector3();
   let point = { ...walkable.spawn }, vx = 0, vz = 0, yaw = walkable.facing, pitch = 0.19;
-  let cameraDistance = 4.6, elapsed = 0;
+  let cameraDistance = 4.6, cameraLift = 0, elapsed = 0;
   const input = new WalkInput(view, hud.joystick, hud.sprint, hud.dialog, reset);
   hud.reset.addEventListener('click', reset);
   function reset() {
@@ -83,6 +83,7 @@ async function explore() {
     pitch = input.pitch = 0.19;
     follow.set(point.x, 1.29, point.z);
     cameraDistance = 4.6;
+    cameraLift = 0;
   }
   reset();
 
@@ -141,13 +142,17 @@ async function explore() {
     let reach = 4.6;
     for (let d = 0.25; d < 4.61; d += 0.19) {
       eye.copy(anchor).addScaledVector(desired, d);
-      if (walkable.blockedByWall({ x: eye.x, z: eye.z }, 0.25, eye.y - 0.09) || eye.y < 2.3 && traffic.blocks({ x: eye.x, z: eye.z }, 0.35)) {
+      if (walkable.blockedByWall({ x: eye.x, z: eye.z }, 0.25, eye.y - 0.09)) {
         reach = Math.max(0.24, d - 0.23);
         break;
       }
     }
     cameraDistance = Math.min(reach, damp(cameraDistance, reach, 4, dt));
     camera.position.copy(anchor).addScaledVector(desired, cameraDistance);
+    // Vehicles come and go behind her, so the camera rises over their roofs instead of closing in on her.
+    const inVehicle = traffic.blocks({ x: camera.position.x, z: camera.position.z }, 0.6);
+    cameraLift = damp(cameraLift, inVehicle ? Math.max(0, 3.5 - camera.position.y) : 0, inVehicle ? 9 : 4, dt);
+    camera.position.y += cameraLift;
     look.set(follow.x + Math.sin(yaw) * 3.6, 1.14 - pitch * 0.48, follow.z - Math.cos(yaw) * 3.6);
     camera.lookAt(look);
     sky.position.copy(camera.position);

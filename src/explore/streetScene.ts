@@ -13,8 +13,10 @@ const TILE = 64;
 export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {
   const asphalt = grain(201, 219, 64);
   const concrete = grain(427, 231, 40);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3500, 3500), new THREE.MeshLambertMaterial({
-    color: '#b4ac98', map: concrete.clone(),
+  // Paving lies only centimetres above the ground. Two 3.5 km triangles lose that much depth precision on some
+  // renderers and swallow it, so the ground is tiled and biased away from the camera.
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3500, 3500, 70, 70), new THREE.MeshLambertMaterial({
+    color: '#b4ac98', map: concrete.clone(), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
   }));
   ground.material.map!.repeat.set(875, 875);
   ground.rotation.x = -Math.PI / 2;

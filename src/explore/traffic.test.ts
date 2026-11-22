@@ -34,6 +34,29 @@ test('cars stop at a red signal mapped part-way along a road', () => {
   assert.ok(crossed > 5);
 });
 
+test('cars stop at a red signalled junction reached over a short link', () => {
+  const road = (line: number[][]) => ({ line: line.map(([x, z]) => ({ x, z })), width: 6, name: '', kind: 'residential', bridge: false });
+  const data = {
+    ...snapshot, signals: [{ x: 0, z: -106 }], buildings: [], waterways: [], rails: [], shops: [],
+    roads: [road([[0, 0], [0, -94], [0, -106], [0, -200]]), road([[0, -94], [60, -94]]), road([[-80, -106], [0, -106], [80, -106]])],
+  };
+  const traffic = new Traffic(new THREE.Scene(), data, new WalkableDistrict(data));
+  const far = { x: 1e5, z: 1e5 };
+  let entered = 0;
+  for (let step = 0; step < 34 * 4 * 30; step++) {
+    const time = step / 30, before = traffic.vehicles.map(({ leg }) => leg);
+    traffic.update(far, [], time, 1 / 30);
+    const red = signalStates(time)[0] === 2 && signalStates(time - 4)[0] === 2;
+    traffic.vehicles.forEach(({ leg }, i) => {
+      const link = before[i];
+      if (!link || leg === link || link.edge.length > 13 || !link.forward) return;
+      entered++;
+      assert.ok(!red, `entered the junction on red at ${time.toFixed(1)} s`);
+    });
+  }
+  assert.ok(entered > 3);
+});
+
 test('viaduct piers stand clear of every carriageway', () => {
   const roads = new StreetMap(snapshot.roads.filter(road => road.width >= 4.5).map(road => ({ line: road.line, halfWidth: road.width / 2 })), [], 0);
   const piers = viaductPiers(snapshot);

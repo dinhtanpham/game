@@ -207,6 +207,18 @@ export class Traffic {
     return options[index];
   }
 
+  /**
+   * A stop-line signal mapped part-way along a road guards its nearest junction. When that junction is the one
+   * this leg has just left, the signal faces the oncoming approach and does not apply.
+   */
+  private behind({ edge, forward }: Leg) {
+    const degree = (node: string) => this.exits.get(node)?.length ?? 0;
+    const [from, to] = forward ? edge.nodes : [edge.nodes[1], edge.nodes[0]];
+    if (degree(to) !== 2 || degree(from) < 3 || edge.length >= 25) return false;
+    const onward = this.exits.get(to)!.find(option => option.edge !== edge);
+    return !onward || onward.edge.length > edge.length || degree(onward.edge.nodes[onward.forward ? 1 : 0]) < 3;
+  }
+
   /** Centre-line point and travel direction `along` metres into a leg. */
   private locate({ edge, forward }: Leg, along: number) {
     const s = THREE.MathUtils.clamp(forward ? along : edge.length - along, 0, edge.length);
@@ -262,9 +274,7 @@ export class Traffic {
           if (turn.x * d.x + turn.z * d.z < 0.82) limit = Math.min(limit, 3.2 + remaining * 0.45);
         }
         const node = leg.edge.nodes[leg.forward ? 1 : 0];
-        // A signal just past a junction faces the oncoming approach, not traffic leaving the junction.
-        const leaving = leg.edge.length < 25 && (this.exits.get(leg.edge.nodes[leg.forward ? 0 : 1])?.length ?? 0) >= 3;
-        if (this.signalled.has(node) && !leaving && remaining < 34) {
+        if (this.signalled.has(node) && remaining < 34 && !this.behind(leg)) {
           const state = states[Math.abs(d.x) > Math.abs(d.z) ? 1 : 0], gap = remaining - 6.5 - reach;
           if (gap > -1.5 && (state === 2 || state === 1 && gap > 5)) limit = Math.min(limit, Math.max(0, gap) * 1.1);
         }

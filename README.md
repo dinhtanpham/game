@@ -1,6 +1,6 @@
-# Kadoma Stories: Orange Mamachari
+# Kadoma Stories
 
-A small, Vietnamese-language 3D bicycle game set on real streets in Furukawacho, Kadoma, Osaka. Built with strict TypeScript, Vite, MapLibre GL JS and three.js. No API keys, paid map services, external 3D assets or audio files are required.
+A Vietnamese-language 3D game set on real streets around the FamilyMart in Suehirochō, near Furukawabashi Station in Kadoma, Osaka. The default mode is third-person walking exploration. Orange Mamachari, the bicycle game, is available at `/?mode=bike`. Built with strict TypeScript, Vite, three.js and MapLibre GL JS. No API keys or paid map services are required.
 
 ## Run
 
@@ -18,7 +18,15 @@ npm start
 
 The production build is the static `dist/` directory. Deploy it to any static host, serving the app at the root of its domain. `npm start` serves that build on port 4173; `npm run preview -- --port 4174` selects another port. No server-side API is needed.
 
-## Play
+## Explore on foot
+
+- Use **W / A / S / D** or the arrow keys to walk. Hold **Shift** to run and drag to orbit the camera.
+- On touch screens, use the joystick on the left, hold **Chạy** to run and drag the scene to orbit.
+- Press **E** or the bicycle button to ride the orange mamachari; on foot she pushes it alongside. Its front basket is bent and held together with zip ties.
+- Press **R** or use the reset button to return to the FamilyMart forecourt. The north-up minimap shows your heading and live coordinates.
+- The street layout, building footprints, parks and waterways come from the local OpenStreetMap snapshot. Railway lines, traffic signals and shop names come from the same snapshot. Façades, roof shapes, paving, utilities, the FamilyMart forecourt, vehicles and pedestrian appearance are generated for the scene. Pedestrians walk on paths or along street edges, cars keep left and stop at signals, and Keihan trains pass on the viaduct. The scene is limited to the snapshot around Suehirochō and Furukawachō.
+
+## Orange Mamachari
 
 - Click **Bắt đầu một ngày mới**, then hold **W / ↑** to pedal. Route assistance is on by default and steers along the real bicycle route; this is not automatic movement.
 - **A / D / ← / →** steer; **S / ↓** brakes, then reverses; **Shift** pedals faster.
@@ -35,7 +43,7 @@ The bicycle is constrained to a street corridor (including the final entrance co
 
 ### Free sources and attribution
 
-- **Roads/buildings:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Snapshot retrieved 2026-11-21 from `https://api.openstreetmap.org/api/0.6/map?bbox=135.5925,34.7395,135.6002,34.7455`. The derived database is distributed in `public/data/kadoma.geojson` under ODbL. The small importer is `scripts/import-osm.py`.
+- **Roads/buildings:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Snapshot retrieved 2026-11-21 from `https://api.openstreetmap.org/api/0.6/map?bbox=135.5885,34.7360,135.6032,34.7462`. The derived database is distributed in `public/data/kadoma.geojson` under ODbL. The small importer is `scripts/import-osm.py`.
 - **Routing:** [FOSSGIS routing service](https://routing.openstreetmap.de/) (`routed-bike` bicycle profile), based on OpenStreetMap. The route is requested once with a 3.5-second timeout; a checked-in real bicycle route is used if unavailable. The public OSRM car-only demo is deliberately not used. The profile URL contains `/driving` for OSRM API compatibility; the server instance itself is bicycle-specific. The saved route is approximately 608m plus the exact home/store entrance connectors.
 - **Optional satellite imagery:** [Geospatial Information Authority of Japan](https://maps.gsi.go.jp/development/ichiran.html), seamless aerial photographs (`seamlessphoto`). Imagery needs a network connection and is subject to that service's availability and terms. The complete vector world remains playable if imagery is unavailable.
 - **Fonts:** Be Vietnam Pro and Playfair Display through Google Fonts; system/Georgia fallbacks are provided.

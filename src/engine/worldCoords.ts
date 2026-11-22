@@ -1,4 +1,3 @@
-import { MercatorCoordinate } from 'maplibre-gl';
 import { HOME, EARTH_METERS, type LngLat } from '../config/locations';
 export interface Point { x: number; z: number }
 export const LONGITUDE_METERS = EARTH_METERS * Math.cos(HOME[1] * Math.PI / 180);
@@ -8,7 +7,6 @@ export function toWorld(p: LngLat): Point {
 export function toLngLat(p: Point): LngLat {
   return [HOME[0] + p.x / LONGITUDE_METERS, HOME[1] - p.z / EARTH_METERS];
 }
-export function mercatorOrigin() { return MercatorCoordinate.fromLngLat(HOME, 0); }
 export function distance(a: Point, b: Point) { return Math.hypot(a.x - b.x, a.z - b.z); }
 export function nearestOnLine(p: Point, line: Point[]) {
   let best = { point: line[0], distance: Infinity, index: 0, t: 0 };

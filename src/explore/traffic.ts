@@ -1,0 +1,330 @@
+import * as THREE from 'three';
+import { distance, type Point } from '../engine/worldCoords';
+import { roadClass, type DistrictData, type Road, type WalkableDistrict } from './district';
+import { storeParking } from './store';
+import { seededRandom } from './surfaces';
+
+type Box = [sx: number, sy: number, sz: number, x: number, y: number, z: number, color: string];
+type Kind = { length: number; width: number; pace: number; boxes: Box[]; wheels: [radius: number, x: number, z: number][]; paint?: string[] };
+const glass = '#27333a', lamp = '#f4efd8', tail = '#b3261e', BODY = 'body';
+const lights = (width: number, length: number, y: number): Box[] => [-1, 1].flatMap(side => [
+  [0.3, 0.14, 0.05, side * (width / 2 - 0.24), y, -length / 2, lamp],
+  [0.18, 0.24, 0.05, side * (width / 2 - 0.16), y + 0.08, length / 2, tail],
+] as Box[]);
+const axles = (radius: number, x: number, front: number, rear: number): Kind['wheels'] =>
+  [[radius, -x, front], [radius, x, front], [radius, -x, rear], [radius, x, rear]];
+const paints = ['#f2f2ee', '#d9dcdd', '#b9bdc0', '#2b2d31', '#f2f2ee', '#8fa3b8', '#a03a34', '#d8cfb8', '#5a6b63', '#f1dbe0', '#e9e9e4'];
+/** Vehicles seen on Kadoma streets, built from boxes with the nose towards -z. Left-hand traffic. */
+const kinds: Kind[] = [
+  { // Kei wagon with its yellow plate.
+    length: 3.4, width: 1.48, pace: 1, wheels: axles(0.28, 0.66, -1.15, 1.15),
+    boxes: [[1.48, 0.62, 3.4, 0, 0.58, 0, BODY], [1.4, 0.56, 2.5, 0, 1.15, 0.3, glass], [1.44, 0.1, 2.56, 0, 1.48, 0.3, BODY],
+      [1.44, 0.58, 0.3, 0, 1.15, 1.55, BODY], [0.34, 0.17, 0.03, 0, 0.44, -1.71, '#e8c53a'], ...lights(1.48, 3.4, 0.68)],
+  },
+  { // Compact saloon.
+    length: 4.3, width: 1.7, pace: 1.05, wheels: axles(0.31, 0.76, -1.4, 1.35),
+    boxes: [[1.7, 0.55, 4.3, 0, 0.6, 0, BODY], [1.56, 0.46, 2.3, 0, 1.08, 0.25, glass], [1.5, 0.07, 2.0, 0, 1.34, 0.3, BODY],
+      [0.34, 0.17, 0.03, 0, 0.46, -2.16, '#f3f3ee'], ...lights(1.7, 4.3, 0.7)],
+  },
+  { // Taxi.
+    length: 4.5, width: 1.7, pace: 1, wheels: axles(0.31, 0.76, -1.45, 1.4), paint: ['#1d1f22', '#1d1f22', '#f2f2ee'],
+    boxes: [[1.7, 0.58, 4.5, 0, 0.62, 0, BODY], [1.56, 0.5, 2.4, 0, 1.14, 0.2, glass], [1.5, 0.07, 2.1, 0, 1.42, 0.25, BODY],
+      [0.42, 0.15, 0.2, 0, 1.53, 0, '#f2d24b'], ...lights(1.7, 4.5, 0.72)],
+  },
+  { // One-box van.
+    length: 4.7, width: 1.7, pace: 0.95, wheels: axles(0.32, 0.76, -1.6, 1.4), paint: ['#f2f2ee', '#f2f2ee', '#c9ccce', '#dfe1e2'],
+    boxes: [[1.7, 0.95, 4.7, 0, 0.8, 0, BODY], [1.66, 0.56, 4.3, 0, 1.53, 0.12, glass], [1.7, 0.12, 4.6, 0, 1.87, 0.05, BODY],
+      [1.68, 0.56, 0.5, 0, 1.53, 2.05, BODY], ...lights(1.7, 4.7, 0.78)],
+  },
+  { // Kei truck.
+    length: 3.4, width: 1.46, pace: 0.9, wheels: axles(0.27, 0.64, -1.15, 1.0), paint: ['#f2f2ee', '#f2f2ee', '#dfe3e6'],
+    boxes: [[1.3, 0.24, 3.3, 0, 0.46, 0, '#3a3c3d'], [1.44, 0.62, 1.15, 0, 0.9, -1.1, BODY], [1.4, 0.44, 1.0, 0, 1.42, -1.08, glass],
+      [1.42, 0.08, 1.12, 0, 1.68, -1.08, BODY], [1.44, 0.3, 2.15, 0, 0.74, 0.6, '#dcdcd4'], [0.34, 0.17, 0.03, 0, 0.44, -1.71, '#e8c53a'], ...lights(1.46, 3.4, 0.62)],
+  },
+  { // Two-tonne delivery lorry.
+    length: 5.4, width: 2, pace: 0.85, wheels: axles(0.38, 0.86, -1.9, 1.5), paint: ['#3d8b63', '#f2f2ee', '#3f6fa8', '#d9c78a'],
+    boxes: [[1.8, 0.34, 5.3, 0, 0.6, 0, '#3a3c3d'], [1.92, 1.0, 1.5, 0, 1.2, -1.95, BODY], [1.88, 0.56, 1.36, 0, 1.92, -1.95, glass],
+      [1.9, 0.08, 1.46, 0, 2.24, -1.95, BODY], [2.0, 2.1, 3.7, 0, 1.85, 0.8, '#ecebe4'], ...lights(1.92, 5.4, 0.86)],
+  },
+  { // Scooter and rider.
+    length: 1.7, width: 0.62, pace: 0.95, wheels: [[0.24, 0, -0.6], [0.24, 0, 0.6]], paint: ['#3f6fa8', '#b3261e', '#e9e9e4', '#2b2d31'],
+    boxes: [[0.4, 0.42, 1.25, 0, 0.55, 0.05, BODY], [0.34, 0.6, 0.1, 0, 0.78, -0.6, BODY], [0.44, 0.56, 0.3, 0, 1.22, 0.18, '#3d4a57'],
+      [0.27, 0.27, 0.29, 0, 1.63, 0.12, '#f1f0ea'], [0.3, 0.3, 0.44, 0, 0.82, 0.02, '#34363a'], [0.12, 0.12, 0.04, 0, 0.95, -0.66, lamp]],
+  },
+];
+const mix = [0, 0, 0, 0, 1, 1, 1, 3, 3, 4, 5, 2, 6, 6];
+
+type Edge = { line: Point[]; lengths: number[]; length: number; nodes: [string, string]; road: Road; main: boolean };
+type Leg = { edge: Edge; forward: boolean };
+type Vehicle = {
+  kind: Kind; color: THREE.Color; leg?: Leg; next?: Leg; along: number; speed: number; cruise: number;
+  point: Point; heading: number; direction: Point; stuck: number; ghost: number;
+};
+const key = (p: Point) => `${Math.round(p.x * 10)},${Math.round(p.z * 10)}`;
+const CYCLE = 34;
+/** Lights for north-south and east-west approaches: 0 go, 1 amber, 2 stop. */
+export function signalStates(time: number) {
+  const t = ((time % CYCLE) + CYCLE) % CYCLE;
+  const phase = (offset: number) => {
+    const local = (t - offset + CYCLE) % CYCLE;
+    return local < 13 ? 0 : local < 15 ? 1 : 2;
+  };
+  return [phase(0), phase(17)];
+}
+
+export class Traffic {
+  readonly vehicles: Vehicle[] = [];
+  private exits = new Map<string, Leg[]>();
+  private signalled = new Set<string>();
+  private bodies: THREE.InstancedMesh;
+  private tyres: THREE.InstancedMesh;
+  private lamps: THREE.InstancedMesh;
+  private lampAxis: number[] = [];
+  private shown = '';
+  private random = seededRandom(9143);
+  private transform = new THREE.Matrix4();
+  private part = new THREE.Matrix4();
+
+  constructor(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {
+    const drivable = data.roads.filter(road => ['primary', 'secondary', 'tertiary', 'unclassified', 'residential'].includes(road.kind) && road.width >= 4.5);
+    const uses = new Map<string, number>();
+    for (const { line } of drivable) for (const p of new Set(line.map(key))) uses.set(p, (uses.get(p) ?? 0) + 1);
+    const edges: Edge[] = [];
+    const signalled = (p: Point) => data.signals.some(signal => distance(signal, p) < 3);
+    for (const road of drivable) {
+      let start = 0;
+      for (let i = 1; i < road.line.length; i++) {
+        // Split at junctions, and at signals mapped part-way along a road such as stop lines and crossings.
+        if (i < road.line.length - 1 && uses.get(key(road.line[i]))! < 2 && !signalled(road.line[i])) continue;
+        const line = road.line.slice(start, i + 1);
+        const lengths = [0];
+        for (let j = 1; j < line.length; j++) lengths.push(lengths[j - 1] + distance(line[j - 1], line[j]));
+        if (lengths.at(-1)! > 0.5) edges.push({ line, lengths, length: lengths.at(-1)!, nodes: [key(line[0]), key(line.at(-1)!)], road, main: roadClass(road) === 'main' });
+        start = i;
+      }
+    }
+    for (const edge of edges) for (const forward of [true, false]) {
+      const node = edge.nodes[forward ? 0 : 1];
+      this.exits.set(node, [...this.exits.get(node) ?? [], { edge, forward }]);
+    }
+    for (const edge of edges) for (const [i, node] of edge.nodes.entries()) {
+      if (signalled(i ? edge.line.at(-1)! : edge.line[0])) this.signalled.add(node);
+    }
+
+    // Busier on the prefectural roads than in the back streets.
+    const weights = edges.map(edge => edge.length * (edge.main ? 1 : edge.road.kind === 'unclassified' ? 0.22 : 0.07));
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const count = Math.round(THREE.MathUtils.clamp(total / 62, 24, 96));
+    for (let i = 0; i < count; i++) {
+      let pick = this.random() * total, index = 0;
+      while (index < edges.length - 1 && (pick -= weights[index]) > 0) index++;
+      const kind = kinds[mix[Math.floor(this.random() * mix.length)]];
+      const leg = { edge: edges[index], forward: this.random() < 0.5 };
+      const vehicle: Vehicle = {
+        kind, color: new THREE.Color((kind.paint ?? paints)[Math.floor(this.random() * (kind.paint ?? paints).length)]),
+        leg, along: this.random() * edges[index].length, speed: 0, cruise: 0.86 + this.random() * 0.3,
+        point: { x: 0, z: 0 }, heading: 0, direction: { x: 0, z: -1 }, stuck: 0, ghost: 0,
+      };
+      vehicle.next = this.choose(vehicle);
+      const lane = this.lane(vehicle);
+      vehicle.point = lane.point;
+      vehicle.direction = lane.direction;
+      vehicle.heading = Math.atan2(lane.direction.x, -lane.direction.z);
+      this.vehicles.push(vehicle);
+    }
+    storeParking.forEach(({ point, heading, kind }, i) => this.vehicles.push({
+      kind: kinds[kind], color: new THREE.Color(['#f2f2ee', '#8fa3b8', '#b9bdc0'][i % 3]), along: 0, speed: 0, cruise: 0,
+      point, heading, direction: { x: Math.sin(heading), z: -Math.cos(heading) }, stuck: 0, ghost: 0,
+    }));
+
+    const paint = new THREE.MeshLambertMaterial();
+    const boxes = this.vehicles.reduce((sum, { kind }) => sum + kind.boxes.length, 0);
+    const wheels = this.vehicles.reduce((sum, { kind }) => sum + kind.wheels.length, 0);
+    this.bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(), paint, boxes);
+    this.tyres = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#232426' }), wheels);
+    let index = 0;
+    const tint = new THREE.Color();
+    for (const { kind, color } of this.vehicles) for (const box of kind.boxes) {
+      this.bodies.setColorAt(index++, box[6] === BODY ? color : tint.set(box[6]));
+    }
+    for (const mesh of [this.bodies, this.tyres]) {
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(mesh);
+    }
+
+    // Signal posts: four horizontal heads, each facing one approach.
+    const posts: THREE.Matrix4[] = [], heads: THREE.Matrix4[] = [], lenses: THREE.Matrix4[] = [];
+    const object = new THREE.Object3D();
+    const at = (list: THREE.Matrix4[], x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw = 0) => {
+      object.position.set(x, y, z);
+      object.rotation.set(0, yaw, 0);
+      object.scale.set(sx, sy, sz);
+      object.updateMatrix();
+      list.push(object.matrix.clone());
+    };
+    for (const signal of data.signals) {
+      const post = [[1, -1], [-1, 1], [1, 1], [-1, -1]].map(([x, z]) => ({ x: signal.x + x * 6.2, z: signal.z + z * 6.2 }))
+        .find(corner => walkable.canStand(corner, 0.5));
+      if (!post) continue;
+      at(posts, post.x, 2.9, post.z, 0.2, 5.8, 0.2);
+      for (let face = 0; face < 4; face++) {
+        const yaw = face * Math.PI / 2, sin = Math.sin(yaw), cos = Math.cos(yaw);
+        at(heads, post.x + sin * 0.32, 5.35, post.z + cos * 0.32, 1.3, 0.44, 0.3, yaw);
+        for (let light = 0; light < 3; light++) {
+          const across = (light - 1) * 0.4;
+          at(lenses, post.x + sin * 0.48 + cos * across, 5.35, post.z + cos * 0.48 - sin * across, 0.29, 0.29, 0.05, yaw);
+          // Heads facing north or south are read by north-south traffic.
+          this.lampAxis.push(face % 2 ? 1 : 0);
+        }
+      }
+    }
+    const fixed = (matrices: THREE.Matrix4[], material: THREE.Material) => {
+      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), material, Math.max(1, matrices.length));
+      mesh.count = matrices.length;
+      matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+      scene.add(mesh);
+      return mesh;
+    };
+    fixed(posts, new THREE.MeshLambertMaterial({ color: '#8f948f' }));
+    fixed(heads, new THREE.MeshLambertMaterial({ color: '#2b3030' }));
+    this.lamps = fixed(lenses, new THREE.MeshBasicMaterial());
+  }
+
+  private choose({ leg }: Vehicle): Leg | undefined {
+    if (!leg) return;
+    const end = leg.edge.nodes[leg.forward ? 1 : 0];
+    const out = this.heading(leg, leg.edge.length);
+    const options = (this.exits.get(end) ?? []).filter(option => option.edge !== leg.edge);
+    if (!options.length) return { edge: leg.edge, forward: !leg.forward };
+    const scores = options.map(option => {
+      const turn = this.heading(option, 0);
+      return Math.exp(3.2 * (turn.x * out.x + turn.z * out.z)) * (option.edge.main ? 2.4 : 1);
+    });
+    let pick = this.random() * scores.reduce((sum, score) => sum + score, 0), index = 0;
+    while (index < options.length - 1 && (pick -= scores[index]) > 0) index++;
+    return options[index];
+  }
+
+  /**
+   * A stop-line signal mapped part-way along a road guards its nearest junction. When that junction is the one
+   * this leg has just left, the signal faces the oncoming approach and does not apply.
+   */
+  private behind({ edge, forward }: Leg) {
+    const degree = (node: string) => this.exits.get(node)?.length ?? 0;
+    const [from, to] = forward ? edge.nodes : [edge.nodes[1], edge.nodes[0]];
+    if (degree(to) !== 2 || degree(from) < 3 || edge.length >= 25) return false;
+    const onward = this.exits.get(to)!.find(option => option.edge !== edge);
+    return !onward || onward.edge.length > edge.length || degree(onward.edge.nodes[onward.forward ? 1 : 0]) < 3;
+  }
+
+  /** Centre-line point and travel direction `along` metres into a leg. */
+  private locate({ edge, forward }: Leg, along: number) {
+    const s = THREE.MathUtils.clamp(forward ? along : edge.length - along, 0, edge.length);
+    let i = 1;
+    while (i < edge.lengths.length - 1 && edge.lengths[i] < s) i++;
+    const a = edge.line[i - 1], b = edge.line[i], span = edge.lengths[i] - edge.lengths[i - 1] || 1;
+    const t = (s - edge.lengths[i - 1]) / span, sign = forward ? 1 : -1;
+    return { point: { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, direction: { x: (b.x - a.x) / span * sign, z: (b.z - a.z) / span * sign } };
+  }
+
+  private heading(leg: Leg, along: number) {
+    return this.locate(leg, along).direction;
+  }
+
+  /** Keep left: offset the centre-line point into the nearside lane. */
+  private lane(vehicle: Vehicle) {
+    const { point, direction } = this.locate(vehicle.leg!, vehicle.along);
+    const { road, main } = vehicle.leg!.edge;
+    const offset = main ? road.width / 4 - 0.1 : Math.min(1.25, road.width / 4);
+    return { point: { x: point.x + direction.z * offset, z: point.z - direction.x * offset }, direction };
+  }
+
+  /** True when a walker of `radius` at `point` would be inside a vehicle. */
+  blocks(point: Point, radius = 0.3) {
+    return this.vehicles.some(({ kind, point: at, direction }) => {
+      const x = point.x - at.x, z = point.z - at.z;
+      return Math.abs(x * direction.x + z * direction.z) < kind.length / 2 + radius
+        && Math.abs(x * direction.z - z * direction.x) < kind.width / 2 + radius;
+    });
+  }
+
+  update(player: Point, walkers: Point[], time: number, dt: number) {
+    const states = signalStates(time);
+    const shown = states.join();
+    if (shown !== this.shown) {
+      this.shown = shown;
+      const on = ['#39e6a8', '#ffd23e', '#ff4b3a'], off = ['#18302a', '#332c16', '#351a17'];
+      const color = new THREE.Color();
+      this.lampAxis.forEach((axis, i) => this.lamps.setColorAt(i, color.set(states[axis] === i % 3 ? on[i % 3] : off[i % 3])));
+      if (this.lamps.instanceColor) this.lamps.instanceColor.needsUpdate = true;
+    }
+    const people = [player, ...walkers];
+    let box = 0, wheel = 0;
+    for (const vehicle of this.vehicles) {
+      const { kind, leg } = vehicle;
+      if (leg) {
+        const d = vehicle.direction, reach = kind.length / 2;
+        const remaining = leg.edge.length - vehicle.along;
+        let limit = (leg.edge.main ? 10.2 : leg.edge.road.kind === 'unclassified' ? 6.4 : 4.6) * vehicle.cruise * kind.pace;
+        // Ease off for a corner, and stop short of a junction on amber or red.
+        if (vehicle.next && remaining < 11) {
+          const turn = this.heading(vehicle.next, 0);
+          if (turn.x * d.x + turn.z * d.z < 0.82) limit = Math.min(limit, 3.2 + remaining * 0.45);
+        }
+        const node = leg.edge.nodes[leg.forward ? 1 : 0];
+        if (this.signalled.has(node) && remaining < 34 && !this.behind(leg)) {
+          const state = states[Math.abs(d.x) > Math.abs(d.z) ? 1 : 0], gap = remaining - 6.5 - reach;
+          if (gap > -1.5 && (state === 2 || state === 1 && gap > 5)) limit = Math.min(limit, Math.max(0, gap) * 1.1);
+        }
+        const ahead = (other: Point, range: number, clearance: number, half: number) => {
+          const x = other.x - vehicle.point.x, z = other.z - vehicle.point.z;
+          const gap = x * d.x + z * d.z - reach - clearance;
+          return gap > -clearance - reach && gap < range && Math.abs(x * d.z - z * d.x) < half ? Math.max(0, gap) : Infinity;
+        };
+        // Brake hard enough to stop short of anyone in the lane.
+        let hazard = Infinity;
+        for (const person of people) hazard = Math.min(hazard, ahead(person, 18, 1.6, kind.width / 2 + 0.75));
+        limit = Math.min(limit, Math.sqrt(11 * hazard));
+        let queued = false;
+        if (vehicle.ghost <= 0) for (const other of this.vehicles) {
+          if (other === vehicle || other.direction.x * d.x + other.direction.z * d.z < -0.35) continue;
+          const gap = ahead(other.point, 17, other.kind.length / 2 + 1.5, (kind.width + other.kind.width) / 2 + 0.15);
+          if (gap < Infinity) {
+            limit = Math.min(limit, gap * 1.2);
+            queued = queued || gap < 0.6;
+          }
+        }
+        // Two drivers waiting on each other at a junction: let one edge through.
+        vehicle.stuck = queued && vehicle.speed < 0.3 ? vehicle.stuck + dt : 0;
+        if (vehicle.stuck > 5) { vehicle.ghost = 3; vehicle.stuck = 0; }
+        vehicle.ghost -= dt;
+        vehicle.speed += THREE.MathUtils.clamp(limit - vehicle.speed, (hazard < 18 ? -14 : -9) * dt, 2.1 * dt);
+        vehicle.along += vehicle.speed * dt;
+        if (vehicle.along >= leg.edge.length && vehicle.next) {
+          vehicle.along -= leg.edge.length;
+          vehicle.leg = vehicle.next;
+          vehicle.next = this.choose(vehicle);
+        }
+        const lane = this.lane(vehicle);
+        // Ease between lanes and round corners rather than snapping to the next way.
+        const ease = 1 - Math.exp(-dt * (2.2 + vehicle.speed * 0.75));
+        vehicle.point = { x: vehicle.point.x + (lane.point.x - vehicle.point.x) * ease, z: vehicle.point.z + (lane.point.z - vehicle.point.z) * ease };
+        const target = Math.atan2(lane.direction.x, -lane.direction.z);
+        vehicle.heading += Math.atan2(Math.sin(target - vehicle.heading), Math.cos(target - vehicle.heading)) * (1 - Math.exp(-dt * (1.5 + vehicle.speed * 0.6)));
+        vehicle.direction = { x: Math.sin(vehicle.heading), z: -Math.cos(vehicle.heading) };
+      }
+      this.transform.makeRotationY(-vehicle.heading).setPosition(vehicle.point.x, 0.05, vehicle.point.z);
+      for (const [sx, sy, sz, x, y, z] of kind.boxes) {
+        this.part.makeScale(sx, sy, sz).setPosition(x, y, z).premultiply(this.transform);
+        this.bodies.setMatrixAt(box++, this.part);
+      }
+      for (const [radius, x, z] of kind.wheels) {
+        this.part.makeScale(0.2, radius, radius).setPosition(x, radius, z).premultiply(this.transform);
+        this.tyres.setMatrixAt(wheel++, this.part);
+      }
+    }
+    this.bodies.instanceMatrix.needsUpdate = this.tyres.instanceMatrix.needsUpdate = true;
+  }
+}

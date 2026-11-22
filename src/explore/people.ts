@@ -37,11 +37,15 @@ export class Person {
   private phase = 0;
   private gait = 0;
   private running = 0;
+  private riding = 0;
+  private pushing = 0;
 
   constructor(index: number, player = false) {
-    const [jacket, trousers, shoes, bag] = outfits[index % outfits.length];
-    const skin = complexions[index % complexions.length];
-    const hair = hairColors[(index + 1) % hairColors.length];
+    // The player wears the convenience-store staff outfit: teal T-shirt, wide black trousers and cream trainers.
+    const [jacket, trousers, shoes, bag] = player ? ['#1d5c64', '#1a1b1e', '#ece2ca', ''] : outfits[index % outfits.length];
+    const skin = player ? '#e9bf9f' : complexions[index % complexions.length];
+    const hair = player ? '#1c1a1b' : hairColors[(index + 1) % hairColors.length];
+    const leg = player ? 0.212 : 0.154;
     const pivot = (parent: THREE.Object3D, x: number, y: number, z = 0) => {
       const joint = new THREE.Object3D();
       joint.position.set(x, y, z);
@@ -58,7 +62,7 @@ export class Person {
       return object;
     };
     this.root.add(this.upper);
-    this.root.scale.setScalar(player ? 1.04 : 0.91 + (index % 5) * 0.035);
+    this.root.scale.setScalar(player ? 0.97 : 0.91 + (index % 5) * 0.035);
     part(this.upper, trousers, 0, 0.899, 0.01, 0.34, 0.24, 0.22);
     part(this.upper, jacket, 0, 1.17, 0, 0.382, 0.49, 0.243, 'fabric');
     part(this.upper, jacket, 0, 1.31, 0.006, 0.42, 0.23, 0.25);
@@ -71,29 +75,69 @@ export class Person {
       part(this.upper, skin, side * 0.087, 1.56, -0.004, 0.041, 0.065, 0.041);
       const arm = pivot(this.upper, side * 0.203, 1.324);
       arm.rotation.z = side * 0.12;
-      part(arm, jacket, side * 0.014, -0.131, 0, 0.139, 0.318, 0.143, 'fabric');
+      if (player) {
+        part(arm, jacket, side * 0.014, -0.085, 0, 0.15, 0.23, 0.15, 'fabric');
+        part(arm, skin, side * 0.014, -0.19, 0, 0.098, 0.21, 0.098, 'fabric');
+      } else part(arm, jacket, side * 0.014, -0.131, 0, 0.139, 0.318, 0.143, 'fabric');
       const elbow = pivot(arm, side * 0.014, -0.273);
-      part(elbow, jacket, 0, -0.096, 0, 0.116, 0.256, 0.116, 'fabric');
+      part(elbow, player ? skin : jacket, 0, -0.096, 0, player ? 0.09 : 0.116, 0.256, player ? 0.09 : 0.116, 'fabric');
+      if (player && side < 0) part(elbow, '#d9b561', 0, -0.185, 0, 0.082, 0.014, 0.082);
       part(elbow, skin, 0, -0.233, -0.012, 0.087, 0.116, 0.087);
-      const leg = pivot(this.upper, side * 0.097, 0.873);
-      part(leg, trousers, 0, -0.183, 0, 0.18, 0.47, 0.179, 'fabric');
-      const knee = pivot(leg, 0, -0.395, 0);
-      part(knee, trousers, 0, -0.167, 0.014, 0.154, 0.477, 0.153, 'fabric');
+      const thigh = pivot(this.upper, side * 0.097, 0.873);
+      part(thigh, trousers, 0, -0.183, 0, player ? 0.205 : 0.18, 0.47, player ? 0.2 : 0.179, 'fabric');
+      const knee = pivot(thigh, 0, -0.395, 0);
+      part(knee, trousers, 0, player ? -0.19 : -0.167, 0.014, leg, player ? 0.5 : 0.477, leg, 'fabric');
       part(knee, shoes, 0, -0.411, -0.044, 0.146, 0.113, 0.26);
       part(knee, '#b6ad98', 0, -0.448, -0.046, 0.14, 0.028, 0.243, 'box');
       this.arms.push(arm);
       this.elbows.push(elbow);
-      this.legs.push(leg);
+      this.legs.push(thigh);
       this.knees.push(knee);
     }
-    if (player || index % 4 === 0) {
+    if (player) {
+      // Tied-back hair with loose strands, glasses, and the staff print on the chest.
+      part(this.upper, hair, 0, 1.6, 0.1, 0.1, 0.1, 0.09);
+      part(this.upper, hair, 0, 1.49, 0.125, 0.075, 0.26, 0.07, 'fabric').rotation.x = 0.16;
+      part(this.upper, hair, 0, 1.665, -0.07, 0.17, 0.05, 0.08).rotation.x = -0.5;
+      for (const side of [-1, 1]) {
+        part(this.upper, hair, side * 0.094, 1.55, -0.045, 0.022, 0.2, 0.03, 'fabric');
+        part(this.upper, '#2a2420', side * 0.04, 1.587, -0.098, 0.017, 0.017, 0.012);
+        const rim = '#4a4340';
+        for (const [x, y, w, h] of [[0, 0.021, 0.064, 0.007], [0, -0.021, 0.064, 0.007], [-0.03, 0, 0.007, 0.046], [0.03, 0, 0.007, 0.046]]) {
+          part(this.upper, rim, side * 0.045 + x, 1.587 + y, -0.118, w, h, 0.006, 'box');
+        }
+        part(this.upper, rim, side * 0.083, 1.59, -0.06, 0.006, 0.007, 0.115, 'box');
+      }
+      part(this.upper, '#4a4340', 0, 1.592, -0.118, 0.03, 0.007, 0.006, 'box');
+      part(this.upper, '#c9787a', 0, 1.508, -0.098, 0.05, 0.011, 0.012);
+      part(this.upper, '#f3f1ea', 0.082, 1.318, -0.123, 0.082, 0.013, 0.008, 'box');
+      part(this.upper, '#f3f1ea', 0.088, 1.298, -0.123, 0.05, 0.011, 0.008, 'box');
+      part(this.upper, '#2f9c57', -0.088, 1.322, -0.123, 0.062, 0.016, 0.008, 'box');
+      part(this.upper, '#3f8ecb', -0.088, 1.304, -0.123, 0.062, 0.016, 0.008, 'box');
+    } else if (index % 4 === 0) {
       part(this.upper, bag, 0.035, 1.14, 0.179, 0.285, 0.38, 0.143, 'box').rotation.z = -0.13;
       part(this.upper, '#4a4236', 0.018, 1.154, 0.257, 0.255, 0.025, 0.017, 'box').rotation.z = -0.13;
       part(this.upper, '#564a3a', -0.046, 1.297, 0.132, 0.05, 0.239, 0.041, 'box').rotation.z = -0.49;
     }
   }
 
-  pose(point: Point, speed: number, elapsed: number, dt: number) {
+  /** Two-bone reach in the body's vertical plane: angles that put the end of the limb `forward` and `down` from its root. */
+  private reach(forward: number, down: number, upperLength: number, lowerLength: number) {
+    const length = Math.min(Math.hypot(forward, down), (upperLength + lowerLength) * 0.995);
+    const bend = Math.PI - Math.acos(THREE.MathUtils.clamp((upperLength ** 2 + lowerLength ** 2 - length ** 2) / (2 * upperLength * lowerLength), -1, 1));
+    const lead = Math.acos(THREE.MathUtils.clamp((upperLength ** 2 + length ** 2 - lowerLength ** 2) / (2 * upperLength * length), -1, 1));
+    return { aim: Math.atan2(forward, down), lead, bend };
+  }
+
+  /**
+   * `stance` chooses between walking, walking while holding a bicycle on the right, and cycling.
+   * `hold` is where the hands go and `pedals` where the feet go, in body-local metres as [right, up, forward].
+   */
+  pose(point: Point, speed: number, elapsed: number, dt: number, stance: 'walk' | 'push' | 'ride' = 'walk',
+    hold: number[][] = [], pedals: number[][] = []) {
+    this.riding = damp(this.riding, Number(stance === 'ride'), 9, dt);
+    this.pushing = damp(this.pushing, Number(stance === 'push'), 9, dt);
+    if (stance === 'ride') speed = 0;
     this.gait = damp(this.gait, Math.min(1, speed / 1.7), 11, dt);
     this.running = damp(this.running, THREE.MathUtils.smoothstep(speed, 2.6, 5), 7, dt);
     this.phase += dt * (4.6 + speed * 1.32);
@@ -111,6 +155,27 @@ export class Person {
       this.arms[i].rotation.x = -step * stride * 0.79;
       this.elbows[i].rotation.x = 0.1 + this.gait * (0.26 + this.running * 0.85) * (0.8 - step * 0.22);
     }
+    const mix = THREE.MathUtils.lerp;
+    if (this.riding > 0.001) {
+      const seat = this.riding;
+      this.upper.position.y = mix(this.upper.position.y, 0.035, seat);
+      this.upper.rotation.set(mix(this.upper.rotation.x, -0.07, seat), this.upper.rotation.y * (1 - seat), this.upper.rotation.z * (1 - seat));
+      for (let i = 0; i < 2; i++) {
+        const [, up, forward] = pedals[i];
+        const foot = this.reach(forward, 0.873 + this.upper.position.y - up, 0.395, 0.45);
+        this.legs[i].rotation.x = mix(this.legs[i].rotation.x, foot.aim + foot.lead, seat);
+        this.knees[i].rotation.x = mix(this.knees[i].rotation.x, -foot.bend, seat);
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      const weight = i ? Math.max(this.riding, this.pushing) : this.riding;
+      if (weight < 0.001 || !hold[i]) continue;
+      const [right, up, forward] = hold[i];
+      const hand = this.reach(forward, 1.324 + this.upper.position.y - up, 0.273, 0.24);
+      this.arms[i].rotation.x = mix(this.arms[i].rotation.x, hand.aim - hand.lead, weight);
+      this.arms[i].rotation.z = mix((i ? 1 : -1) * 0.12, (i ? 1 : -1) * 0.12 + Math.atan2(right - (i ? 0.217 : -0.217), 0.45), weight);
+      this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, hand.bend, weight);
+    }
     this.root.updateMatrixWorld(true);
   }
 }
@@ -123,11 +188,12 @@ export class PeopleMeshes {
   private shadowTransform = new THREE.Matrix4();
 
   constructor(scene: THREE.Scene, capacity: number) {
+    const extra = 40;
     const material = new THREE.MeshLambertMaterial();
-    this.round = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 9, 7), material, capacity * 17);
-    this.box = new THREE.InstancedMesh(new THREE.BoxGeometry(), material, capacity * 5);
+    this.round = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 9, 7), material, capacity * 17 + extra);
+    this.box = new THREE.InstancedMesh(new THREE.BoxGeometry(), material, capacity * 5 + extra);
     const fabric = new THREE.CapsuleGeometry(0.5, 0.58, 3, 8).scale(1, 1 / 1.58, 1);
-    this.fabric = new THREE.InstancedMesh(fabric, material, capacity * 9);
+    this.fabric = new THREE.InstancedMesh(fabric, material, capacity * 9 + extra);
     for (const mesh of [this.round, this.box, this.fabric]) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;

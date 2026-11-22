@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeFamilyMart } from '../entities/familyMart';
+import { makeStore } from './store';
 import { distance, type Point } from '../engine/worldCoords';
 import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { district, type DistrictData, type WalkableDistrict, pavement, roadClass } from './district';
@@ -87,17 +87,57 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
   marks.addTo(scene, material({ map: asphalt }), false, TILE);
 
   makeBuildings(scene, data);
-  const store = makeFamilyMart();
-  // The bicycle mode adds a mission ring around the entrance.
-  store.children.find(child => child instanceof THREE.Mesh && child.geometry.type === 'RingGeometry')?.removeFromParent();
-  store.traverse(object => {
-    if (object instanceof THREE.Mesh) {
-      object.castShadow = object.geometry.type === 'BoxGeometry' && object.position.y > 0.5;
-      object.receiveShadow = true;
-    }
-  });
-  scene.add(store);
+  scene.add(makeStore());
   addStreetDetails(scene, data, walkable);
+  addShopSigns(scene, data, walkable);
+}
+
+/** Name boards for the shops, clinics and restaurants OpenStreetMap records, hung on the wall facing their street. */
+function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {
+  const streets = new StreetMap(data.roads.map(road => ({ line: road.line, halfWidth: road.width / 2 })), []);
+  const columns = 8, rows = 32, cellWidth = 256, cellHeight = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = columns * cellWidth;
+  canvas.height = rows * cellHeight;
+  const ctx = canvas.getContext('2d')!;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const boards = [['#f4f1e6', '#2c3038'], ['#b5302b', '#fff6e6'], ['#f0cf58', '#2b2a22'], ['#2f6a4c', '#f4f1e6'], ['#27406b', '#f4f1e6'], ['#f4f1e6', '#a5332d'], ['#3a3632', '#f1d68a']];
+  const store = district.landmarks[0].point;
+  const shops = [...data.shops].filter(shop => !/ファミリーマート|FamilyMart/i.test(shop.name))
+    .sort((a, b) => distance(a.point, store) - distance(b.point, store)).slice(0, columns * rows);
+  const positions: number[] = [], uvs: number[] = [];
+  shops.forEach(({ name, point }, i) => {
+    const street = streets.nearest(point);
+    const reach = Math.max(0.01, street.distance);
+    const dx = (street.point.x - point.x) / reach, dz = (street.point.z - point.z) / reach;
+    // Step out of the footprint towards the street, then stand just proud of the wall.
+    let out = 0;
+    while (out < reach && walkable.blockedByWall({ x: point.x + dx * out, z: point.z + dz * out }, 0.05)) out += 0.25;
+    if (out >= reach) return;
+    const x = point.x + dx * (out + 0.12), z = point.z + dz * (out + 0.12);
+    const column = i % columns, row = Math.floor(i / columns);
+    const [board, ink] = boards[(i * 5 + name.length) % boards.length];
+    ctx.fillStyle = board;
+    ctx.fillRect(column * cellWidth, row * cellHeight, cellWidth, cellHeight);
+    ctx.fillStyle = ink;
+    ctx.font = 'bold 34px "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", "Noto Sans JP", sans-serif';
+    ctx.fillText(name, (column + 0.5) * cellWidth, (row + 0.52) * cellHeight, cellWidth - 18);
+    const half = Math.min(1.5, 0.5 + name.length * 0.14), top = 3.25, bottom = top - half * 0.5;
+    const u0 = column / columns + (0.5 - half / 3) / columns, u1 = column / columns + (0.5 + half / 3) / columns;
+    const v1 = 1 - row / rows, v0 = v1 - 1 / rows;
+    const left = [x + dz * half, z - dx * half], right = [x - dz * half, z + dx * half];
+    positions.push(left[0], bottom, left[1], right[0], bottom, right[1], right[0], top, right[1],
+      left[0], bottom, left[1], right[0], top, right[1], left[0], top, left[1]);
+    uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide })));
 }
 
 const stucco = ['#ded0ba', '#ede4d1', '#e0c4a8', '#c2c6bf', '#b6b8aa', '#aaadac', '#c8b9ab', '#f0e9d7', '#d6bbab'];

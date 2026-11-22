@@ -1,5 +1,6 @@
 import { toLngLat, type Point } from '../engine/worldCoords';
 import { district, roadClass, type DistrictData } from './district';
+import { storeFootprint } from './store';
 
 export class Minimap {
   private map = document.createElement('canvas');
@@ -51,12 +52,19 @@ export class Minimap {
       ctx.lineWidth = road.width * 0.83;
       ctx.stroke();
     }
-    for (const { point } of district.landmarks) {
-      ctx.fillStyle = '#88b898';
+    ctx.strokeStyle = '#b9b39a';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([7, 4]);
+    for (const line of data.rails) {
       ctx.beginPath();
-      ctx.arc(point.x, point.z, 2.2, 0, Math.PI * 2);
-      ctx.fill();
+      path(line);
+      ctx.stroke();
     }
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#3fae6a';
+    ctx.beginPath();
+    path(storeFootprint());
+    ctx.fill();
   }
 
   draw(point: Point, heading: number) {

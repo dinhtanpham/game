@@ -1,18 +1,17 @@
-import { FAMILY_MART, type LngLat } from '../config/locations';
+import type { LngLat } from '../config/locations';
 import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { distance, toWorld, type Point } from '../engine/worldCoords';
-import { familyMartFootprint } from '../entities/familyMart';
+import { STORE, storeFacing, storeFootprint, storeSpawn } from './store';
 import type { WorldData } from '../map/mapManager';
 
 export const district = {
-  name: 'Furukawachō',
+  name: 'Suehirochō',
   city: 'Kadoma, Osaka',
-  japanese: '古川町',
-  origin: [135.5986938, 34.7442579] as LngLat,
+  japanese: '末広町 · 古川橋',
   bounds: [toWorld([135.5885, 34.7462]), toWorld([135.6032, 34.7360])],
   dataUrl: '/data/kadoma.geojson',
   landmarks: [
-    { name: 'FamilyMart', point: toWorld(FAMILY_MART) },
+    { name: 'FamilyMart', point: STORE.center },
   ],
 };
 
@@ -84,6 +83,26 @@ export async function loadDistrict() {
   return data;
 }
 
+/** Where the elevated Keihan Main Line stands on piers: every 16 m along each track, never in a carriageway. */
+export function viaductPiers(data: { rails: Point[][]; roads: Road[] }) {
+  const roads = new StreetMap(data.roads.filter(road => roadClass(road) !== 'path').map(road => ({
+    line: road.line, halfWidth: road.width / 2 + pavement(road) + 1.2,
+  })), [], 0);
+  const piers: Point[] = [];
+  for (const line of data.rails) {
+    let next = 8;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], length = distance(a, b);
+      for (; next < length; next += 16) {
+        const pier = { x: a.x + (b.x - a.x) * next / length, z: a.z + (b.z - a.z) * next / length };
+        if (!roads.onStreet(pier) && !piers.some(other => distance(other, pier) < 5)) piers.push(pier);
+      }
+      next -= length;
+    }
+  }
+  return piers;
+}
+
 type Wall = { a: Point; b: Point; dx: number; dz: number; lengthSq: number };
 type Collider = { rings: Point[][]; edges: Wall[]; height: number };
 const CELL = 12;
@@ -96,7 +115,8 @@ export class WalkableDistrict {
   readonly facing: number;
 
   constructor(data: DistrictData) {
-    const buildings = [...data.buildings, { rings: [familyMartFootprint()], height: 5.8 }];
+    const buildings = [...data.buildings, { rings: [storeFootprint()], height: STORE.height },
+      ...viaductPiers(data).map(({ x, z }) => ({ rings: [[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => ({ x: x + i * 0.65, z: z + j * 0.65 }))], height: 6 }))];
     for (const { rings, height } of buildings) {
       const edges = rings.flatMap(ring => ring.map((a, i) => {
         const b = ring[(i + 1) % ring.length];
@@ -119,17 +139,9 @@ export class WalkableDistrict {
     this.bridges = new StreetMap(data.roads.filter(road => road.bridge).map(road => ({
       line: road.line, halfWidth: road.width / 2 + pavement(road),
     })), [], 0);
-    const roads = new StreetMap(data.roads.map(road => ({ line: road.line, halfWidth: road.width / 2 })), []);
-    const origin = roads.nearest(toWorld(district.origin));
-    this.spawn = origin.point;
-    this.facing = Math.atan2(origin.tangent.x, -origin.tangent.z);
-    for (const offset of [0, 1, -1, 2, -2, 3, -3, 5, -5]) {
-      const point = { x: origin.point.x + origin.tangent.x * offset, z: origin.point.z + origin.tangent.z * offset };
-      if (this.canStand(point)) {
-        this.spawn = point;
-        break;
-      }
-    }
+    // Start on the forecourt, facing the shop she works at.
+    this.spawn = storeSpawn;
+    this.facing = storeFacing;
   }
 
   blockedByWall(point: Point, radius: number, elevation = 0) {

@@ -233,3 +233,5 @@ kbd {
 @media (pointer: coarse) and (max-height: 540px) {
   .walk-location { left: calc(var(--gutter) + 104px); bottom: max(22px, env(safe-area-inset-bottom)); }
 }
+
+.walk-actions button[aria-pressed="true"] { background: #f07a1c; border-color: #f7a45c; color: #20251f; }

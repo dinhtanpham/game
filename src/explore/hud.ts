@@ -2,6 +2,7 @@ import { district } from './district';
 
 const help = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.7 2.7 0 0 1 5.4 0c0 2-2.7 2.5-2.7 4.5M12 17h.01" stroke-linecap="round"/></svg>';
 const reset = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4.5 7v5h5M4.7 12A7.3 7.3 0 1 1 7 17.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const cycle = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="5.5" cy="16" r="3.7"/><circle cx="18.5" cy="16" r="3.7"/><path d="M5.5 16 9 8.5h6.2l3.3 7.5M8 8.5h2.6M12.3 16 15.2 8.5M14 6h3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const pin = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg>';
 
 export function makeHud(app: HTMLElement) {
@@ -14,6 +15,7 @@ export function makeHud(app: HTMLElement) {
         <p class="walk-jp" lang="ja">${district.japanese}</p>
       </div>
       <div class="walk-actions">
+        <button id="walk-bike" type="button" title="Lên xe đạp (E)" aria-label="Lên hoặc xuống xe đạp" aria-pressed="false">${cycle}</button>
         <button id="walk-reset" type="button" title="Về điểm xuất phát (R)" aria-label="Về điểm xuất phát">${reset}</button>
         <button id="walk-help" type="button" title="Cách điều khiển" aria-label="Cách điều khiển">${help}</button>
       </div>
@@ -27,7 +29,7 @@ export function makeHud(app: HTMLElement) {
       </div>
     </div>
     <div class="walk-keys" aria-hidden="true">
-      <span><kbd>W A S D</kbd> Đi bộ</span><span><kbd>Shift</kbd> Chạy</span><span><kbd>Kéo chuột</kbd> Xoay camera</span>
+      <span><kbd>W A S D</kbd> Đi bộ</span><span><kbd>Shift</kbd> Chạy</span><span><kbd>E</kbd> Lên / xuống xe</span><span><kbd>Kéo chuột</kbd> Xoay camera</span>
     </div>
     <div class="walk-joystick" id="walk-joystick" aria-label="Cần điều khiển di chuyển" hidden><span></span></div>
     <button class="walk-sprint" type="button" id="walk-sprint" hidden>Chạy</button>
@@ -38,13 +40,15 @@ export function makeHud(app: HTMLElement) {
         <h2 id="walk-dialog-title">Cách điều khiển</h2>
         <dl class="walk-desktop-help">
           <div><dt>Đi bộ</dt><dd>W A S D hoặc phím mũi tên</dd></div>
-          <div><dt>Chạy</dt><dd>Giữ Shift</dd></div>
+          <div><dt>Chạy / đạp nhanh</dt><dd>Giữ Shift</dd></div>
+          <div><dt>Lên / xuống xe đạp</dt><dd>E</dd></div>
           <div><dt>Xoay camera</dt><dd>Kéo chuột trên màn hình</dd></div>
           <div><dt>Về điểm xuất phát</dt><dd>R</dd></div>
         </dl>
         <dl class="walk-touch-help">
           <div><dt>Đi bộ</dt><dd>Kéo cần ở góc trái</dd></div>
-          <div><dt>Chạy</dt><dd>Giữ nút Chạy</dd></div>
+          <div><dt>Chạy / đạp nhanh</dt><dd>Giữ nút Chạy</dd></div>
+          <div><dt>Lên / xuống xe đạp</dt><dd>Nút xe đạp ở góc trên</dd></div>
           <div><dt>Xoay camera</dt><dd>Vuốt trên màn hình</dd></div>
         </dl>
         <a href="?mode=bike">Chơi chế độ xe đạp</a>
@@ -61,5 +65,6 @@ export function makeHud(app: HTMLElement) {
     joystick: app.querySelector<HTMLElement>('#walk-joystick')!,
     sprint: app.querySelector<HTMLButtonElement>('#walk-sprint')!,
     reset: app.querySelector<HTMLButtonElement>('#walk-reset')!,
+    bike: app.querySelector<HTMLButtonElement>('#walk-bike')!,
   };
 }

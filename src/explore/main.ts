@@ -1,11 +1,14 @@
 import './walk.css';
 import * as THREE from 'three';
+import { bike, Bicycle } from './bicycle';
 import { loadDistrict, WalkableDistrict } from './district';
 import { makeHud } from './hud';
 import { Minimap } from './minimap';
 import { damp, turn, MAX_PEDESTRIANS, Pedestrians, PeopleMeshes, Person } from './people';
+import { Railway } from './railway';
 import { makeSky } from './sky';
 import { addBakedShadows, makeStreets } from './streetScene';
+import { Traffic } from './traffic';
 import { WalkInput } from './walkInput';
 
 const hud = makeHud(document.getElementById('app')!);
@@ -14,7 +17,7 @@ async function explore() {
   const data = await loadDistrict();
   const walkable = new WalkableDistrict(data);
   const view = document.getElementById('map')!;
-  view.setAttribute('aria-label', 'Đường phố 3D Furukawachō, Kadoma');
+  view.setAttribute('aria-label', 'Đường phố 3D Suehirochō, Kadoma');
   const touch = matchMedia('(pointer: coarse)').matches;
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false, stencil: false, powerPreference: 'high-performance' });
@@ -49,6 +52,22 @@ async function explore() {
   const player = new Person(0, true);
   const people = new PeopleMeshes(scene, MAX_PEDESTRIANS + 1);
   const pedestrians = new Pedestrians(data, walkable);
+  const traffic = new Traffic(scene, data, walkable);
+  const railway = new Railway(scene, data);
+  // Her orange bicycle is always with her: pushed alongside on foot, or ridden.
+  const bicycle = new Bicycle();
+  scene.add(bicycle.root);
+  let riding = false, mount = 0, bikeHeading = walkable.facing, rolled = 0, crank = 0, pedalling = false;
+  function toggleBike() {
+    if (hud.dialog.open) return;
+    riding = !riding;
+    hud.bike.setAttribute('aria-pressed', String(riding));
+    hud.bike.title = riding ? 'Xuống xe, dắt bộ (E)' : 'Lên xe đạp (E)';
+  }
+  hud.bike.addEventListener('click', toggleBike);
+  window.addEventListener('keydown', event => {
+    if (event.code === 'KeyE' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) toggleBike();
+  });
 
   const follow = new THREE.Vector3(), anchor = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
   const desired = new THREE.Vector3();
@@ -59,7 +78,8 @@ async function explore() {
   function reset() {
     point = { ...walkable.spawn };
     vx = vz = 0;
-    yaw = input.yaw = player.heading = walkable.facing;
+    yaw = input.yaw = player.heading = bikeHeading = walkable.facing;
+    if (riding) toggleBike();
     pitch = input.pitch = 0.19;
     follow.set(point.x, 1.29, point.z);
     cameraDistance = 4.6;
@@ -81,26 +101,32 @@ async function explore() {
 
   function move(dt: number) {
     const control = input.movement();
-    const stride = control.sprint ? 5.55 : 2.02;
+    const stride = riding ? (control.sprint ? 8.4 : 5.3) : control.sprint ? 5.55 : 2.02;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     const targetX = (control.x * cos + control.z * sin) * stride;
     const targetZ = (control.x * sin - control.z * cos) * stride;
-    const rate = targetX || targetZ ? 9 : 13;
+    pedalling = riding && Boolean(targetX || targetZ);
+    const rate = riding ? (pedalling ? 2.4 : 1.2) : targetX || targetZ ? 9 : 13;
     vx = damp(vx, targetX, rate, dt);
     vz = damp(vz, targetZ, rate, dt);
     if (Math.hypot(vx, vz) < 0.012) return 0;
     const x = vx * dt, z = vz * dt;
     const origin = point;
     const next = { x: point.x + x, z: point.z + z };
-    if (walkable.canStand(next)) point = next;
+    // Walls, water and vehicles block the way; a car that has pulled up against her never traps her.
+    const trapped = traffic.blocks(point);
+    const free = (p: typeof point) => walkable.canStand(p) && (trapped || !traffic.blocks(p));
+    if (free(next)) point = next;
     else {
       const slideX = { x: point.x + x, z: point.z };
-      if (walkable.canStand(slideX)) point = slideX;
+      if (free(slideX)) point = slideX;
       const slideZ = { x: point.x, z: point.z + z };
-      if (walkable.canStand(slideZ)) point = slideZ;
+      if (free(slideZ)) point = slideZ;
     }
     const moved = Math.hypot(point.x - origin.x, point.z - origin.z) / dt;
-    if (moved > 0.04) player.heading = turn(player.heading, Math.atan2(point.x - origin.x, origin.z - point.z), 14, dt);
+    if (moved > 0.04) player.heading = turn(player.heading, Math.atan2(point.x - origin.x, origin.z - point.z), riding ? 7 : 14, dt);
+    rolled += moved * dt;
+    if (pedalling) crank += moved * dt * 1.45;
     return moved;
   }
 
@@ -156,8 +182,24 @@ async function explore() {
       for (let step = 0; step < steps; step++) speed += move(dt / steps) / steps;
     }
     updateCamera(dt);
-    player.pose(point, speed, elapsed, dt);
-    people.update([player, ...pedestrians.update(point, elapsed, dt)]);
+    mount = damp(mount, Number(riding), 8, dt);
+    bikeHeading = turn(bikeHeading, player.heading, riding ? 30 : 9, dt);
+    const side = 0.47 * (1 - mount), ahead = 0.12 - 0.02 * mount;
+    const sin = Math.sin(bikeHeading), cos = Math.cos(bikeHeading);
+    bicycle.place(point.x + sin * ahead + cos * side, point.z - cos * ahead + sin * side, bikeHeading, rolled, crank,
+      (1 - mount) * -0.045);
+    // Hand and foot targets in body-local metres: [right, up, forward].
+    const body = 1 / player.root.scale.x;
+    const [gripX, gripY, gripZ] = bike.grip;
+    const hold = [-1, 1].map(hand => [(side + hand * gripX) * body, gripY * body, (ahead - gripZ) * body]);
+    if (!riding) hold[1] = [(side - gripX) * body, gripY * body, (ahead - gripZ) * body];
+    const pedals = [Math.PI, 0].map(offset => [0, (bike.crank[0] + Math.cos(crank + offset) * bike.crankLength + 0.03) * body,
+      (ahead - bike.crank[1] + Math.sin(crank + offset) * bike.crankLength) * body]);
+    player.pose(point, speed, elapsed, dt, riding ? 'ride' : 'push', hold, pedals);
+    const walkers = pedestrians.update(point, elapsed, dt);
+    people.update([player, ...walkers]);
+    traffic.update(point, walkers.map(({ root }) => ({ x: root.position.x, z: root.position.z })), elapsed, dt);
+    railway.update(elapsed);
     sun.target.position.set(Math.round(point.x / 3) * 3, 0, Math.round(point.z / 3) * 3);
     sun.position.copy(sun.target.position).add(lightDirection);
     renderer.render(scene, camera);

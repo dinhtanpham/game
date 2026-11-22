@@ -90,10 +90,12 @@ export class Traffic {
     const uses = new Map<string, number>();
     for (const { line } of drivable) for (const p of new Set(line.map(key))) uses.set(p, (uses.get(p) ?? 0) + 1);
     const edges: Edge[] = [];
+    const signalled = (p: Point) => data.signals.some(signal => distance(signal, p) < 3);
     for (const road of drivable) {
       let start = 0;
       for (let i = 1; i < road.line.length; i++) {
-        if (i < road.line.length - 1 && uses.get(key(road.line[i]))! < 2) continue;
+        // Split at junctions, and at signals mapped part-way along a road such as stop lines and crossings.
+        if (i < road.line.length - 1 && uses.get(key(road.line[i]))! < 2 && !signalled(road.line[i])) continue;
         const line = road.line.slice(start, i + 1);
         const lengths = [0];
         for (let j = 1; j < line.length; j++) lengths.push(lengths[j - 1] + distance(line[j - 1], line[j]));
@@ -106,8 +108,7 @@ export class Traffic {
       this.exits.set(node, [...this.exits.get(node) ?? [], { edge, forward }]);
     }
     for (const edge of edges) for (const [i, node] of edge.nodes.entries()) {
-      const p = i ? edge.line.at(-1)! : edge.line[0];
-      if (data.signals.some(signal => distance(signal, p) < 3)) this.signalled.add(node);
+      if (signalled(i ? edge.line.at(-1)! : edge.line[0])) this.signalled.add(node);
     }
 
     // Busier on the prefectural roads than in the back streets.
@@ -261,7 +262,9 @@ export class Traffic {
           if (turn.x * d.x + turn.z * d.z < 0.82) limit = Math.min(limit, 3.2 + remaining * 0.45);
         }
         const node = leg.edge.nodes[leg.forward ? 1 : 0];
-        if (this.signalled.has(node) && remaining < 34) {
+        // A signal just past a junction faces the oncoming approach, not traffic leaving the junction.
+        const leaving = leg.edge.length < 25 && (this.exits.get(leg.edge.nodes[leg.forward ? 0 : 1])?.length ?? 0) >= 3;
+        if (this.signalled.has(node) && !leaving && remaining < 34) {
           const state = states[Math.abs(d.x) > Math.abs(d.z) ? 1 : 0], gap = remaining - 6.5 - reach;
           if (gap > -1.5 && (state === 2 || state === 1 && gap > 5)) limit = Math.min(limit, Math.max(0, gap) * 1.1);
         }

@@ -15,6 +15,25 @@ test('crossing approaches never have a green or amber light together', () => {
   }
 });
 
+test('cars stop at a red signal mapped part-way along a road', () => {
+  const road = { line: [{ x: 0, z: 0 }, { x: 0, z: -100 }, { x: 0, z: -200 }], width: 6, name: '', kind: 'residential', bridge: false };
+  const data = { ...snapshot, roads: [road], signals: [{ x: 0, z: -100 }], buildings: [], waterways: [], rails: [], shops: [] };
+  const traffic = new Traffic(new THREE.Scene(), data, new WalkableDistrict(data));
+  const far = { x: 1e5, z: 1e5 };
+  let crossed = 0;
+  for (let step = 0; step < 34 * 3 * 30; step++) {
+    const time = step / 30, before = traffic.vehicles.map(({ point }) => point.z);
+    traffic.update(far, [], time, 1 / 30);
+    const red = signalStates(time)[0] === 2 && signalStates(time - 4)[0] === 2;
+    traffic.vehicles.forEach(({ leg, point }, i) => {
+      const passed = leg && (before[i] + 100) * (point.z + 100) < 0;
+      if (passed) crossed++;
+      assert.ok(!passed || !red, `ran the red light at ${time.toFixed(1)} s`);
+    });
+  }
+  assert.ok(crossed > 5);
+});
+
 test('viaduct piers stand clear of every carriageway', () => {
   const roads = new StreetMap(snapshot.roads.filter(road => road.width >= 4.5).map(road => ({ line: road.line, halfWidth: road.width / 2 })), [], 0);
   const piers = viaductPiers(snapshot);

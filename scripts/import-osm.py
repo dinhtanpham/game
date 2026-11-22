@@ -24,6 +24,8 @@ for way in root.findall('way'):
         road_type = tags['highway']
         width = 9 if road_type in ('primary', 'secondary', 'tertiary') else 5 if road_type in ('residential', 'unclassified') else 2.8
         props = {'kind': 'road', 'width': width, 'name': tags.get('name', ''), 'highway': road_type}
+        if tags.get('bridge', 'no') != 'no':
+            props['bridge'] = True
     elif 'building' in tags and len(coords) >= 4 and coords[0] == coords[-1]:
         cx = sum(p[0] for p in coords)/len(coords)
         cy = sum(p[1] for p in coords)/len(coords)

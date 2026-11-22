@@ -32,3 +32,16 @@ test('walking respects building walls, footprint holes and the mapped boundary',
   assert.ok(!walkable.canStand({ x: district.bounds[0].x - 0.01, z: 0 }));
   assert.ok(!walkable.blockedByWall({ x: 1, z: 3 }, 0.3, 5.1));
 });
+
+test('Moriguchi Kadoma Line crosses the canal while nearby open water stays blocked', () => {
+  const walkable = new WalkableDistrict(snapshot);
+  const bridge = snapshot.roads.find(road => road.bridge && road.name === '守口門真線')!;
+  assert.ok(bridge);
+  const [a, b] = bridge.line;
+  for (let i = 0; i <= 50; i++) {
+    const t = i / 50;
+    assert.ok(walkable.canStand({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }));
+  }
+  const canal = toWorld([135.5981098, 34.7424021]);
+  assert.ok(!walkable.canStand(canal));
+});

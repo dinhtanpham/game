@@ -16,7 +16,7 @@ export const district = {
   ],
 };
 
-export type Road = { line: Point[]; width: number; name: string; kind: string };
+export type Road = { line: Point[]; width: number; name: string; kind: string; bridge: boolean };
 export type Footprint = { rings: Point[][]; height: number; variant: number };
 export type DistrictData = ReturnType<typeof parseDistrict>;
 
@@ -45,6 +45,7 @@ export function parseDistrict(data: WorldData) {
         width: Number(properties.width) || 4.5,
         name: String(properties.name || ''),
         kind: String(properties.highway || 'residential'),
+        bridge: properties.bridge === true,
       });
       if (properties?.kind === 'water') waterways.push(line);
     }
@@ -81,6 +82,7 @@ const CELL = 12;
 export class WalkableDistrict {
   private cells = new Map<number, Collider[]>();
   private water: StreetMap;
+  private bridges: StreetMap;
   readonly spawn: Point;
   readonly facing: number;
 
@@ -105,6 +107,9 @@ export class WalkableDistrict {
       }
     }
     this.water = new StreetMap(data.waterways.map(line => ({ line, halfWidth: 2.65 })), [], 0);
+    this.bridges = new StreetMap(data.roads.filter(road => road.bridge).map(road => ({
+      line: road.line, halfWidth: road.width / 2 + pavement(road),
+    })), [], 0);
     const roads = new StreetMap(data.roads.map(road => ({ line: road.line, halfWidth: road.width / 2 })), []);
     const origin = roads.nearest(toWorld(district.origin));
     this.spawn = origin.point;
@@ -137,6 +142,6 @@ export class WalkableDistrict {
     const [min, max] = district.bounds;
     return point.x > min.x + radius && point.x < max.x - radius
       && point.z > min.z + radius && point.z < max.z - radius
-      && !this.water.onStreet(point) && !this.blockedByWall(point, radius);
+      && (!this.water.onStreet(point) || this.bridges.onStreet(point)) && !this.blockedByWall(point, radius);
   }
 }

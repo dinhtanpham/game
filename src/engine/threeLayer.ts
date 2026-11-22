@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
-import { mercatorOrigin } from './worldCoords';
+import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as MapLibreMap } from 'maplibre-gl';
+import { HOME } from '../config/locations';
 export class ThreeLayer implements CustomLayerInterface {
   id = 'kadoma-world';
   type = 'custom' as const;
@@ -12,7 +12,7 @@ export class ThreeLayer implements CustomLayerInterface {
   private transform = new THREE.Matrix4();
   private ambient = new THREE.HemisphereLight('#fff7df','#9aa88b',2.4);
   constructor() {
-    const origin=mercatorOrigin(), s=origin.meterInMercatorCoordinateUnits();
+    const origin=MercatorCoordinate.fromLngLat(HOME,0), s=origin.meterInMercatorCoordinateUnits();
     this.transform.makeTranslation(origin.x,origin.y,origin.z).scale(new THREE.Vector3(s,-s,s)).multiply(new THREE.Matrix4().makeRotationX(Math.PI/2));
     this.scene.add(this.ambient);
     const sun=new THREE.DirectionalLight('#fff0ce',2.8);sun.position.set(-80,150,70);this.scene.add(sun);

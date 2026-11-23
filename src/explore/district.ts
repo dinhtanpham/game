@@ -1,7 +1,8 @@
 import type { LngLat } from '../config/locations';
 import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { distance, toWorld, type Point } from '../engine/worldCoords';
-import { STORE, storeFacing, storeFootprint, storeSpawn } from './store';
+import { graves, homeFacing, homeSpawn } from './home';
+import { STORE, storeFootprint } from './store';
 import type { WorldData } from '../map/mapManager';
 
 export const district = {
@@ -12,6 +13,7 @@ export const district = {
   dataUrl: '/data/kadoma.geojson',
   landmarks: [
     { name: 'FamilyMart', point: STORE.center },
+    { name: 'Nhà', point: homeSpawn },
   ],
 };
 
@@ -115,7 +117,9 @@ export class WalkableDistrict {
   readonly facing: number;
 
   constructor(data: DistrictData) {
+    const square = ({ x, z }: Point, half: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => ({ x: x + i * half, z: z + j * half }));
     const buildings = [...data.buildings, { rings: [storeFootprint()], height: STORE.height },
+      ...graves(data).map(stone => ({ rings: [square(stone, 0.4)], height: 1 })),
       ...viaductPiers(data).map(({ x, z }) => ({ rings: [[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => ({ x: x + i * 0.65, z: z + j * 0.65 }))], height: 6 }))];
     for (const { rings, height } of buildings) {
       const edges = rings.flatMap(ring => ring.map((a, i) => {
@@ -139,9 +143,9 @@ export class WalkableDistrict {
     this.bridges = new StreetMap(data.roads.filter(road => road.bridge).map(road => ({
       line: road.line, halfWidth: road.width / 2 + pavement(road),
     })), [], 0);
-    // Start on the forecourt, facing the shop she works at.
-    this.spawn = storeSpawn;
-    this.facing = storeFacing;
+    // Start on the lane outside her house, facing the front door.
+    this.spawn = homeSpawn;
+    this.facing = homeFacing;
   }
 
   blockedByWall(point: Point, radius: number, elevation = 0) {
@@ -159,10 +163,15 @@ export class WalkableDistrict {
     return false;
   }
 
-  canStand(point: Point, radius = 0.29) {
+  /** Within the edges of the district, which she cannot walk past. */
+  inside(point: Point, radius = 0.29) {
     const [min, max] = district.bounds;
     return point.x > min.x + radius && point.x < max.x - radius
-      && point.z > min.z + radius && point.z < max.z - radius
+      && point.z > min.z + radius && point.z < max.z - radius;
+  }
+
+  canStand(point: Point, radius = 0.29) {
+    return this.inside(point, radius)
       && (!this.water.onStreet(point) || this.bridges.onStreet(point)) && !this.blockedByWall(point, radius);
   }
 }

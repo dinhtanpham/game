@@ -19,6 +19,8 @@ export const storeFootprint = () => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x
 export const storeSpawn = storePoint(DOOR, FRONT + 7.5);
 /** Heading of someone looking straight at the shopfront. */
 export const storeFacing = Math.atan2(-Math.sin(STORE.yaw), Math.cos(STORE.yaw));
+/** Where her bicycle stands while she is at work, beside the door. */
+export const storeRack = { point: storePoint(DOOR + 2.6, FRONT + 0.6), heading: storeFacing + Math.PI / 2 };
 /** Cars left in the forecourt bays, nose towards the shop. */
 export const storeParking = [
   { point: storePoint(5.1, FRONT + 3.3), heading: storeFacing, kind: 3 },
@@ -203,6 +205,19 @@ export function makeStore() {
   solid.box([0.5, 1.25, 0.45], [-9.3, 0.63, FRONT + 0.75], '#c8322c');
   for (const [x, color] of [[-5.3, '#8d9390'], [-5.95, '#8d9390'], [-6.6, '#5f8e6c']] as [number, string][]) solid.box([0.55, 0.95, 0.5], [x, 0.48, FRONT + 0.45], color);
   for (const x of [-6, -0.15, 2.5, 5.1, 7.7]) solid.box([1.5, 0.12, 0.16], [x, 0.1, FRONT + 1.15], x === -6 ? '#e2a928' : '#d7d5c9');
+  // Orange cones along the kerb, and sales banners on weighted poles facing the road.
+  for (const x of [-15.5, -12.5, 9.5]) {
+    solid.box([0.36, 0.04, 0.36], [x, 0.07, FRONT + LOT.depth - 0.5], '#e8641c');
+    solid.rod([x, 0.07, FRONT + LOT.depth - 0.5], [x, 0.7, FRONT + LOT.depth - 0.5], 0.07, '#f0742a', 8);
+    solid.box([0.13, 0.12, 0.13], [x, 0.46, FRONT + LOT.depth - 0.5], '#f3f1ea');
+  }
+  [[-8.4, '#c8322c'], [-7.4, '#2f9c57'], [6.4, '#3f8ecb'], [7.4, '#c8322c']].forEach(([x, color]) => {
+    const z = FRONT + LOT.depth - 1;
+    solid.box([0.4, 0.12, 0.4], [x as number, 0.11, z], '#8d9390');
+    solid.rod([x as number, 0.1, z], [x as number, 2.6, z], 0.016, '#e9e9e4', 4);
+    solid.box([0.55, 1.75, 0.02], [(x as number) + 0.29, 1.7, z], color as string);
+    solid.box([0.4, 0.5, 0.025], [(x as number) + 0.29, 2.05, z], '#f6f2e6');
+  });
   // Sign pole at the road corner.
   const pole = [LOT.left + 2.2, FRONT + LOT.depth - 1.2];
   solid.rod([pole[0], 0, pole[1]], [pole[0], 7.2, pole[1]], 0.13, '#d9d9d2', 10);

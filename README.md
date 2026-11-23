@@ -22,8 +22,11 @@ The production build is the static `dist/` directory. Deploy it to any static ho
 
 - Use **W / A / S / D** or the arrow keys to walk. Hold **Shift** to run and drag to orbit the camera.
 - On touch screens, use the joystick on the left, hold **Chạy** to run and drag the scene to orbit.
-- Press **E** or the bicycle button to ride the orange mamachari; on foot she pushes it alongside. Its front basket is bent and held together with zip ties.
-- Press **R** or use the reset button to return to the FamilyMart forecourt. The north-up minimap shows your heading and live coordinates.
+- The game starts on the lane outside her house. Her orange mamachari is an item: press **E** or the bicycle button to take it out and ride it seated, and again to put it away. Put away, it stands outside the house or the FamilyMart while she is there. Its front basket is bent and held together with zip ties.
+- Press **M**, or click the minimap, to open the full map. Click anywhere, or use **Về nhà** / **Đến FamilyMart**, to mark a destination: the way along the streets is drawn on the road and both maps, with turn-by-turn guidance.
+- Osaka manners: about one driver in three speeds, tailgates, drifts over the centre line and runs the late amber, and cyclists ride against the traffic and ignore the lights.
+- Three neighbours with their dogs gossip across the lane from her house and fall silent when she comes close.
+- Press **R** or use the reset button to return home. The north-up minimap shows your heading and live coordinates.
 - The street layout, building footprints, parks and waterways come from the local OpenStreetMap snapshot. Railway lines, traffic signals and shop names come from the same snapshot. Façades, roof shapes, paving, utilities, the FamilyMart forecourt, vehicles and pedestrian appearance are generated for the scene. Pedestrians walk on paths or along street edges, cars keep left and stop at signals, and Keihan trains pass on the viaduct. The scene is limited to the snapshot around Suehirochō and Furukawachō.
 
 ## Orange Mamachari

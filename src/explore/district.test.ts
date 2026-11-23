@@ -2,22 +2,34 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { toWorld } from '../engine/worldCoords';
-import { STORE } from './store';
+import { insidePolygon } from '../engine/streetMap';
+import { gossipCorner, graves, homeFootprint, homeRack } from './home';
+import { STORE, storeSpawn } from './store';
 import { district, parseDistrict, WalkableDistrict } from './district';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
 
-test('the real-map spawn and camera start in a clear street corridor', () => {
+test('the game starts on the lane outside her house, facing the front door', () => {
   const walkable = new WalkableDistrict(snapshot);
   assert.ok(walkable.canStand(walkable.spawn, 1));
-  const fromStore = Math.hypot(walkable.spawn.x - STORE.center.x, walkable.spawn.z - STORE.center.z);
-  assert.ok(fromStore > STORE.depth / 2 + 4 && fromStore < 20);
-  assert.ok(!walkable.canStand(STORE.center));
+  assert.ok(homeFootprint(snapshot), 'her house is a mapped building');
   const along = (d: number) => ({
     x: walkable.spawn.x + Math.sin(walkable.facing) * d,
     z: walkable.spawn.z - Math.cos(walkable.facing) * d,
   });
-  for (let d = -4.6; d <= 6.5; d += 0.35) assert.ok(walkable.canStand(along(d), 0.4), `blocked at ${d} m`);
+  assert.ok(insidePolygon(along(3), homeFootprint(snapshot)!));
+  for (let d = -2.2; d <= 1.2; d += 0.2) assert.ok(walkable.canStand(along(d), 0.4), `blocked at ${d} m`);
+  for (const spot of [homeRack.point, gossipCorner]) assert.ok(walkable.canStand(spot, 0.3));
+  assert.ok(!walkable.canStand(STORE.center) && walkable.canStand(storeSpawn, 1));
+});
+
+test('the graveyard across the lane is solid and stays off the streets', () => {
+  const walkable = new WalkableDistrict(snapshot), stones = graves(snapshot);
+  assert.ok(stones.length > 40, `${stones.length} headstones`);
+  for (const stone of stones) {
+    assert.ok(!walkable.canStand(stone));
+    assert.ok(Math.hypot(stone.x - gossipCorner.x, stone.z - gossipCorner.z) > 1.6);
+  }
 });
 
 test('walking respects building walls, footprint holes and the mapped boundary', () => {

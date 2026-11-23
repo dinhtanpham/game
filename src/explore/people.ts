@@ -38,13 +38,13 @@ export class Person {
   private gait = 0;
   private running = 0;
   private riding = 0;
-  private pushing = 0;
 
-  constructor(index: number, player = false) {
+  /** `look` dresses a named character: [top, trousers, shoes, unused, hair]. */
+  constructor(index: number, player = false, look?: string[]) {
     // The player wears the convenience-store staff outfit: teal T-shirt, wide black trousers and cream trainers.
-    const [jacket, trousers, shoes, bag] = player ? ['#1d5c64', '#1a1b1e', '#ece2ca', ''] : outfits[index % outfits.length];
+    const [jacket, trousers, shoes, bag] = player ? ['#1f5f6e', '#17181b', '#efe6d0', ''] : look ?? outfits[index % outfits.length];
     const skin = player ? '#e9bf9f' : complexions[index % complexions.length];
-    const hair = player ? '#1c1a1b' : hairColors[(index + 1) % hairColors.length];
+    const hair = player ? '#161415' : look?.[4] ?? hairColors[(index + 1) % hairColors.length];
     const leg = player ? 0.212 : 0.154;
     const pivot = (parent: THREE.Object3D, x: number, y: number, z = 0) => {
       const joint = new THREE.Object3D();
@@ -64,12 +64,21 @@ export class Person {
     this.root.add(this.upper);
     this.root.scale.setScalar(player ? 0.97 : 0.91 + (index % 5) * 0.035);
     part(this.upper, trousers, 0, 0.899, 0.01, 0.34, 0.24, 0.22);
-    part(this.upper, jacket, 0, 1.17, 0, 0.382, 0.49, 0.243, 'fabric');
-    part(this.upper, jacket, 0, 1.31, 0.006, 0.42, 0.23, 0.25);
+    if (player) {
+      // Slim, with the loose T-shirt tucked into high-waisted trousers.
+      part(this.upper, trousers, 0, 1.0, 0.004, 0.305, 0.2, 0.2, 'fabric');
+      part(this.upper, '#c9b98c', 0, 1.062, -0.101, 0.02, 0.02, 0.012);
+      part(this.upper, jacket, 0, 1.2, 0, 0.345, 0.4, 0.222, 'fabric');
+      part(this.upper, jacket, 0, 1.31, 0.006, 0.39, 0.22, 0.25);
+    } else {
+      part(this.upper, jacket, 0, 1.17, 0, 0.382, 0.49, 0.243, 'fabric');
+      part(this.upper, jacket, 0, 1.31, 0.006, 0.42, 0.23, 0.25);
+    }
     part(this.upper, skin, 0, 1.42, 0, 0.115, 0.15, 0.112);
     part(this.upper, skin, 0, 1.563, -0.015, 0.182, 0.226, 0.19);
     part(this.upper, hair, 0, 1.618, 0.022, 0.195, 0.19, 0.205);
-    part(this.upper, hair, 0, 1.711 - 0.08, -0.039, 0.186, 0.129, 0.167);
+    if (player) part(this.upper, hair, 0, 1.652, 0, 0.192, 0.11, 0.19);
+    else part(this.upper, hair, 0, 1.711 - 0.08, -0.039, 0.186, 0.129, 0.167);
     part(this.upper, skin, 0, 1.547, -0.102, 0.054, 0.058, 0.062);
     for (const side of [-1, 1]) {
       part(this.upper, skin, side * 0.087, 1.56, -0.004, 0.041, 0.065, 0.041);
@@ -87,34 +96,45 @@ export class Person {
       part(thigh, trousers, 0, -0.183, 0, player ? 0.205 : 0.18, 0.47, player ? 0.2 : 0.179, 'fabric');
       const knee = pivot(thigh, 0, -0.395, 0);
       part(knee, trousers, 0, player ? -0.19 : -0.167, 0.014, leg, player ? 0.5 : 0.477, leg, 'fabric');
-      part(knee, shoes, 0, -0.411, -0.044, 0.146, 0.113, 0.26);
-      part(knee, '#b6ad98', 0, -0.448, -0.046, 0.14, 0.028, 0.243, 'box');
+      if (player) {
+        // Chunky cream trainers on tan soles.
+        part(knee, shoes, 0, -0.405, -0.05, 0.168, 0.135, 0.3);
+        part(knee, '#c9a877', 0, -0.447, -0.05, 0.162, 0.042, 0.285, 'box');
+        part(knee, '#d8b98c', 0, -0.392, -0.165, 0.11, 0.05, 0.06);
+      } else {
+        part(knee, shoes, 0, -0.411, -0.044, 0.146, 0.113, 0.26);
+        part(knee, '#b6ad98', 0, -0.448, -0.046, 0.14, 0.028, 0.243, 'box');
+      }
       this.arms.push(arm);
       this.elbows.push(elbow);
       this.legs.push(thigh);
       this.knees.push(knee);
     }
     if (player) {
-      // Tied-back hair with loose strands, glasses, and the staff print on the chest.
-      part(this.upper, hair, 0, 1.6, 0.1, 0.1, 0.1, 0.09);
-      part(this.upper, hair, 0, 1.49, 0.125, 0.075, 0.26, 0.07, 'fabric').rotation.x = 0.16;
-      part(this.upper, hair, 0, 1.665, -0.07, 0.17, 0.05, 0.08).rotation.x = -0.5;
+      // Centre parting swept back to a low ponytail, wisps at the cheeks, round glasses, a smile, and the staff print.
+      part(this.upper, hair, 0, 1.585, 0.105, 0.105, 0.1, 0.09);
+      part(this.upper, hair, 0, 1.43, 0.128, 0.07, 0.33, 0.065, 'fabric').rotation.x = 0.12;
       for (const side of [-1, 1]) {
-        part(this.upper, hair, side * 0.094, 1.55, -0.045, 0.022, 0.2, 0.03, 'fabric');
-        part(this.upper, '#2a2420', side * 0.04, 1.587, -0.098, 0.017, 0.017, 0.012);
-        const rim = '#4a4340';
-        for (const [x, y, w, h] of [[0, 0.021, 0.064, 0.007], [0, -0.021, 0.064, 0.007], [-0.03, 0, 0.007, 0.046], [0.03, 0, 0.007, 0.046]]) {
-          part(this.upper, rim, side * 0.045 + x, 1.587 + y, -0.118, w, h, 0.006, 'box');
+        part(this.upper, hair, side * 0.062, 1.648, -0.06, 0.105, 0.05, 0.1).rotation.z = side * -0.55;
+        part(this.upper, hair, side * 0.097, 1.535, -0.05, 0.02, 0.21, 0.028, 'fabric').rotation.z = side * 0.06;
+        part(this.upper, '#241e1c', side * 0.043, 1.585, -0.096, 0.02, 0.02, 0.012);
+        part(this.upper, '#2a2220', side * 0.044, 1.622, -0.1, 0.04, 0.006, 0.008, 'box').rotation.z = side * -0.1;
+        part(this.upper, '#efb3a6', side * 0.066, 1.538, -0.083, 0.036, 0.022, 0.02);
+        const rim = '#3d3836';
+        for (const [x, y, w, h] of [[0, 0.03, 0.078, 0.006], [0, -0.03, 0.078, 0.006], [-0.037, 0, 0.006, 0.062], [0.037, 0, 0.006, 0.062]]) {
+          part(this.upper, rim, side * 0.047 + x, 1.585 + y, -0.119, w, h, 0.006, 'box');
         }
-        part(this.upper, rim, side * 0.083, 1.59, -0.06, 0.006, 0.007, 0.115, 'box');
+        part(this.upper, rim, side * 0.088, 1.59, -0.06, 0.006, 0.006, 0.118, 'box');
       }
-      part(this.upper, '#4a4340', 0, 1.592, -0.118, 0.03, 0.007, 0.006, 'box');
-      part(this.upper, '#c9787a', 0, 1.508, -0.098, 0.05, 0.011, 0.012);
-      part(this.upper, '#f3f1ea', 0.082, 1.318, -0.123, 0.082, 0.013, 0.008, 'box');
-      part(this.upper, '#f3f1ea', 0.088, 1.298, -0.123, 0.05, 0.011, 0.008, 'box');
-      part(this.upper, '#2f9c57', -0.088, 1.322, -0.123, 0.062, 0.016, 0.008, 'box');
-      part(this.upper, '#3f8ecb', -0.088, 1.304, -0.123, 0.062, 0.016, 0.008, 'box');
-    } else if (index % 4 === 0) {
+      part(this.upper, '#3d3836', 0, 1.592, -0.119, 0.018, 0.006, 0.006, 'box');
+      part(this.upper, '#b9545a', 0, 1.508, -0.096, 0.07, 0.022, 0.016);
+      part(this.upper, '#fbf8f1', 0, 1.511, -0.103, 0.046, 0.009, 0.008);
+      part(this.upper, '#f3f1ea', 0.082, 1.318, -0.123, 0.086, 0.013, 0.008, 'box');
+      part(this.upper, '#f3f1ea', 0.09, 1.298, -0.123, 0.046, 0.011, 0.008, 'box');
+      part(this.upper, '#2f9c57', -0.088, 1.324, -0.123, 0.066, 0.015, 0.008, 'box');
+      part(this.upper, '#f3f1ea', -0.088, 1.314, -0.123, 0.066, 0.005, 0.009, 'box');
+      part(this.upper, '#3f8ecb', -0.088, 1.304, -0.123, 0.066, 0.015, 0.008, 'box');
+    } else if (!look && index % 4 === 0) {
       part(this.upper, bag, 0.035, 1.14, 0.179, 0.285, 0.38, 0.143, 'box').rotation.z = -0.13;
       part(this.upper, '#4a4236', 0.018, 1.154, 0.257, 0.255, 0.025, 0.017, 'box').rotation.z = -0.13;
       part(this.upper, '#564a3a', -0.046, 1.297, 0.132, 0.05, 0.239, 0.041, 'box').rotation.z = -0.49;
@@ -130,13 +150,12 @@ export class Person {
   }
 
   /**
-   * `stance` chooses between walking, walking while holding a bicycle on the right, and cycling.
+   * `stance` chooses between walking, cycling, and standing about talking with one hand.
    * `hold` is where the hands go and `pedals` where the feet go, in body-local metres as [right, up, forward].
    */
-  pose(point: Point, speed: number, elapsed: number, dt: number, stance: 'walk' | 'push' | 'ride' = 'walk',
+  pose(point: Point, speed: number, elapsed: number, dt: number, stance: 'walk' | 'ride' | 'chat' = 'walk',
     hold: number[][] = [], pedals: number[][] = []) {
     this.riding = damp(this.riding, Number(stance === 'ride'), 9, dt);
-    this.pushing = damp(this.pushing, Number(stance === 'push'), 9, dt);
     if (stance === 'ride') speed = 0;
     this.gait = damp(this.gait, Math.min(1, speed / 1.7), 11, dt);
     this.running = damp(this.running, THREE.MathUtils.smoothstep(speed, 2.6, 5), 7, dt);
@@ -155,6 +174,11 @@ export class Person {
       this.arms[i].rotation.x = -step * stride * 0.79;
       this.elbows[i].rotation.x = 0.1 + this.gait * (0.26 + this.running * 0.85) * (0.8 - step * 0.22);
     }
+    if (stance === 'chat') {
+      this.arms[1].rotation.x = 0.5 + 0.12 * Math.sin(this.phase * 0.6);
+      this.elbows[1].rotation.x = 1.55 + 0.4 * Math.sin(this.phase * 1.3);
+      this.upper.rotation.y = 0.12 * Math.sin(this.phase * 0.31);
+    }
     const mix = THREE.MathUtils.lerp;
     if (this.riding > 0.001) {
       const seat = this.riding;
@@ -168,7 +192,7 @@ export class Person {
       }
     }
     for (let i = 0; i < 2; i++) {
-      const weight = i ? Math.max(this.riding, this.pushing) : this.riding;
+      const weight = this.riding;
       if (weight < 0.001 || !hold[i]) continue;
       const [right, up, forward] = hold[i];
       const hand = this.reach(forward, 1.324 + this.upper.position.y - up, 0.273, 0.24);

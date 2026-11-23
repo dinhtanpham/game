@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { distance, type Point } from '../engine/worldCoords';
+import { distance, nearestOnLine, type Point } from '../engine/worldCoords';
 import { roadClass, type DistrictData, type Road, type WalkableDistrict } from './district';
+import { homeSpawn } from './home';
 import { storeParking } from './store';
 import { seededRandom } from './surfaces';
 
@@ -51,14 +52,28 @@ const kinds: Kind[] = [
     boxes: [[0.4, 0.42, 1.25, 0, 0.55, 0.05, BODY], [0.34, 0.6, 0.1, 0, 0.78, -0.6, BODY], [0.44, 0.56, 0.3, 0, 1.22, 0.18, '#3d4a57'],
       [0.27, 0.27, 0.29, 0, 1.63, 0.12, '#f1f0ea'], [0.3, 0.3, 0.44, 0, 0.82, 0.02, '#34363a'], [0.12, 0.12, 0.04, 0, 0.95, -0.66, lamp]],
   },
+  { // Shopping bicycle and rider.
+    length: 1.75, width: 0.6, pace: 1, wheels: [[0.33, 0, -0.56], [0.33, 0, 0.56]], paint: ['#7d8c94', '#b3261e', '#3f6fa8', '#d8cfb8', '#5a6b63'],
+    boxes: [[0.06, 0.07, 1.05, 0, 0.56, 0, BODY], [0.06, 0.5, 0.07, 0, 0.8, 0.22, BODY], [0.06, 0.62, 0.07, 0, 0.86, -0.46, BODY],
+      [0.5, 0.04, 0.05, 0, 1.17, -0.44, '#b9bcbc'], [0.34, 0.22, 0.28, 0, 0.94, -0.72, '#6f7375'], [0.24, 0.07, 0.28, 0, 1.06, 0.24, '#2b2d31'],
+      [0.3, 0.3, 0.42, 0, 0.95, 0.08, '#3a3d45'], [0.4, 0.55, 0.25, 0, 1.38, 0.16, '#c9b7a3'], [0.22, 0.24, 0.23, 0, 1.79, 0.1, '#e3bd9d'],
+      [0.24, 0.1, 0.25, 0, 1.9, 0.11, '#2a2523']],
+  },
 ];
 const mix = [0, 0, 0, 0, 1, 1, 1, 3, 3, 4, 5, 2, 6, 6];
+const CYCLIST = kinds.length - 1;
+/** How long into a red light a reckless driver still goes through. Shorter than the all-red gap between phases. */
+export const LATE = 1.6;
 
 type Edge = { line: Point[]; lengths: number[]; length: number; nodes: [string, string]; road: Road; main: boolean };
 type Leg = { edge: Edge; forward: boolean };
 type Vehicle = {
   kind: Kind; color: THREE.Color; leg?: Leg; next?: Leg; along: number; speed: number; cruise: number;
   point: Point; heading: number; direction: Point; stuck: number; ghost: number;
+  /** Osaka manners. `wild` drivers speed, tailgate, straddle the centre line and run late ambers; `rogue` cyclists ride against the traffic and ignore the lights. */
+  wild?: number; rogue?: boolean;
+  /** How far a wrong-way cyclist has pulled in towards the kerb to let a car by, in metres. */
+  dodge?: number;
 };
 const key = (p: Point) => `${Math.round(p.x * 10)},${Math.round(p.z * 10)}`;
 const CYCLE = 34;
@@ -82,11 +97,14 @@ export class Traffic {
   private lampAxis: number[] = [];
   private shown = '';
   private random = seededRandom(9143);
+  private time = 0;
   private transform = new THREE.Matrix4();
   private part = new THREE.Matrix4();
 
   constructor(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {
-    const drivable = data.roads.filter(road => ['primary', 'secondary', 'tertiary', 'unclassified', 'residential'].includes(road.kind) && road.width >= 4.5);
+    // The dead-end lane outside her door is mapped as a street but is too narrow for cars.
+    const drivable = data.roads.filter(road => ['primary', 'secondary', 'tertiary', 'unclassified', 'residential'].includes(road.kind) && road.width >= 4.5
+      && nearestOnLine(homeSpawn, road.line).distance > 3);
     const uses = new Map<string, number>();
     for (const { line } of drivable) for (const p of new Set(line.map(key))) uses.set(p, (uses.get(p) ?? 0) + 1);
     const edges: Edge[] = [];
@@ -125,12 +143,23 @@ export class Traffic {
         leg, along: this.random() * edges[index].length, speed: 0, cruise: 0.86 + this.random() * 0.3,
         point: { x: 0, z: 0 }, heading: 0, direction: { x: 0, z: -1 }, stuck: 0, ghost: 0,
       };
-      vehicle.next = this.choose(vehicle);
-      const lane = this.lane(vehicle);
-      vehicle.point = lane.point;
-      vehicle.direction = lane.direction;
-      vehicle.heading = Math.atan2(lane.direction.x, -lane.direction.z);
-      this.vehicles.push(vehicle);
+      this.enter(vehicle);
+    }
+    // Osaka: about one driver in three is in a hurry, and cyclists come the wrong way down the kerb.
+    const manners = seededRandom(5871);
+    for (const vehicle of this.vehicles) {
+      if (manners() > 0.34) continue;
+      vehicle.wild = 1 + manners() * 6;
+      vehicle.cruise *= 1.32;
+    }
+    const cyclists = Math.round(count * 0.3);
+    for (let i = 0; i < cyclists; i++) {
+      const kind = kinds[CYCLIST], edge = edges[Math.floor(manners() * edges.length)];
+      this.enter({
+        kind, color: new THREE.Color(kind.paint![Math.floor(manners() * kind.paint!.length)]), rogue: true,
+        leg: { edge, forward: manners() < 0.5 }, along: manners() * edge.length, speed: 0, cruise: 0.8 + manners() * 0.45,
+        point: { x: 0, z: 0 }, heading: 0, direction: { x: 0, z: -1 }, stuck: 0, ghost: 0,
+      });
     }
     storeParking.forEach(({ point, heading, kind }, i) => this.vehicles.push({
       kind: kinds[kind], color: new THREE.Color(['#f2f2ee', '#8fa3b8', '#b9bdc0'][i % 3]), along: 0, speed: 0, cruise: 0,
@@ -192,6 +221,15 @@ export class Traffic {
     this.lamps = fixed(lenses, new THREE.MeshBasicMaterial());
   }
 
+  private enter(vehicle: Vehicle) {
+    vehicle.next = this.choose(vehicle);
+    const lane = this.lane(vehicle);
+    vehicle.point = lane.point;
+    vehicle.direction = lane.direction;
+    vehicle.heading = Math.atan2(lane.direction.x, -lane.direction.z);
+    this.vehicles.push(vehicle);
+  }
+
   private choose({ leg }: Vehicle): Leg | undefined {
     if (!leg) return;
     const end = leg.edge.nodes[leg.forward ? 1 : 0];
@@ -237,7 +275,10 @@ export class Traffic {
   private lane(vehicle: Vehicle) {
     const { point, direction } = this.locate(vehicle.leg!, vehicle.along);
     const { road, main } = vehicle.leg!.edge;
-    const offset = main ? road.width / 4 - 0.1 : Math.min(1.25, road.width / 4);
+    let offset = main ? road.width / 4 - 0.1 : Math.min(1.25, road.width / 4);
+    // Wrong-way cyclists hug the right-hand edge; drivers in a hurry drift out over the centre line.
+    if (vehicle.rogue) offset = 0.25 - road.width / 2 - (vehicle.dodge ?? 0);
+    else if (vehicle.wild) offset -= (main ? 1.05 : 0.35) * (0.5 + 0.5 * Math.sin(this.time * 0.8 + vehicle.wild));
     return { point: { x: point.x + direction.z * offset, z: point.z - direction.x * offset }, direction };
   }
 
@@ -251,7 +292,8 @@ export class Traffic {
   }
 
   update(player: Point, walkers: Point[], time: number, dt: number) {
-    const states = signalStates(time);
+    this.time = time;
+    const states = signalStates(time), late = signalStates(time - LATE);
     const shown = states.join();
     if (shown !== this.shown) {
       this.shown = shown;
@@ -261,21 +303,28 @@ export class Traffic {
       if (this.lamps.instanceColor) this.lamps.instanceColor.needsUpdate = true;
     }
     const people = [player, ...walkers];
+    const cyclists = this.vehicles.filter(({ rogue }) => rogue);
     let box = 0, wheel = 0;
     for (const vehicle of this.vehicles) {
       const { kind, leg } = vehicle;
       if (leg) {
         const d = vehicle.direction, reach = kind.length / 2;
         const remaining = leg.edge.length - vehicle.along;
-        let limit = (leg.edge.main ? 10.2 : leg.edge.road.kind === 'unclassified' ? 6.4 : 4.6) * vehicle.cruise * kind.pace;
+        const { rogue, wild } = vehicle;
+        let limit = (rogue ? 4.3 : leg.edge.main ? 10.2 : leg.edge.road.kind === 'unclassified' ? 6.4 : 4.6) * vehicle.cruise * kind.pace;
         // Ease off for a corner, and stop short of a junction on amber or red.
         if (vehicle.next && remaining < 11) {
           const turn = this.heading(vehicle.next, 0);
           if (turn.x * d.x + turn.z * d.z < 0.82) limit = Math.min(limit, 3.2 + remaining * 0.45);
         }
         const node = leg.edge.nodes[leg.forward ? 1 : 0];
-        if (this.signalled.has(node) && remaining < 34 && !this.behind(leg)) {
-          const state = states[Math.abs(d.x) > Math.abs(d.z) ? 1 : 0], gap = remaining - 6.5 - reach;
+        if (!rogue && this.signalled.has(node) && remaining < 34 && !this.behind(leg)) {
+          const axis = Math.abs(d.x) > Math.abs(d.z) ? 1 : 0, gap = remaining - 6.5 - reach;
+          let state = states[axis];
+          // A driver in a hurry treats amber as green, and runs the first moments of red when sure to be through
+          // before the cross street opens. That is within 2 s, so anyone 4 s or more away is too late.
+          const through = Math.min(4, (remaining + reach) / Math.max(1, vehicle.speed));
+          if (wild && late[axis] !== 2 && (state === 1 || signalStates(time + through)[1 - axis] !== 0)) state = 0;
           if (gap > -1.5 && (state === 2 || state === 1 && gap > 5)) limit = Math.min(limit, Math.max(0, gap) * 1.1);
         }
         const ahead = (other: Point, range: number, clearance: number, half: number) => {
@@ -286,17 +335,41 @@ export class Traffic {
         // Brake hard enough to stop short of anyone in the lane.
         let hazard = Infinity;
         for (const person of people) hazard = Math.min(hazard, ahead(person, 18, 1.6, kind.width / 2 + 0.75));
-        limit = Math.min(limit, Math.sqrt(11 * hazard));
+        // Drivers give way to a cyclist coming at them where the street is too narrow to pass.
+        if (!rogue) for (const cyclist of cyclists) hazard = Math.min(hazard, ahead(cyclist.point, 14, 1.2, kind.width / 2 + 0.4));
         let queued = false;
-        if (vehicle.ghost <= 0) for (const other of this.vehicles) {
-          if (other === vehicle || other.direction.x * d.x + other.direction.z * d.z < -0.35) continue;
-          const gap = ahead(other.point, 17, other.kind.length / 2 + 1.5, (kind.width + other.kind.width) / 2 + 0.15);
+        if (rogue) {
+          // Cyclists pull in to the kerb for a car coming at them, and wait for one across their path.
+          let room: number | undefined;
+          if (vehicle.ghost <= 0) for (const other of this.vehicles) {
+            if (other.rogue) continue;
+            const x = other.point.x - vehicle.point.x, z = other.point.z - vehicle.point.z;
+            const facing = other.direction.x * d.x + other.direction.z * d.z, turned = Math.sqrt(Math.max(0, 1 - facing * facing));
+            // The other vehicle's extent along and across the cyclist's way.
+            const deep = (other.kind.length * Math.abs(facing) + other.kind.width * turned) / 2;
+            const wide = (other.kind.width * Math.abs(facing) + other.kind.length * turned) / 2 + kind.width / 2;
+            const along = x * d.x + z * d.z, gap = along - deep - reach, left = x * d.z - z * d.x;
+            if (gap > 9 || along < -deep - reach) continue;
+            if (facing < -0.7 && left > 0) room = Math.max(room ?? -Infinity, wide + 0.3 - left);
+            if (along > 0 && Math.abs(left) < wide + 0.05 && gap < 6) {
+              hazard = Math.min(hazard, Math.max(0, gap - 0.3));
+              queued = queued || gap < 0.8;
+            }
+          }
+          const dodge = vehicle.dodge ?? 0;
+          vehicle.dodge = dodge + ((room === undefined ? 0 : THREE.MathUtils.clamp(dodge + room, 0, 0.6)) - dodge) * (1 - Math.exp(-dt * 3));
+        }
+        limit = Math.min(limit, Math.sqrt(11 * hazard));
+        if (vehicle.ghost <= 0 && !rogue) for (const other of this.vehicles) {
+          if (other === vehicle || other.rogue || other.direction.x * d.x + other.direction.z * d.z < -0.35) continue;
+          // Tailgaters close right up before they brake.
+          const gap = ahead(other.point, 17, other.kind.length / 2 + (wild ? 0.8 : 1.5), (kind.width + other.kind.width) / 2 + 0.15);
           if (gap < Infinity) {
-            limit = Math.min(limit, gap * 1.2);
+            limit = Math.min(limit, gap * (wild ? 2 : 1.2));
             queued = queued || gap < 0.6;
           }
         }
-        // Two drivers waiting on each other at a junction: let one edge through.
+        // Two waiting on each other at a junction: let one edge through.
         vehicle.stuck = queued && vehicle.speed < 0.3 ? vehicle.stuck + dt : 0;
         if (vehicle.stuck > 5) { vehicle.ghost = 3; vehicle.stuck = 0; }
         vehicle.ghost -= dt;

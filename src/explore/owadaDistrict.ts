@@ -225,8 +225,18 @@ export function addOwadaDistrict(scene: THREE.Scene, data: DistrictData, walkabl
       }
     }
 
-    // Sugi Pharmacy (left) and FamilyMart Ōwada Ekimae (right) facing south onto the north rotary (z = 91.1).
-    addSign(scene, 359.5, 3.05, 91.15, 0, 16.5, 1.1, (ctx, w, h) => {
+    // Sugi Pharmacy (left) and FamilyMart Ōwada Ekimae (right) flush with the angled south wall (352.3, 90.9) -> (379.6, 89.3).
+    const wallA = { x: 352.3, z: 90.9 }, wallB = { x: 379.6, z: 89.3 };
+    const wallLen = distance(wallA, wallB);
+    const tx = (wallB.x - wallA.x) / wallLen, tz = (wallB.z - wallA.z) / wallLen;
+    const nx = -tz, nz = tx; // outward south normal
+    const wallYaw = Math.atan2(nx, nz);
+    const along = (s: number, out: number) => ({
+      x: wallA.x + tx * s + nx * out,
+      z: wallA.z + tz * s + nz * out,
+    });
+    const sugiSign = along(8.2, 0.22);
+    addSign(scene, sugiSign.x, 3.05, sugiSign.z, wallYaw, 15.8, 1.1, (ctx, w, h) => {
       ctx.fillStyle = '#f8f9f5';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#259648';
@@ -237,7 +247,8 @@ export function addOwadaDistrict(scene: THREE.Scene, data: DistrictData, walkabl
       ctx.textBaseline = 'middle';
       ctx.fillText('SUGI PHARMACY', w / 2, h * 0.53);
     });
-    addSign(scene, 365.5, 4.45, 91.1, 0, 3.1, 1.5, (ctx, w, h) => {
+    const drugSign = along(13.5, 0.18);
+    addSign(scene, drugSign.x, 4.45, drugSign.z, wallYaw, 3.1, 1.5, (ctx, w, h) => {
       ctx.fillStyle = '#d42e28';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#ffffff';
@@ -246,7 +257,8 @@ export function addOwadaDistrict(scene: THREE.Scene, data: DistrictData, walkabl
       ctx.textBaseline = 'middle';
       ctx.fillText('DRUG', w / 2, h * 0.52);
     });
-    addSign(scene, 375.5, 3.05, 91.15, 0, 10.6, 1.05, (ctx, w, h) => {
+    const fmSign = along(21.8, 0.22);
+    addSign(scene, fmSign.x, 3.05, fmSign.z, wallYaw, 10.2, 1.05, (ctx, w, h) => {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#17a34a';
@@ -259,12 +271,16 @@ export function addOwadaDistrict(scene: THREE.Scene, data: DistrictData, walkabl
       ctx.textBaseline = 'middle';
       ctx.fillText('FamilyMart', w / 2, h * 0.52);
     });
-    // Glazed storefronts with dark frames and warm lit shop interiors.
-    solid.box([28.8, 2.45, 0.14], [365.5, 1.25, 90.98], '#2b333a');
-    solid.box([16.4, 2.15, 0.16], [359.5, 1.25, 91.02], '#9cb6c2');
-    solid.box([10.4, 2.15, 0.16], [375.5, 1.25, 91.02], '#94b1bf');
-    for (let mx = 351.8; mx <= 380.2; mx += 2.6) {
-      solid.box([0.1, 2.45, 0.2], [mx, 1.25, 91.04], '#2c3035');
+    // Glazed storefronts with dark frames flush against the mapped building facade.
+    const framePos = along(wallLen / 2, 0.08);
+    const sugiGlass = along(8.2, 0.12);
+    const fmGlass = along(21.8, 0.12);
+    solid.box([wallLen - 0.2, 2.45, 0.12], [framePos.x, 1.25, framePos.z], '#2b333a', [0, wallYaw, 0]);
+    solid.box([15.6, 2.15, 0.14], [sugiGlass.x, 1.25, sugiGlass.z], '#9cb6c2', [0, wallYaw, 0]);
+    solid.box([10.0, 2.15, 0.14], [fmGlass.x, 1.25, fmGlass.z], '#94b1bf', [0, wallYaw, 0]);
+    for (let s = 0.4; s <= wallLen - 0.4; s += 2.6) {
+      const m = along(s, 0.15);
+      solid.box([0.1, 2.45, 0.16], [m.x, 1.25, m.z], '#2c3035', [0, wallYaw, 0]);
     }
   }
 

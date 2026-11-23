@@ -85,7 +85,8 @@ export class Navigation {
   update(point: Point, elapsed: number): [string, string, string] | undefined {
     if (!this.target) return elapsed - this.arrived < 4 ? ['✓', 'Đã đến nơi', this.name] : undefined;
     const end = this.route[this.route.length - 1];
-    if (distance(point, end) < ARRIVE) {
+    // Close by, but not across a canal with the bridge still to come.
+    if (distance(point, end) < ARRIVE && this.clear(point, end)) {
       this.target = undefined;
       this.arrived = elapsed;
       this.plan(point);

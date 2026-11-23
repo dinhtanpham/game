@@ -2,7 +2,7 @@
   {"area": "owada", "name": "鳥焼酒場 ゆかり", "label": "Yukari", "kind": "yakitori", "location": [135.601381,34.743336], "front": [260.6,97.46,5,4.35,3.4], "board": "#593126", "ink": "#fff3da"},
   {"area": "owada", "name": "鳥貴族 大和田店", "label": "Torikizoku", "kind": "yakitori", "location": [135.601606,34.743219], "front": [283.04,104.82,-175.92,4.35,3.4], "board": "#eeb92b", "ink": "#b61b23"},
   {"area": "owada", "name": "ばたーしゅがー", "label": "Butter Sugar", "kind": "cafe", "location": [135.602024,34.743374], "front": [321.68,93,4.52,4.35,3.4], "board": "#6c503c", "ink": "#fff5d8"},
-  {"area": "owada", "name": "郡山書店", "label": "Koriyama Shoten", "kind": "books", "location": [135.602046,34.743173], "front": [323.44,101.64,-177.94,6.6,3.4], "board": "#305447", "ink": "#f9f4db"},
+  {"area": "owada", "name": "郡山書店", "label": "Koriyama Shoten", "kind": "books", "location": [135.602046,34.743173], "front": [328.6,101.44,-177.63,6.6,3.4], "board": "#305447", "ink": "#f9f4db"},
   {"area": "owada", "name": "居酒屋 絆", "label": "Kizuna", "kind": "izakaya", "location": [135.602102,34.743014], "front": [329.03,131.59,16.76,4.35,3.4], "board": "#47322c", "ink": "#fff1cc"},
   {"area": "owada", "name": "おでん屋LaBo 彩（いろどり）", "label": "Oden-ya LaBo Irodori", "kind": "oden", "location": [135.602598,34.743662], "front": [378.09,58.63,95.39,3.49,3.4], "board": "#e2cfab", "ink": "#41312a"},
   {"area": "owada", "name": "金のとりから 大和田店", "label": "Kin no Torikara", "kind": "karaage", "location": [135.602759,34.743559], "front": [384.75,69.9,-85.62,4.35,3.4], "board": "#f6c529", "ink": "#43291b"},

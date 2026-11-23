@@ -7,11 +7,12 @@ import * as THREE from 'three';
 import { gossipCorner, graves, homeFootprint, homeRack, homeSpawn } from './home';
 import { Navigation } from './navigation';
 import { STORE, storeSpawn } from './store';
-import { district, parseDistrict, WalkableDistrict } from './district';
+import { district, parseDistrict, roadClass, WalkableDistrict } from './district';
 import { groundsPoint, planters } from './apartmentLayout';
 import { KANSAI_SUPER, OWADA_STATION, SEVEN_ELEVEN } from './owadaDistrict';
 import { hasSurveySign, overlapsShopFront, shops } from './shops';
 import { stretches } from './route';
+import { stationObstacles, stationParking } from './stationLayout';
 import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
@@ -138,5 +139,26 @@ test('Ōwada corridor landmarks stay solid while surrounding streets and rotary 
     { x: 165.0, z: 162.0 },
   ]) {
     assert.ok(walkable.canStand(spot, 0.35), `blocked at (${spot.x}, ${spot.z})`);
+  }
+});
+
+test('station-front furniture is solid, and the coin-park cars stand clear of streets, footways and buildings', () => {
+  const walkable = new WalkableDistrict(snapshot);
+  const drivable = snapshot.roads.filter(road => roadClass(road) !== 'path');
+  const streets = new StreetMap(drivable.map(road => ({ line: road.line, halfWidth: road.width / 2 })), [], 0);
+  // Vehicles keep within a quarter of the road width of the centre line, plus half a truck.
+  const swept = new StreetMap(drivable.map(road => ({ line: road.line, halfWidth: road.width / 4 + 1 })), [], 0);
+  for (const { rings: [ring] } of stationObstacles()) {
+    const centre = { x: (ring[0].x + ring[2].x) / 2, z: (ring[0].z + ring[2].z) / 2 };
+    assert.ok(!walkable.canStand(centre, 0.3));
+    for (const corner of ring) assert.ok(!swept.onStreet(corner), `furniture in a lane at (${corner.x}, ${corner.z})`);
+  }
+  for (const { point } of stationParking) {
+    assert.ok(walkable.canStand(point, 1), `car inside a wall at (${point.x}, ${point.z})`);
+    assert.ok(!streets.onStreet(point), `car on a street at (${point.x}, ${point.z})`);
+  }
+  // The walk past both shop doors, the crossing to the bookshop and the path beside the bicycle rack stay open.
+  for (const spot of [{ x: 360.6, z: 93 }, { x: 374.2, z: 92.6 }, { x: 381.5, z: 91.5 }, { x: 344.5, z: 98 }, { x: 382.6, z: 102 }, { x: 335, z: 95 }]) {
+    assert.ok(walkable.canStand(spot, 0.4), `blocked at (${spot.x}, ${spot.z})`);
   }
 });

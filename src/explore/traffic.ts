@@ -4,6 +4,8 @@ import { VISIT_RADIUS } from './visitStreet';
 import { distance, nearestOnLine, type Point } from '../engine/worldCoords';
 import { roadClass, type DistrictData, type Road, type WalkableDistrict } from './district';
 import { homeSpawn } from './home';
+import { hasOwadaDistrict } from './owadaDistrict';
+import { stationParking } from './stationLayout';
 import { storeParking } from './store';
 import { seededRandom } from './surfaces';
 import { vehicleModels, wheelModel } from './vehicleModels';
@@ -129,8 +131,10 @@ export class Traffic {
         point: { x: 0, z: 0 }, heading: 0, direction: { x: 0, z: -1 }, stuck: 0, ghost: 0,
       });
     }
-    storeParking.forEach(({ point, heading, kind }, i) => this.vehicles.push({
-      kind: kinds[kind], color: new THREE.Color(['#f2f2ee', '#8fa3b8', '#b9bdc0'][i % 3]), along: 0, speed: 0, cruise: 0,
+    const parked: { point: Point; heading: number; kind: number; color?: string }[] =
+      hasOwadaDistrict(data) ? [...storeParking, ...stationParking] : storeParking;
+    parked.forEach(({ point, heading, kind, color }, i) => this.vehicles.push({
+      kind: kinds[kind], color: new THREE.Color(color ?? ['#f2f2ee', '#8fa3b8', '#b9bdc0'][i % 3]), along: 0, speed: 0, cruise: 0,
       point, heading, direction: { x: Math.sin(heading), z: -Math.cos(heading) }, stuck: 0, ghost: 0,
     }));
 

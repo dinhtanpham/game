@@ -1,14 +1,15 @@
-import type { Point } from '../engine/worldCoords';
+import { distance, type Point } from '../engine/worldCoords';
 import { district } from './district';
-import { homeSpawn } from './home';
+import { homeFacing, homeSpawn } from './home';
 import { drawPlayer, drawRoute, type Minimap } from './minimap';
 import { KANSAI_SUPER, OWADA_STATION } from './owadaDistrict';
-import { storeSpawn } from './store';
+import { storeFacing, storeSpawn } from './store';
+import { shops } from './shops';
 
-export type Place = { name: string; point: Point; color: string };
+export type Place = { name: string; point: Point; color: string; heading?: number };
 export const places: Place[] = [
-  { name: 'Nhà', point: homeSpawn, color: '#f07a1c' },
-  { name: 'FamilyMart', point: storeSpawn, color: '#3fae6a' },
+  { name: 'Nhà', point: homeSpawn, color: '#f07a1c', heading: homeFacing },
+  { name: 'FamilyMart', point: storeSpawn, color: '#3fae6a', heading: storeFacing },
   { name: 'Kansai Super', point: KANSAI_SUPER, color: '#1859a9' },
   { name: 'Ga Ōwada', point: OWADA_STATION, color: '#c43b31' },
 ];
@@ -21,20 +22,43 @@ export class WorldMap {
   private player: Point = { x: 0, z: 0 };
   private heading = 0;
   private route: Point[] = [];
+  private mode: 'route' | 'visit' = 'route';
+  private readonly hint: HTMLElement;
+  private readonly shopSelect: HTMLSelectElement;
 
   constructor(
     private dialog: HTMLDialogElement,
     private canvas: HTMLCanvasElement,
     private base: Minimap,
     private pick: (destination: Point | undefined, name?: string) => void,
+    private visit: (point: Point, heading?: number, named?: boolean) => boolean,
   ) {
     this.ctx = canvas.getContext('2d')!;
+    this.hint = dialog.querySelector('[data-map-hint]')!;
+    this.shopSelect = dialog.querySelector('[data-shops]')!;
+    for (const [area, title] of [['owada', 'Ga Ōwada'], ['furukawa', 'FamilyMart Furukawachō']]) {
+      const group = document.createElement('optgroup');
+      group.label = title;
+      for (const [i, shop] of shops.entries()) {
+        if (shop.area === area) group.append(new Option(`${shop.label} · ${shop.name}`, String(i)));
+      }
+      this.shopSelect.append(group);
+    }
+    this.shopSelect.addEventListener('change', () => {
+      if (!this.shopSelect.value) return;
+      const shop = shops[Number(this.shopSelect.value)];
+      this.center = shop.pin;
+      this.setZoom(4.5);
+      this.choose(shop.point, shop.label, shop.heading);
+      if (this.open) this.draw();
+    });
     const pointers = new Map<number, { x: number; y: number }>();
     let dragged = 0, spread = 0;
     canvas.addEventListener('pointerdown', event => {
       canvas.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (pointers.size === 1) dragged = 0;
+      else dragged = Infinity; // Lifting the last finger of a pinch must never select a place.
       spread = 0;
     });
     canvas.addEventListener('pointermove', event => {
@@ -55,7 +79,17 @@ export class WorldMap {
     });
     const release = (event: PointerEvent) => {
       const held = pointers.delete(event.pointerId);
-      if (held && event.type === 'pointerup' && !pointers.size && dragged < 7) this.pick(this.world(event.clientX, event.clientY));
+      if (!held || event.type !== 'pointerup' || pointers.size || dragged >= 7) return;
+      const point = this.world(event.clientX, event.clientY);
+      const place = places.find(place => distance(point, place.point) * this.zoom <= 8);
+      if (place) return this.choose(place.point, place.name, place.heading);
+      let nearest: typeof shops[number] | undefined, best = 9 / this.zoom;
+      for (const shop of shops) {
+        const d = distance(point, shop.pin);
+        if (d < best) { nearest = shop; best = d; }
+      }
+      this.shopSelect.value = nearest ? String(shops.indexOf(nearest)) : '';
+      this.choose(nearest?.point ?? point, nearest?.label, nearest?.heading);
     };
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
@@ -70,18 +104,36 @@ export class WorldMap {
     dialog.addEventListener('click', event => {
       const action = (event.target as HTMLElement).closest<HTMLElement>('[data-map]')?.dataset.map;
       if (action === 'close') dialog.close();
-      else if (action === 'clear') this.pick(undefined);
+      else if (action === 'route' || action === 'visit') this.setMode(action);
+      else if (action === 'clear') { this.shopSelect.value = ''; this.pick(undefined); this.draw(); }
       else if (action === 'me') { this.center = { ...this.player }; this.draw(); }
-      else if (action) { const place = places[Number(action)]; this.pick(place.point, place.name); }
+      else if (action) { const place = places[Number(action)]; this.choose(place.point, place.name, place.heading); }
     });
     window.addEventListener('resize', () => { if (dialog.open) this.draw(); });
   }
 
   get open() { return this.dialog.open; }
 
+  private setMode(mode: 'route' | 'visit') {
+    this.mode = mode;
+    this.hint.textContent = mode === 'route' ? 'Bấm vào bản đồ để chỉ đường.' : 'Bấm vào một con phố hoặc chọn quán để đến đó đi bộ.';
+    for (const button of this.dialog.querySelectorAll<HTMLButtonElement>('.walk-map-modes button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.map === mode));
+    }
+    this.shopSelect.value = '';
+  }
+
+  private choose(point: Point, name?: string, heading?: number) {
+    if (this.mode === 'route') return this.pick(point, name);
+    if (this.visit(point, heading, Boolean(name))) this.dialog.close();
+    else this.hint.textContent = 'Không có chỗ đi bộ gần điểm này. Hãy chọn một phố lân cận.';
+    this.shopSelect.value = '';
+  }
+
   toggle() {
     if (this.dialog.open) return this.dialog.close();
     this.center = { ...this.player };
+    this.setMode('route');
     this.dialog.showModal();
     this.draw();
   }
@@ -133,6 +185,23 @@ export class WorldMap {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.font = '700 13px "DM Sans", system-ui, sans-serif';
     ctx.textBaseline = 'middle';
+    for (const [i, shop] of shops.entries()) {
+      const [x, y] = screen(shop.pin);
+      if (x < -8 || y < -8 || x > width + 8 || y > height + 8) continue;
+      ctx.beginPath();
+      ctx.arc(x, y, this.zoom < 2 ? 3 : 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#e0b772';
+      ctx.fill();
+      ctx.strokeStyle = '#30281c';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      if (this.shopSelect.value === String(i)) {
+        ctx.lineWidth = 3;
+        ctx.strokeText(shop.label, x + 8, y - 9);
+        ctx.fillStyle = '#fff5e2';
+        ctx.fillText(shop.label, x + 8, y - 9);
+      }
+    }
     for (const { name, point, color } of places) {
       const [x, y] = screen(point);
       ctx.beginPath();

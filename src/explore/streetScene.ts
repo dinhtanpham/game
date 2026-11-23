@@ -6,6 +6,8 @@ import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { district, type DistrictData, type WalkableDistrict, pavement, roadClass } from './district';
 import { leafTexture, photo, seededRandom, Surface } from './surfaces';
 import { Solid } from './solid';
+import { addShopFronts } from './shopFronts';
+import { hasSurveySign, overlapsShopFront } from './shops';
 import { addApartmentGrounds, ApartmentBalconies } from './apartmentGrounds';
 import { isApartmentBlock } from './apartmentLayout';
 import { addOwadaDistrict, hasOwadaDistrict, SEVEN_ELEVEN } from './owadaDistrict';
@@ -105,6 +107,7 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
   addTownDetails(scene, data, walkable);
   if (hasOwadaDistrict(data)) addOwadaDistrict(scene, data, walkable);
   addShopSigns(scene, data, walkable);
+  addShopFronts(scene);
 }
 
 /** Name boards for the shops, clinics and restaurants OpenStreetMap records, hung on the wall facing their street. */
@@ -120,7 +123,7 @@ function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: Walkable
   const boards = [['#f4f1e6', '#2c3038'], ['#b5302b', '#fff6e6'], ['#f0cf58', '#2b2a22'], ['#2f6a4c', '#f4f1e6'], ['#27406b', '#f4f1e6'], ['#f4f1e6', '#a5332d'], ['#3a3632', '#f1d68a']];
   const store = district.landmarks[0].point;
   const customShops = [store, SEVEN_ELEVEN.center, { x: 365, z: 86 }];
-  const shops = [...data.shops].filter(shop => customShops.every(c => distance(shop.point, c) > 28))
+  const shops = data.shops.filter(shop => !hasSurveySign(shop.name, shop.point) && customShops.every(c => distance(shop.point, c) > 28))
     .sort((a, b) => distance(a.point, store) - distance(b.point, store)).slice(0, columns * rows);
   const positions: number[] = [], uvs: number[] = [];
   const awnings = new Solid();
@@ -134,6 +137,7 @@ function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: Walkable
     while (out < reach && walkable.blockedByWall({ x: point.x + dx * out, z: point.z + dz * out }, 0.05)) out += 0.25;
     if (out >= reach) return;
     const x = point.x + dx * (out + 0.12), z = point.z + dz * (out + 0.12);
+    if (overlapsShopFront({ x, z }, 1.5)) return;
     const column = i % columns, row = Math.floor(i / columns);
     const [board, ink] = boards[(i * 5 + name.length) % boards.length];
     ctx.fillStyle = board;

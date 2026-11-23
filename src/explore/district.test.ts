@@ -10,8 +10,28 @@ import { STORE, storeSpawn } from './store';
 import { district, parseDistrict, WalkableDistrict } from './district';
 import { groundsPoint, planters } from './apartmentLayout';
 import { KANSAI_SUPER, OWADA_STATION, SEVEN_ELEVEN } from './owadaDistrict';
+import { hasSurveySign, overlapsShopFront, shops } from './shops';
+import { stretches } from './route';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
+
+test('surveyed shop entrances are reachable and the storefronts share their mapped wall', () => {
+  const walkable = new WalkableDistrict(snapshot);
+  const nav = new Navigation(new THREE.Scene(), stretches(snapshot.roads, p => walkable.inside(p, 0.3)), p => walkable.canStand(p, 0.3));
+  for (const shop of shops) {
+    assert.ok(walkable.canStand(shop.point, 0.4), shop.name);
+    nav.go(homeSpawn, shop.point);
+    assert.deepEqual(nav.route.at(-1), shop.point, shop.name);
+    if (!shop.front) continue;
+    const [x, z, degrees, width] = shop.front;
+    const yaw = degrees * Math.PI / 180;
+    for (const along of [-width * .45, 0, width * .45]) {
+      const wall = { x: x + along * Math.cos(yaw), z: z - along * Math.sin(yaw) };
+      assert.ok(walkable.blockedByWall(wall, .12) && overlapsShopFront(wall, 0), shop.name);
+    }
+    assert.ok(hasSurveySign(shop.name, shop.pin), shop.name);
+  }
+});
 
 test('the game starts on the lane outside her house, facing the front door', () => {
   const walkable = new WalkableDistrict(snapshot);

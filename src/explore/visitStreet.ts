@@ -6,7 +6,7 @@ export function nearbyStreet(target: Point, roads: Road[], clear: (p: Point) => 
   let closest: Point | undefined, best = 45;
   for (const road of roads) {
     const hit = nearestOnLine(target, road.line);
-    const curb = road.width / 2 + 0.35;
+    const curb = road.width / 2 + 0.65;
     if (hit.distance > best + curb) continue;
     const a = road.line[hit.index], b = road.line[hit.index + 1];
     const length = distance(a, b);

@@ -140,9 +140,15 @@ async function explore() {
   reset();
   function visitArea(target: Point, heading?: number, named = false) {
     if (!walkable.inside(target)) return false;
-    const clear = (p: Point) => walkable.canStand(p, 0.4) && !traffic.blocks(p, 0.5);
+    const clear = (p: Point) => walkable.canStand(p, 0.4) && !traffic.lanes.onStreet(p) && !traffic.blocks(p, 0.5);
     const arrival = named && clear(target) ? target : nearbyStreet(target, data.roads, clear);
     if (!arrival) return false;
+    // When the safe sidewalk is across the street, turn back towards the chosen storefront.
+    if (arrival !== target && named && heading !== undefined) {
+      const lookX = target.x + Math.sin(heading) * 1.6;
+      const lookZ = target.z - Math.cos(heading) * 1.6;
+      heading = Math.atan2(lookX - arrival.x, arrival.z - lookZ);
+    }
     if (riding) setRiding(false);
     spot = bikeSpot(arrival, false);
     shown = spot === 'stowed' ? 0 : 1;

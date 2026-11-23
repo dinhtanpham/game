@@ -2,12 +2,15 @@ import type { Point } from '../engine/worldCoords';
 import { district } from './district';
 import { homeSpawn } from './home';
 import { drawPlayer, drawRoute, type Minimap } from './minimap';
+import { KANSAI_SUPER, OWADA_STATION } from './owadaDistrict';
 import { storeSpawn } from './store';
 
 export type Place = { name: string; point: Point; color: string };
 export const places: Place[] = [
   { name: 'Nhà', point: homeSpawn, color: '#f07a1c' },
   { name: 'FamilyMart', point: storeSpawn, color: '#3fae6a' },
+  { name: 'Kansai Super', point: KANSAI_SUPER, color: '#1859a9' },
+  { name: 'Ga Ōwada', point: OWADA_STATION, color: '#c43b31' },
 ];
 
 /** The big map: drag to pan, scroll or pinch to zoom, and click anywhere to be shown the way there. */

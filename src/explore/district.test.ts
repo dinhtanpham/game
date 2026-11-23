@@ -7,6 +7,7 @@ import { gossipCorner, graves, homeFootprint, homeRack } from './home';
 import { STORE, storeSpawn } from './store';
 import { district, parseDistrict, WalkableDistrict } from './district';
 import { groundsPoint, planters } from './apartmentLayout';
+import { KANSAI_SUPER, OWADA_STATION, SEVEN_ELEVEN } from './owadaDistrict';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
 
@@ -72,4 +73,21 @@ test('Moriguchi Kadoma Line crosses the canal while nearby open water stays bloc
   }
   const canal = toWorld([135.5981098, 34.7424021]);
   assert.ok(!walkable.canStand(canal));
+});
+
+test('Ōwada corridor landmarks stay solid while surrounding streets and rotary lanes stay open', () => {
+  const walkable = new WalkableDistrict(snapshot);
+  assert.ok(walkable.inside(KANSAI_SUPER) && walkable.inside(OWADA_STATION));
+  assert.ok(!walkable.canStand(SEVEN_ELEVEN.center));
+  assert.ok(!walkable.canStand({ x: 358, z: 113 }));
+  // Road outside 7-Eleven, rotary loop, and walkway in front of Sugi Pharmacy / FamilyMart stay open.
+  for (const spot of [
+    { x: 5.3, z: 181.6 },
+    { x: 368.5, z: 103.5 },
+    { x: 372.7, z: 112.0 },
+    { x: 359.5, z: 94.5 },
+    { x: 165.0, z: 162.0 },
+  ]) {
+    assert.ok(walkable.canStand(spot, 0.35), `blocked at (${spot.x}, ${spot.z})`);
+  }
 });

@@ -3,6 +3,7 @@ import { district } from './district';
 const help = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.7 2.7 0 0 1 5.4 0c0 2-2.7 2.5-2.7 4.5M12 17h.01" stroke-linecap="round"/></svg>';
 const reset = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4.5 7v5h5M4.7 12A7.3 7.3 0 1 1 7 17.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const cycle = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="5.5" cy="16" r="3.7"/><circle cx="18.5" cy="16" r="3.7"/><path d="M5.5 16 9 8.5h6.2l3.3 7.5M8 8.5h2.6M12.3 16 15.2 8.5M14 6h3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const chart = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3.5 6.5 5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2Zm5.5-2v13m6-11v13" stroke-linejoin="round"/></svg>';
 const pin = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg>';
 
 export function makeHud(app: HTMLElement) {
@@ -15,21 +16,24 @@ export function makeHud(app: HTMLElement) {
         <p class="walk-jp" lang="ja">${district.japanese}</p>
       </div>
       <div class="walk-actions">
-        <button id="walk-bike" type="button" title="Lên xe đạp (E)" aria-label="Lên hoặc xuống xe đạp" aria-pressed="false">${cycle}</button>
+        <span class="walk-bike-state" id="walk-bike-state"></span>
+        <button id="walk-bike" type="button" title="Lấy xe đạp ra đi (E)" aria-label="Lấy xe đạp ra đi hoặc cất xe" aria-pressed="false">${cycle}</button>
+        <button id="walk-map-open" type="button" title="Bản đồ và chỉ đường (M)" aria-label="Mở bản đồ và chỉ đường">${chart}</button>
         <button id="walk-reset" type="button" title="Về điểm xuất phát (R)" aria-label="Về điểm xuất phát">${reset}</button>
         <button id="walk-help" type="button" title="Cách điều khiển" aria-label="Cách điều khiển">${help}</button>
       </div>
     </header>
     <div class="walk-location">
-      <div class="walk-map"><canvas id="walk-minimap" width="336" height="336" aria-label="Bản đồ khu vực, hướng bắc phía trên"></canvas><b aria-hidden="true">N</b></div>
+      <button class="walk-map" id="walk-map-mini" type="button" title="Mở bản đồ (M)"><canvas id="walk-minimap" width="336" height="336" aria-label="Bản đồ khu vực, hướng bắc phía trên"></canvas><b aria-hidden="true">N</b></button>
       <div class="walk-place">
         <p>${pin}<span>Vị trí hiện tại</span></p>
         <div id="walk-coordinates"></div>
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
       </div>
     </div>
+    <div class="walk-guide" id="walk-guide" role="status" hidden><b></b><p><strong></strong><span></span></p></div>
     <div class="walk-keys" aria-hidden="true">
-      <span><kbd>W A S D</kbd> Đi bộ</span><span><kbd>Shift</kbd> Chạy</span><span><kbd>E</kbd> Lên / xuống xe</span><span><kbd>Kéo chuột</kbd> Xoay camera</span>
+      <span><kbd>W A S D</kbd> Đi bộ</span><span><kbd>Shift</kbd> Chạy</span><span><kbd>E</kbd> Lấy / cất xe</span><span><kbd>M</kbd> Bản đồ</span><span><kbd>Kéo chuột</kbd> Xoay camera</span>
     </div>
     <div class="walk-joystick" id="walk-joystick" aria-label="Cần điều khiển di chuyển" hidden><span></span></div>
     <button class="walk-sprint" type="button" id="walk-sprint" hidden>Chạy</button>
@@ -41,20 +45,34 @@ export function makeHud(app: HTMLElement) {
         <dl class="walk-desktop-help">
           <div><dt>Đi bộ</dt><dd>W A S D hoặc phím mũi tên</dd></div>
           <div><dt>Chạy / đạp nhanh</dt><dd>Giữ Shift</dd></div>
-          <div><dt>Lên / xuống xe đạp</dt><dd>E</dd></div>
+          <div><dt>Lấy xe đạp ra đi / cất xe</dt><dd>E</dd></div>
+          <div><dt>Bản đồ, chọn điểm đến</dt><dd>M, rồi bấm vào nơi muốn đến</dd></div>
           <div><dt>Xoay camera</dt><dd>Kéo chuột trên màn hình</dd></div>
           <div><dt>Về điểm xuất phát</dt><dd>R</dd></div>
         </dl>
         <dl class="walk-touch-help">
           <div><dt>Đi bộ</dt><dd>Kéo cần ở góc trái</dd></div>
           <div><dt>Chạy / đạp nhanh</dt><dd>Giữ nút Chạy</dd></div>
-          <div><dt>Lên / xuống xe đạp</dt><dd>Nút xe đạp ở góc trên</dd></div>
+          <div><dt>Lấy xe đạp ra đi / cất xe</dt><dd>Nút xe đạp ở góc trên</dd></div>
+          <div><dt>Bản đồ, chọn điểm đến</dt><dd>Chạm bản đồ nhỏ, rồi chạm nơi muốn đến</dd></div>
           <div><dt>Xoay camera</dt><dd>Vuốt trên màn hình</dd></div>
         </dl>
         <a href="?mode=bike">Chơi chế độ xe đạp</a>
       </form>
+    </dialog>
+    <dialog class="walk-worldmap" aria-label="Bản đồ và chỉ đường">
+      <canvas id="walk-worldmap"></canvas>
+      <div class="walk-worldmap-bar">
+        <p>Bấm vào bản đồ để chọn nơi muốn đến</p>
+        <button type="button" data-map="0">Về nhà</button>
+        <button type="button" data-map="1">Đến FamilyMart</button>
+        <button type="button" data-map="me">Vị trí của tôi</button>
+        <button type="button" data-map="clear">Xoá chỉ đường</button>
+        <button type="button" data-map="close" aria-label="Đóng bản đồ">Đóng (M)</button>
+      </div>
     </dialog>`;
-  const dialog = app.querySelector('dialog')!;
+  const dialog = app.querySelector<HTMLDialogElement>('.walk-dialog')!;
+  const guide = app.querySelector<HTMLElement>('#walk-guide')!;
   app.querySelector('#walk-help')!.addEventListener('click', () => dialog.showModal());
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   return {
@@ -66,5 +84,20 @@ export function makeHud(app: HTMLElement) {
     sprint: app.querySelector<HTMLButtonElement>('#walk-sprint')!,
     reset: app.querySelector<HTMLButtonElement>('#walk-reset')!,
     bike: app.querySelector<HTMLButtonElement>('#walk-bike')!,
+    bikeState: app.querySelector<HTMLElement>('#walk-bike-state')!,
+    map: app.querySelector<HTMLDialogElement>('.walk-worldmap')!,
+    mapCanvas: app.querySelector<HTMLCanvasElement>('#walk-worldmap')!,
+    mapButtons: [app.querySelector<HTMLButtonElement>('#walk-map-open')!, app.querySelector<HTMLButtonElement>('#walk-map-mini')!],
+    /** Show a turn instruction, or hide the panel when there is none. */
+    guide(instruction?: [string, string, string]) {
+      guide.hidden = !instruction;
+      if (!instruction) return;
+      const [arrow, headline, detail] = instruction;
+      if (guide.dataset.text === arrow + headline + detail) return;
+      guide.dataset.text = arrow + headline + detail;
+      guide.querySelector('b')!.textContent = arrow;
+      guide.querySelector('strong')!.textContent = headline;
+      guide.querySelector('span')!.textContent = detail;
+    },
   };
 }

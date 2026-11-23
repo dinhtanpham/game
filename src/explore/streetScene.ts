@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeStore } from './store';
+import { addTownDetails } from './townDetails';
 import { distance, type Point } from '../engine/worldCoords';
 import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { district, type DistrictData, type WalkableDistrict, pavement, roadClass } from './district';
@@ -91,6 +92,7 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
   makeBuildings(scene, data);
   scene.add(makeStore());
   addStreetDetails(scene, data, walkable);
+  addTownDetails(scene, data, walkable);
   addShopSigns(scene, data, walkable);
 }
 
@@ -143,7 +145,8 @@ function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: Walkable
 }
 
 const stucco = ['#ded0ba', '#ede4d1', '#e0c4a8', '#c2c6bf', '#b6b8aa', '#aaadac', '#c8b9ab', '#f0e9d7', '#d6bbab'];
-const roofColors = ['#535557', '#72675e', '#43474b', '#575b5d', '#636d72', '#8b6657'];
+// Grey and brown tiles, with the glazed orange and blue ones that stand out from the air.
+const roofColors = ['#535557', '#72675e', '#43474b', '#575b5d', '#636d72', '#8b6657', '#b0663f', '#535557', '#3f5570', '#72675e'];
 
 function makeBuildings(scene: THREE.Scene, data: DistrictData) {
   const walls = Array.from({ length: 4 }, () => new Surface());

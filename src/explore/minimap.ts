@@ -1,12 +1,56 @@
 import { toLngLat, type Point } from '../engine/worldCoords';
 import { district, roadClass, type DistrictData } from './district';
+import { homeFootprint } from './home';
 import { storeFootprint } from './store';
 
+/** Draws the marked way and the pin at its end; the caller has set the transform to world metres. */
+export function drawRoute(ctx: CanvasRenderingContext2D, route: Point[], pixel: number) {
+  if (route.length < 2) return;
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(route[0].x, route[0].z);
+  for (const p of route.slice(1)) ctx.lineTo(p.x, p.z);
+  ctx.strokeStyle = '#1b2a33';
+  ctx.lineWidth = 7 * pixel;
+  ctx.stroke();
+  ctx.strokeStyle = '#59c7ee';
+  ctx.lineWidth = 4 * pixel;
+  ctx.stroke();
+  const end = route[route.length - 1];
+  ctx.beginPath();
+  ctx.arc(end.x, end.z, 6.5 * pixel, 0, Math.PI * 2);
+  ctx.fillStyle = '#ef5a4c';
+  ctx.fill();
+  ctx.lineWidth = 2 * pixel;
+  ctx.strokeStyle = '#fff5e2';
+  ctx.stroke();
+}
+
+export function drawPlayer(ctx: CanvasRenderingContext2D, x: number, y: number, heading: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(heading);
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(9, 9);
+  ctx.lineTo(0, 5);
+  ctx.lineTo(-9, 9);
+  ctx.closePath();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#161917';
+  ctx.stroke();
+  ctx.fillStyle = '#f2c77a';
+  ctx.fill();
+  ctx.restore();
+}
+
 export class Minimap {
-  private map = document.createElement('canvas');
+  /** The whole district drawn once, at `scale` pixels a metre with `inset` pixels of margin. */
+  readonly map = document.createElement('canvas');
   private ctx: CanvasRenderingContext2D;
-  private scale = 2;
-  private inset = 240;
+  readonly scale = 2;
+  readonly inset = 240;
+  private route: Point[] = [];
   private diameter = 336;
   private last: Point = { x: Infinity, z: Infinity };
   private lastHeading = Infinity;
@@ -65,6 +109,19 @@ export class Minimap {
     ctx.beginPath();
     path(storeFootprint());
     ctx.fill();
+    const home = homeFootprint(data);
+    if (home) {
+      ctx.fillStyle = '#f07a1c';
+      ctx.beginPath();
+      path(home);
+      ctx.fill();
+    }
+  }
+
+  /** Show the way to the place picked on the big map; an empty route clears it. */
+  setRoute(route: Point[]) {
+    this.route = route;
+    this.last = { x: Infinity, z: Infinity };
   }
 
   draw(point: Point, heading: number) {
@@ -76,26 +133,16 @@ export class Minimap {
     ctx.fillStyle = '#151917';
     ctx.fillRect(0, 0, this.diameter, this.diameter);
     ctx.drawImage(this.map, center - this.inset - (point.x - min.x) * this.scale, center - this.inset - (point.z - min.z) * this.scale);
+    ctx.save();
+    ctx.setTransform(this.scale, 0, 0, this.scale, center - point.x * this.scale, center - point.z * this.scale);
+    drawRoute(ctx, this.route, 1 / this.scale);
+    ctx.restore();
     const shadow = ctx.createRadialGradient(center, center, center * 0.5, center, center, center);
     shadow.addColorStop(0, '#11161300');
     shadow.addColorStop(1, '#101412bd');
     ctx.fillStyle = shadow;
     ctx.fillRect(0, 0, this.diameter, this.diameter);
-    ctx.save();
-    ctx.translate(center, center);
-    ctx.rotate(heading);
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.lineTo(9, 9);
-    ctx.lineTo(0, 5);
-    ctx.lineTo(-9, 9);
-    ctx.closePath();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#161917';
-    ctx.stroke();
-    ctx.fillStyle = '#f2c77a';
-    ctx.fill();
-    ctx.restore();
+    drawPlayer(ctx, center, center, heading);
     const [lng, lat] = toLngLat(point);
     this.coordinates.textContent = `${Math.abs(lat).toFixed(5)}° ${lat >= 0 ? 'N' : 'S'} · ${Math.abs(lng).toFixed(5)}° ${lng >= 0 ? 'E' : 'W'}`;
   }

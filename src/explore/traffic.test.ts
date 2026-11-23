@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { StreetMap } from '../engine/streetMap';
 import { parseDistrict, viaductPiers, WalkableDistrict } from './district';
-import { signalStates, Traffic } from './traffic';
+import { LATE, signalStates, Traffic } from './traffic';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
 
@@ -25,8 +25,9 @@ test('cars stop at a red signal mapped part-way along a road', () => {
     const time = step / 30, before = traffic.vehicles.map(({ point }) => point.z);
     traffic.update(far, [], time, 1 / 30);
     const red = signalStates(time)[0] === 2 && signalStates(time - 4)[0] === 2;
-    traffic.vehicles.forEach(({ leg, point }, i) => {
-      const passed = leg && (before[i] + 100) * (point.z + 100) < 0;
+    // Wrong-way cyclists ignore the lights; every driver, however hurried, stops once the red has settled.
+    traffic.vehicles.forEach(({ leg, point, rogue }, i) => {
+      const passed = leg && !rogue && (before[i] + 100) * (point.z + 100) < 0;
       if (passed) crossed++;
       assert.ok(!passed || !red, `ran the red light at ${time.toFixed(1)} s`);
     });
@@ -47,9 +48,9 @@ test('cars stop at a red signalled junction reached over a short link', () => {
     const time = step / 30, before = traffic.vehicles.map(({ leg }) => leg);
     traffic.update(far, [], time, 1 / 30);
     const red = signalStates(time)[0] === 2 && signalStates(time - 4)[0] === 2;
-    traffic.vehicles.forEach(({ leg }, i) => {
+    traffic.vehicles.forEach(({ leg, rogue }, i) => {
       const link = before[i];
-      if (!link || leg === link || link.edge.length > 13 || !link.forward) return;
+      if (rogue || !link || leg === link || link.edge.length > 13 || !link.forward) return;
       entered++;
       assert.ok(!red, `entered the junction on red at ${time.toFixed(1)} s`);
     });
@@ -83,4 +84,53 @@ test('vehicles stay on mapped roads, block the walker and stop for her', () => {
   for (let step = 0; step < 240; step++) traffic.update(person, [], 30 + step / 30, 1 / 30);
   assert.ok(car.speed < 0.2);
   assert.ok(!traffic.blocks(person, 0.3));
+});
+
+test('Osaka drivers in a hurry run the late amber but never meet crossing traffic', () => {
+  // The cross street only goes green after every late runner has had to stop.
+  for (let time = 0; time < 80; time += 0.1) {
+    const [northSouth, eastWest] = signalStates(time), [lateNorthSouth, lateEastWest] = signalStates(time - LATE);
+    assert.ok(lateNorthSouth === 2 || eastWest === 2, `late runner meets green cross traffic at ${time.toFixed(1)} s`);
+    assert.ok(lateEastWest === 2 || northSouth === 2);
+  }
+  const road = { line: [{ x: 0, z: 0 }, { x: 0, z: -100 }, { x: 0, z: -200 }], width: 6, name: '', kind: 'residential', bridge: false };
+  const data = { ...snapshot, roads: [road], signals: [{ x: 0, z: -100 }], buildings: [], waterways: [], rails: [], shops: [] };
+  const traffic = new Traffic(new THREE.Scene(), data, new WalkableDistrict(data));
+  const far = { x: 1e5, z: 1e5 };
+  assert.ok(traffic.vehicles.some(({ wild }) => wild) && traffic.vehicles.some(({ wild, rogue }) => !wild && !rogue));
+  let late = 0;
+  for (let step = 0; step < 34 * 6 * 30; step++) {
+    const time = step / 30, before = traffic.vehicles.map(({ point }) => point.z);
+    traffic.update(far, [], time, 1 / 30);
+    const state = signalStates(time)[0];
+    traffic.vehicles.forEach(({ leg, point, wild, rogue }, i) => {
+      if (rogue || !leg || (before[i] + 100) * (point.z + 100) >= 0) return;
+      if (wild && state !== 0) late++;
+      // Careful drivers already over the line when amber shows may finish crossing, but none start on red.
+      if (!wild) assert.ok(state !== 2 || signalStates(time - 2.5)[0] !== 2, `a careful driver ran the red at ${time.toFixed(1)} s`);
+    });
+  }
+  assert.ok(late > 0, 'no driver took the late amber');
+});
+
+test('wrong-way cyclists ride the right-hand edge against the traffic and ignore red lights', () => {
+  const road = { line: [{ x: 0, z: 0 }, { x: 0, z: -100 }, { x: 0, z: -200 }], width: 6, name: '', kind: 'residential', bridge: false };
+  const data = { ...snapshot, roads: [road], signals: [{ x: 0, z: -100 }], buildings: [], waterways: [], rails: [], shops: [] };
+  const traffic = new Traffic(new THREE.Scene(), data, new WalkableDistrict(data));
+  const cyclists = traffic.vehicles.filter(({ rogue }) => rogue), cars = traffic.vehicles.filter(({ rogue, leg }) => leg && !rogue);
+  assert.ok(cyclists.length >= 3);
+  const far = { x: 1e5, z: 1e5 };
+  let onRed = 0;
+  for (let step = 0; step < 34 * 4 * 30; step++) {
+    const time = step / 30, before = cyclists.map(({ point }) => point.z);
+    traffic.update(far, [], time, 1 / 30);
+    const red = signalStates(time)[0] === 2 && signalStates(time - 4)[0] === 2;
+    cyclists.forEach(({ point }, i) => { if (red && (before[i] + 100) * (point.z + 100) < 0) onRed++; });
+  }
+  assert.ok(onRed > 0, 'no cyclist crossed on red');
+  // Left-hand traffic: northbound cars keep to the west side, so a northbound wrong-way cyclist is on the east edge.
+  for (const { point, direction } of cars) assert.ok(point.x * direction.z > 0.3, 'a car left its side of the road');
+  for (const { point, direction } of cyclists) {
+    assert.ok(point.x * direction.z < -2 && Math.abs(point.x) < 3.2, `cyclist at x ${point.x.toFixed(1)}`);
+  }
 });

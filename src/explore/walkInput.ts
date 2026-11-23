@@ -15,7 +15,8 @@ export class WalkInput {
   yaw = 0;
   pitch = 0.19;
 
-  constructor(view: HTMLElement, joystick: HTMLElement, sprintButton: HTMLButtonElement, dialog: HTMLDialogElement, reset: () => void) {
+  constructor(view: HTMLElement, joystick: HTMLElement, sprintButton: HTMLButtonElement, dialogs: HTMLDialogElement[], reset: () => void) {
+    const paused = () => dialogs.some(dialog => dialog.open);
     const touch = matchMedia('(pointer: coarse)');
     const syncTouch = () => {
       joystick.hidden = sprintButton.hidden = !touch.matches;
@@ -24,7 +25,7 @@ export class WalkInput {
     touch.addEventListener('change', syncTouch);
 
     window.addEventListener('keydown', event => {
-      if (dialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
       if (movementKeys.includes(event.code)) {
         event.preventDefault();
         this.keys.add(event.code);
@@ -39,7 +40,7 @@ export class WalkInput {
     };
     window.addEventListener('blur', clear);
     document.addEventListener('visibilitychange', clear);
-    new MutationObserver(() => { if (dialog.open) clear(); }).observe(dialog, { attributeFilter: ['open'] });
+    for (const dialog of dialogs) new MutationObserver(() => { if (dialog.open) clear(); }).observe(dialog, { attributeFilter: ['open'] });
 
     let previousX = 0, previousY = 0;
     view.addEventListener('pointerdown', event => {

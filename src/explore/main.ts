@@ -3,12 +3,17 @@ import * as THREE from 'three';
 import { bike, Bicycle } from './bicycle';
 import { loadDistrict, WalkableDistrict } from './district';
 import { makeHud } from './hud';
+import { bikeLabels, bikeSpot, bikeStands, type BikeSpot } from './bikeItem';
+import { makeHome } from './home';
 import { Minimap } from './minimap';
+import { Navigation } from './navigation';
+import { Neighbours } from './neighbours';
 import { damp, turn, MAX_PEDESTRIANS, Pedestrians, PeopleMeshes, Person } from './people';
 import { Railway } from './railway';
 import { makeSky } from './sky';
 import { addBakedShadows, makeStreets } from './streetScene';
 import { Traffic } from './traffic';
+import { WorldMap } from './worldMap';
 import { WalkInput } from './walkInput';
 
 const hud = makeHud(document.getElementById('app')!);
@@ -50,19 +55,41 @@ async function explore() {
   const camera = new THREE.PerspectiveCamera(56, 1, 0.09, 540);
   const minimap = new Minimap(hud.minimap, hud.coordinates, data);
   const player = new Person(0, true);
-  const people = new PeopleMeshes(scene, MAX_PEDESTRIANS + 1);
+  const people = new PeopleMeshes(scene, MAX_PEDESTRIANS + 4);
+  scene.add(makeHome(data));
+  const neighbours = new Neighbours(scene);
+  const paused = () => hud.dialog.open || hud.map.open;
+  const navigation = new Navigation(scene, data.roads, p => walkable.canStand(p, 0.3));
+  const worldMap = new WorldMap(hud.map, hud.mapCanvas, minimap, (destination, name) => {
+    navigation.go(point, destination, name);
+    minimap.setRoute(navigation.route);
+  });
+  for (const button of hud.mapButtons) button.addEventListener('click', () => worldMap.toggle());
+  window.addEventListener('keydown', event => {
+    if (event.code === 'KeyM' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !hud.dialog.open) worldMap.toggle();
+  });
   const pedestrians = new Pedestrians(data, walkable);
   const traffic = new Traffic(scene, data, walkable);
   const railway = new Railway(scene, data);
-  // Her orange bicycle is always with her: pushed alongside on foot, or ridden.
+  // Her orange bicycle is hers to take out and ride anywhere. Put away, it stands outside her house or the shop
+  // while she is there, and is otherwise carried out of sight.
   const bicycle = new Bicycle();
   scene.add(bicycle.root);
-  let riding = false, mount = 0, bikeHeading = walkable.facing, rolled = 0, crank = 0, pedalling = false;
+  let riding = false, bikeHeading = walkable.facing, rolled = 0, crank = 0, pedalling = false;
+  let spot: BikeSpot = 'home', shown = 1;
   function toggleBike() {
-    if (hud.dialog.open) return;
+    if (paused()) return;
     riding = !riding;
+    if (riding) {
+      bikeHeading = player.heading;
+      spot = 'ride';
+      shown = 0.25;
+    } else {
+      vx *= 0.25;
+      vz *= 0.25;
+    }
     hud.bike.setAttribute('aria-pressed', String(riding));
-    hud.bike.title = riding ? 'Xuống xe, dắt bộ (E)' : 'Lên xe đạp (E)';
+    hud.bike.title = riding ? 'Xuống xe và cất xe (E)' : 'Lấy xe đạp ra đi (E)';
   }
   hud.bike.addEventListener('click', toggleBike);
   window.addEventListener('keydown', event => {
@@ -73,13 +100,15 @@ async function explore() {
   const desired = new THREE.Vector3();
   let point = { ...walkable.spawn }, vx = 0, vz = 0, yaw = walkable.facing, pitch = 0.19;
   let cameraDistance = 4.6, cameraLift = 0, elapsed = 0;
-  const input = new WalkInput(view, hud.joystick, hud.sprint, hud.dialog, reset);
+  const input = new WalkInput(view, hud.joystick, hud.sprint, [hud.dialog, hud.map], reset);
   hud.reset.addEventListener('click', reset);
   function reset() {
     point = { ...walkable.spawn };
     vx = vz = 0;
     yaw = input.yaw = player.heading = bikeHeading = walkable.facing;
     if (riding) toggleBike();
+    spot = 'home';
+    shown = 1;
     pitch = input.pitch = 0.19;
     follow.set(point.x, 1.29, point.z);
     cameraDistance = 4.6;
@@ -184,31 +213,43 @@ async function explore() {
     elapsed += dt;
     const steps = Math.ceil(dt / 0.035);
     let speed = 0;
-    if (!hud.dialog.open) {
+    if (!paused()) {
       for (let step = 0; step < steps; step++) speed += move(dt / steps) / steps;
     }
     updateCamera(dt);
-    mount = damp(mount, Number(riding), 8, dt);
-    bikeHeading = turn(bikeHeading, player.heading, riding ? 30 : 9, dt);
-    const side = 0.47 * (1 - mount), ahead = 0.12 - 0.02 * mount;
+    if (riding) bikeHeading = turn(bikeHeading, player.heading, 30, dt);
+    // The bicycle folds away where it is, then turns up wherever it belongs next.
+    const next = bikeSpot(point, riding);
+    shown = damp(shown, next === spot && spot !== 'stowed' ? 1 : 0, 11, dt);
+    if (next !== spot && shown < 0.05) spot = next;
+    const ahead = 0.1;
     const sin = Math.sin(bikeHeading), cos = Math.cos(bikeHeading);
-    bicycle.place(point.x + sin * ahead + cos * side, point.z - cos * ahead + sin * side, bikeHeading, rolled, crank,
-      (1 - mount) * -0.045);
+    if (spot === 'ride') bicycle.place(point.x + sin * ahead, point.z - cos * ahead, bikeHeading, rolled, crank);
+    else if (spot !== 'stowed') {
+      const { point: rack, heading } = bikeStands[spot];
+      bicycle.place(rack.x, rack.z, heading, rolled, crank, 0.07);
+    }
+    bicycle.root.scale.setScalar(Math.max(0.001, shown));
+    bicycle.root.visible = shown > 0.03;
+    hud.bikeState.textContent = bikeLabels[next];
     // Hand and foot targets in body-local metres: [right, up, forward].
     const body = 1 / player.root.scale.x;
     const [gripX, gripY, gripZ] = bike.grip;
-    const hold = [-1, 1].map(hand => [(side + hand * gripX) * body, gripY * body, (ahead - gripZ) * body]);
-    if (!riding) hold[1] = [(side - gripX) * body, gripY * body, (ahead - gripZ) * body];
+    const hold = [-1, 1].map(hand => [hand * gripX * body, gripY * body, (ahead - gripZ) * body]);
     const pedals = [Math.PI, 0].map(offset => [0, (bike.crank[0] + Math.cos(crank + offset) * bike.crankLength + 0.03) * body,
       (ahead - bike.crank[1] + Math.sin(crank + offset) * bike.crankLength) * body]);
-    player.pose(point, speed, elapsed, dt, riding ? 'ride' : 'push', hold, pedals);
+    player.pose(point, speed, elapsed, dt, riding ? 'ride' : 'walk', hold, pedals);
     const walkers = pedestrians.update(point, elapsed, dt);
-    people.update([player, ...walkers]);
+    people.update([player, ...neighbours.update(point, elapsed, dt), ...walkers]);
     traffic.update(point, walkers.map(({ root }) => ({ x: root.position.x, z: root.position.z })), elapsed, dt);
     railway.update(elapsed);
     sun.target.position.set(Math.round(point.x / 3) * 3, 0, Math.round(point.z / 3) * 3);
     sun.position.copy(sun.target.position).add(lightDirection);
     renderer.render(scene, camera);
+    const before = navigation.route;
+    hud.guide(navigation.update(point, elapsed));
+    if (navigation.route !== before) minimap.setRoute(navigation.route);
+    worldMap.update(point, player.heading, navigation.route);
     if (elapsed - lastMap > 0.065) {
       minimap.draw(point, player.heading);
       lastMap = elapsed;

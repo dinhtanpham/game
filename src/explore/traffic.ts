@@ -6,6 +6,8 @@ import { storeParking } from './store';
 import { seededRandom } from './surfaces';
 import { vehicleModels, wheelModel } from './vehicleModels';
 
+/** How far away a vehicle is still drawn, in metres: just past where the haze closes in. */
+const SIGHT = 275;
 type Kind = { length: number; width: number; pace: number; wheels: [radius: number, x: number, z: number][]; tyre: number; paint?: string[] };
 const axles = (radius: number, x: number, front: number, rear: number): Kind['wheels'] =>
   [[radius, -x, front], [radius, x, front], [radius, -x, rear], [radius, x, rear]];
@@ -52,9 +54,8 @@ export class Traffic {
   readonly vehicles: Vehicle[] = [];
   private exits = new Map<string, Leg[]>();
   private signalled = new Set<string>();
-  /** Bodywork and trim for each kind of vehicle, and which of them each vehicle is drawn with. */
+  /** Bodywork and trim for each kind of vehicle. Only the vehicles near her are drawn. */
   private bodies: THREE.InstancedMesh[][] = [];
-  private slots: number[] = [];
   private tyres: THREE.InstancedMesh;
   private lamps: THREE.InstancedMesh;
   private lampAxis: number[] = [];
@@ -137,14 +138,13 @@ export class Traffic {
     kinds.forEach((kind, i) => {
       const fleet = this.vehicles.filter(vehicle => vehicle.kind === kind);
       const meshes = [new THREE.InstancedMesh(models[i].paint, paint, fleet.length), new THREE.InstancedMesh(models[i].trim, trim, fleet.length)];
-      fleet.forEach((vehicle, slot) => {
-        this.slots[this.vehicles.indexOf(vehicle)] = slot;
-        meshes[0].setColorAt(slot, vehicle.color);
-      });
+      fleet.forEach((vehicle, slot) => meshes[0].setColorAt(slot, vehicle.color));
       this.bodies.push(meshes);
     });
     for (const mesh of [...this.bodies.flat(), this.tyres]) {
-      mesh.castShadow = mesh.receiveShadow = true;
+      // The bodywork alone throws the shadow.
+      mesh.castShadow = mesh.material === paint;
+      mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(mesh);
@@ -272,7 +272,8 @@ export class Traffic {
     const people = [player, ...walkers];
     const cyclists = this.vehicles.filter(({ rogue }) => rogue);
     let wheel = 0;
-    for (const [index, vehicle] of this.vehicles.entries()) {
+    const drawn = kinds.map(() => 0);
+    for (const vehicle of this.vehicles) {
       const { kind, leg } = vehicle;
       if (leg) {
         const d = vehicle.direction, reach = kind.length / 2;
@@ -356,12 +357,22 @@ export class Traffic {
         vehicle.direction = { x: Math.sin(vehicle.heading), z: -Math.cos(vehicle.heading) };
       }
       this.transform.makeRotationY(-vehicle.heading).setPosition(vehicle.point.x, 0.05, vehicle.point.z);
-      for (const mesh of this.bodies[kinds.indexOf(kind)]) mesh.setMatrixAt(this.slots[index], this.transform);
+      // Beyond the haze nothing can be seen of it.
+      if (distance(vehicle.point, player) > SIGHT) continue;
+      const model = kinds.indexOf(kind), slot = drawn[model]++;
+      for (const mesh of this.bodies[model]) mesh.setMatrixAt(slot, this.transform);
+      this.bodies[model][0].setColorAt(slot, vehicle.color);
       for (const [radius, x, z] of kind.wheels) {
         this.part.makeScale(kind.tyre, radius * 2, radius * 2).setPosition(x, radius, z).premultiply(this.transform);
         this.tyres.setMatrixAt(wheel++, this.part);
       }
     }
+    this.tyres.count = wheel;
+    this.bodies.forEach((meshes, model) => {
+      for (const mesh of meshes) mesh.count = drawn[model];
+      // A kind with no vehicles on the road has no colours to refresh.
+      if (meshes[0].instanceColor) meshes[0].instanceColor.needsUpdate = true;
+    });
     for (const mesh of [...this.bodies.flat(), this.tyres]) mesh.instanceMatrix.needsUpdate = true;
   }
 }

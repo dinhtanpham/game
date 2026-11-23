@@ -38,7 +38,7 @@ class Builder {
     shape.closePath();
     const edge = Math.min(bevel, width / 2.2);
     const geometry = new THREE.ExtrudeGeometry(shape, {
-      depth: width - 2 * edge, bevelEnabled: true, bevelThickness: edge, bevelSize: edge, bevelOffset: -edge, bevelSegments: 2, curveSegments: 3,
+      depth: width - 2 * edge, bevelEnabled: true, bevelThickness: edge, bevelSize: edge, bevelOffset: -edge, bevelSegments: 1, curveSegments: 2,
     });
     geometry.translate(0, 0, edge - width / 2);
     return this.add(geometry.rotateY(Math.PI / 2).translate(x, 0, 0), color);
@@ -49,13 +49,13 @@ class Builder {
   }
 
   ball(radius: number, [x, y, z]: V, color?: string, sy = 1) {
-    return this.add(new THREE.SphereGeometry(radius, 12, 9).scale(1, sy, 1).translate(x, y, z), color);
+    return this.add(new THREE.SphereGeometry(radius, 8, 6).scale(1, sy, 1).translate(x, y, z), color);
   }
 
   /** A round bar from one point to another. */
   rod(a: V, b: V, radius: number, color?: string) {
     const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b);
-    const geometry = new THREE.CapsuleGeometry(radius, from.distanceTo(to), 3, 8);
+    const geometry = new THREE.CapsuleGeometry(radius, from.distanceTo(to), 2, 6);
     geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()));
     return this.add(geometry.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), color);
   }
@@ -112,7 +112,7 @@ function car(b: Builder, { length, width, outline, belt, lean, windows, screens,
   for (const side of [-1, 1]) {
     for (const window of windows) b.pane(window, side * (half + 0.012));
     for (const [radius, forward] of arches) {
-      b.add(new THREE.CircleGeometry(radius + 0.075, 16).rotateY(Math.PI / 2).translate(side * (half + 0.008), radius - 0.05, -forward), DARK);
+      b.add(new THREE.CircleGeometry(radius + 0.075, 10).rotateY(Math.PI / 2).translate(side * (half + 0.008), radius - 0.05, -forward), DARK);
     }
     b.box(0.06, 0.11, 0.17, side * (half + 0.07), belt + 0.09, -mirror);
   }
@@ -237,8 +237,8 @@ export const vehicleModels = () => makers.map(make => {
 /** A tyre on a steel wheel, one metre across and one metre wide, to be scaled to size. */
 export function wheelModel() {
   const b = new Builder();
-  b.add(new THREE.CylinderGeometry(0.5, 0.5, 1, 18).rotateZ(Math.PI / 2), '#1d1e20');
-  b.add(new THREE.CylinderGeometry(0.31, 0.31, 1.03, 14).rotateZ(Math.PI / 2), '#a9adb0');
-  b.add(new THREE.CylinderGeometry(0.1, 0.1, 1.07, 8).rotateZ(Math.PI / 2), '#4a4d50');
+  b.add(new THREE.CylinderGeometry(0.5, 0.5, 1, 14).rotateZ(Math.PI / 2), '#1d1e20');
+  b.add(new THREE.CylinderGeometry(0.31, 0.31, 1.03, 10).rotateZ(Math.PI / 2), '#a9adb0');
+  b.add(new THREE.CylinderGeometry(0.1, 0.1, 1.07, 6).rotateZ(Math.PI / 2), '#4a4d50');
   return b.build().trim;
 }

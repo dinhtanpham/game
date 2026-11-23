@@ -126,7 +126,7 @@ async function explore() {
     cameraLift = 0;
   }
   reset();
-  if (import.meta.env.DEV) Object.assign(window, { walkTo: (x: number, z: number, heading = 0, view = heading) => { point = { x, z }; follow.set(x, 0, z); player.heading = heading; yaw = input.yaw = view; }, walkInfo: () => ({ ...renderer.info.render, resolution }) });
+  if (import.meta.env.DEV) Object.assign(window, { walkTo: (x: number, z: number, heading = 0, view = heading) => { point = { x, z }; follow.set(x, 0, z); player.heading = heading; yaw = input.yaw = view; }, walkInfo: () => ({ ...renderer.info.render, resolution, fps }), walkScene: scene });
 
   let resolution = 1;
   function resize() {
@@ -204,7 +204,7 @@ async function explore() {
   }
 
   let last = performance.now(), lastMap = -1;
-  let sampledTime = 0, sampledFrames = 0;
+  let sampledTime = 0, sampledFrames = 0, fps = 0;
   document.addEventListener('visibilitychange', () => {
     last = performance.now();
     sampledTime = sampledFrames = 0;
@@ -218,7 +218,8 @@ async function explore() {
       sampledTime += frame;
       sampledFrames++;
       if (sampledTime > 1.5) {
-        if (sampledFrames / sampledTime < 31 && resolution > 0.65) {
+        fps = sampledFrames / sampledTime;
+        if (fps < 31 && resolution > 0.65) {
           resolution = Math.max(0.65, resolution * 0.85);
           resize();
         }

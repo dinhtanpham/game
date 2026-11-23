@@ -232,7 +232,7 @@ export class PeopleMeshes {
     const limb = (foot: number) => new THREE.LatheGeometry([[0, 0.5], [0.3, 0.49], [0.46, 0.44], [0.5, 0.36], [0.5 * foot, -0.38], [0.45 * foot, -0.46], [0.28 * foot, -0.5], [0, -0.5]]
       .map(([x, y]) => new THREE.Vector2(x, y)), 12);
     const mesh = (geometry: THREE.BufferGeometry, count: number) => new THREE.InstancedMesh(geometry, material, count);
-    this.round = mesh(new THREE.SphereGeometry(0.5, 14, 10), capacity * 17 + extra);
+    this.round = mesh(new THREE.SphereGeometry(0.5, 12, 8), capacity * 17 + extra);
     this.box = mesh(new THREE.BoxGeometry(), capacity * 4 + extra);
     this.tube = mesh(limb(1), capacity * 5 + extra);
     this.taper = mesh(limb(0.7), capacity * 7 + extra);

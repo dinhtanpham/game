@@ -4,7 +4,7 @@ import { addTownDetails } from './townDetails';
 import { distance, nearestOnLine, type Point } from '../engine/worldCoords';
 import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { district, type DistrictData, type WalkableDistrict, pavement, roadClass } from './district';
-import { grain, photo, seededRandom, Surface } from './surfaces';
+import { photo, seededRandom, Surface } from './surfaces';
 
 const colour = (hex: string) => new THREE.Color(hex);
 const material = (params: THREE.MeshLambertMaterialParameters = {}) =>
@@ -151,12 +151,13 @@ function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: Walkable
 // Grey and brown tiles, with the glazed orange and blue ones that stand out from the air.
 const roofColors = ['#535557', '#72675e', '#43474b', '#575b5d', '#636d72', '#8b6657', '#b0663f', '#535557', '#3f5570', '#72675e'];
 /**
- * Photographed wall bays, each `BAY` metres wide and two storeys tall: the lower half is a ground floor, the upper half
- * an upper floor. `margin` is the share of the width at the left edge that is bare wall on both floors.
+ * `facades.jpg` holds eight wall bays, four across and two down: six houses, then a block of flats and a workshop.
+ * Each is `BAY` metres wide and two storeys tall: the lower half is a ground floor, the upper half an upper floor.
+ * The numbers are the share of each bay's width, at its left edge, that is bare wall on both floors.
  */
 const BAY = 4.2, STOREY = 3;
-const houses = [['houseA', 0.12], ['houseB', 0.15], ['houseC', 0.09], ['houseD', 0.1], ['houseE', 0.14], ['houseF', 0.06]] as const;
-const blocks = [['flats', 0.09], ['works', 0.07]] as const;
+const margins = [0.12, 0.15, 0.09, 0.1, 0.14, 0.06, 0.09, 0.07];
+const FLATS = 6, WORKS = 7;
 
 function area(ring: Point[]) {
   let sum = 0;
@@ -168,7 +169,8 @@ function area(ring: Point[]) {
 }
 
 /** One wall from `a` to `b`: whole bays in the middle, bare wall filling what is left over, one photographed storey per floor. */
-function addWall(surface: Surface, a: Point, b: Point, top: number, margin: number, shade: THREE.Color) {
+function addWall(surface: Surface, a: Point, b: Point, top: number, style: number, shade: THREE.Color) {
+  const margin = margins[style], column = style % 4, row = 1 - Math.floor(style / 4);
   const length = distance(a, b);
   const floors = Math.max(1, Math.round(top / STOREY));
   let bays = Math.round(length / BAY);
@@ -176,34 +178,34 @@ function addWall(surface: Surface, a: Point, b: Point, top: number, margin: numb
   const bay = bays ? Math.min(length / bays, BAY * 1.12) : 0;
   const pad = (length - bays * bay) / 2;
   const spans: [from: number, to: number, u0: number, u1: number][] = [];
-  // Bare wall is the left margin of the photograph, laid in strips that run alternately forwards and backwards.
+  // Bare wall is the left margin of the picture, stretched a little and laid alternately forwards and backwards.
   const bare = (from: number, to: number) => {
-    const strip = margin * BAY - 0.06;
-    for (let x = from, back = false; x < to - 0.002; x += strip, back = !back) {
-      const width = Math.min(strip, to - x) / BAY;
-      spans.push(back ? [x, x + width * BAY, margin - 0.005, margin - 0.005 - width] : [x, x + width * BAY, 0.008, 0.008 + width]);
+    const strips = Math.ceil((to - from - 0.01) / 1.5);
+    for (let i = 0; i < strips; i++) {
+      const ends = [0.01, margin - 0.01];
+      spans.push([from + (to - from) * i / strips, from + (to - from) * (i + 1) / strips, ends[i % 2], ends[1 - i % 2]]);
     }
   };
   bare(0, pad);
-  for (let i = 0; i < bays; i++) spans.push([pad + i * bay, pad + (i + 1) * bay, 0, 1]);
+  for (let i = 0; i < bays; i++) spans.push([pad + i * bay, pad + (i + 1) * bay, 0.004, 0.996]);
   bare(pad + bays * bay, length);
   const at = (t: number, y: number): [number, number, number] => [a.x + (b.x - a.x) * t / length, y, a.z + (b.z - a.z) * t / length];
   for (let floor = 0; floor < floors; floor++) {
     const y0 = top * floor / floors, y1 = top * (floor + 1) / floors;
-    const v0 = floor ? 0.5 : 0, v1 = v0 + 0.5;
-    for (const [from, to, u0, u1] of spans) {
+    const v0 = (row + (floor ? 0.502 : 0.003)) / 2, v1 = (row + (floor ? 0.997 : 0.498)) / 2;
+    for (const [from, to, left, right] of spans) {
+      const u0 = (column + left) / 4, u1 = (column + right) / 4;
       surface.quad(at(from, y0), at(to, y0), at(to, y1), at(from, y1), shade, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
     }
   }
 }
 
 function makeBuildings(scene: THREE.Scene, data: DistrictData) {
-  const styles = [...houses, ...blocks];
-  const walls = styles.map(() => new Surface());
+  const walls = new Surface();
   const roofs = new Surface(), flats = new Surface();
   for (const { rings, height, variant } of data.buildings) {
     const size = Math.abs(area(rings[0]));
-    const style = height >= 9.5 ? houses.length : size > 320 ? houses.length + 1 : (variant * 7 + Math.floor(variant / 5)) % houses.length;
+    const style = height >= 9.5 ? FLATS : size > 320 ? WORKS : (variant * 7 + Math.floor(variant / 5)) % FLATS;
     const tint = 0.9 + ((variant * 13) % 7) * 0.025;
     const wallsColor = new THREE.Color(tint, tint * (0.985 + (variant % 3) * 0.01), tint * (0.96 + (variant % 4) * 0.015));
     const roofColor = colour(roofColors[(variant * 3 + Math.floor(variant / 11)) % roofColors.length]).multiplyScalar(2.1);
@@ -216,11 +218,11 @@ function makeBuildings(scene: THREE.Scene, data: DistrictData) {
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], b = ring[(i + 1) % ring.length];
         if (distance(a, b) < 0.06) continue;
-        addWall(walls[style], a, b, pitched ? wallHeight : height, styles[style][1], wallsColor.clone().multiplyScalar(0.94 + (i % 4) * 0.02));
+        addWall(walls, a, b, pitched ? wallHeight : height, style, wallsColor.clone().multiplyScalar(0.94 + (i % 4) * 0.02));
       }
     }
   }
-  walls.forEach((surface, i) => surface.addTo(scene, material({ map: photo(styles[i][0]), side: THREE.DoubleSide }), true, TILE));
+  walls.addTo(scene, material({ map: photo('facades'), side: THREE.DoubleSide }), true, TILE);
   roofs.addTo(scene, material({ map: photo('roof'), side: THREE.DoubleSide }), true, TILE);
   flats.addTo(scene, material({ map: photo('rooftop'), side: THREE.DoubleSide }), true, TILE);
 }

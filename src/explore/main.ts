@@ -113,9 +113,10 @@ async function explore() {
   let cameraDistance = 4.6, cameraLift = 0, elapsed = 0;
   /**
    * Which way "forward" on the keys points. It is read from the camera when she sets off, changes direction or
-   * looks around, and kept while the same keys stay held, so the camera swinging round behind her does not bend her path.
+   * looks around, and kept while she keeps pushing the same way, so the camera swinging round behind her does not bend her path.
+   * `held` is the way the keys or stick last pointed, as an angle; pushing the stick further the same way is not a turn.
    */
-  let steer = yaw, heldX = 0, heldZ = 0;
+  let steer = yaw, held: number | null = null;
   const input = new WalkInput(view, hud.joystick, hud.sprint, [hud.dialog, hud.map], reset);
   hud.reset.addEventListener('click', reset);
   function reset() {
@@ -149,11 +150,10 @@ async function explore() {
   function move(dt: number) {
     const control = input.movement();
     const stride = riding ? (control.sprint ? 8.4 : 5.3) : control.sprint ? 5.55 : 2.02;
-    if (input.looking || Math.hypot(control.x - heldX, control.z - heldZ) > 0.3) {
-      steer = yaw;
-      heldX = control.x;
-      heldZ = control.z;
-    }
+    const push = Math.hypot(control.x, control.z) > 0.1 ? Math.atan2(control.x, control.z) : null;
+    const turned = push !== null && (held === null || Math.cos(push - held) < 0.95);
+    if (input.looking || turned) steer = yaw;
+    if (push === null || turned) held = push;
     const sin = Math.sin(steer), cos = Math.cos(steer);
     const targetX = (control.x * cos + control.z * sin) * stride;
     const targetZ = (control.x * sin - control.z * cos) * stride;

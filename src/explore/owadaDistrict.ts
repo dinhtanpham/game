@@ -6,7 +6,8 @@ import { leafTexture, seededRandom, Surface } from './surfaces';
 
 // Key landmarks in the Ōwada / Jōshōjichō corridor (34.74274, 135.59969).
 export const SEVEN_ELEVEN = { center: { x: 11.5, z: 190.5 }, width: 12.2, depth: 6.8, height: 3.65, yaw: 0.19 };
-export const KANSAI_SUPER = toWorld([135.600219, 34.742969]);
+// Standable entrance plaza on the south side of Kansai Super Keihan Ōwada.
+export const KANSAI_SUPER = toWorld([135.60026, 34.74274]);
 export const OWADA_STATION = toWorld([135.60255, 34.74272]);
 export const OWADA_ROTARY_ISLAND: Point[] = [
   { x: 350.5, z: 108.6 }, { x: 367.2, z: 107.9 }, { x: 368.4, z: 113.8 },

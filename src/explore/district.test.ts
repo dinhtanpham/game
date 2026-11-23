@@ -78,6 +78,8 @@ test('Moriguchi Kadoma Line crosses the canal while nearby open water stays bloc
 test('Ōwada corridor landmarks stay solid while surrounding streets and rotary lanes stay open', () => {
   const walkable = new WalkableDistrict(snapshot);
   assert.ok(walkable.inside(KANSAI_SUPER) && walkable.inside(OWADA_STATION));
+  assert.ok(walkable.canStand(KANSAI_SUPER, 0.4), 'KANSAI_SUPER destination should be standable');
+  assert.ok(walkable.canStand(OWADA_STATION, 0.4), 'OWADA_STATION destination should be standable');
   assert.ok(!walkable.canStand(SEVEN_ELEVEN.center));
   assert.ok(!walkable.canStand({ x: 358, z: 113 }));
   // Road outside 7-Eleven, rotary loop, and walkway in front of Sugi Pharmacy / FamilyMart stay open.

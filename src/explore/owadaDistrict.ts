@@ -176,13 +176,27 @@ export function addOwadaDistrict(scene: THREE.Scene, data: DistrictData, walkabl
       ctx.textBaseline = 'middle';
       ctx.fillText('KANSAI SUPER', w / 2, h * 0.52);
     };
-    addSign(scene, 167, 4.9, 148.3, 0, 9.5, 1.5, paintKansai);
-    // South entrance canopy and glazed sliding doors directly facing the KANSAI_SUPER pin.
-    solid.box([8.4, 0.2, 1.6], [167, 3.25, 148.9], '#d8dce0');
-    solid.box([7.6, 2.75, 0.14], [167, 1.4, 148.25], '#2b333a');
-    solid.box([7.2, 2.45, 0.16], [167, 1.4, 148.28], '#89a8b8');
-    for (const dx of [-2.4, 0, 2.4]) {
-      solid.box([0.1, 2.75, 0.2], [167 + dx, 1.4, 148.3], '#2b333a');
+    // Align the south sign, canopy, and glazed doors flush with the angled OSM south wall (145.16, 148.04) -> (193.62, 144.26).
+    const ksA = { x: 145.16, z: 148.04 }, ksB = { x: 193.62, z: 144.26 };
+    const ksLen = distance(ksA, ksB);
+    const ktx = (ksB.x - ksA.x) / ksLen, ktz = (ksB.z - ksA.z) / ksLen;
+    const knx = -ktz, knz = ktx; // outward south normal
+    const ksYaw = Math.atan2(knx, knz);
+    const ksAlong = (s: number, out: number) => ({
+      x: ksA.x + ktx * s + knx * out,
+      z: ksA.z + ktz * s + knz * out,
+    });
+    const ksSign = ksAlong(23.5, 0.16);
+    const ksCanopy = ksAlong(23.5, 0.85);
+    const ksFrame = ksAlong(23.5, 0.06);
+    const ksGlass = ksAlong(23.5, 0.08);
+    addSign(scene, ksSign.x, 4.9, ksSign.z, ksYaw, 9.5, 1.5, paintKansai);
+    solid.box([8.4, 0.2, 1.6], [ksCanopy.x, 3.25, ksCanopy.z], '#d8dce0', [0, ksYaw, 0]);
+    solid.box([7.6, 2.75, 0.12], [ksFrame.x, 1.4, ksFrame.z], '#2b333a', [0, ksYaw, 0]);
+    solid.box([7.2, 2.45, 0.14], [ksGlass.x, 1.4, ksGlass.z], '#89a8b8', [0, ksYaw, 0]);
+    for (const ds of [-2.4, 0, 2.4]) {
+      const m = ksAlong(23.5 + ds, 0.1);
+      solid.box([0.1, 2.75, 0.16], [m.x, 1.4, m.z], '#2b333a', [0, ksYaw, 0]);
     }
     addSign(scene, 140.4, 4.9, 118, -Math.PI / 2, 9.0, 1.5, paintKansai);
     // Entrance canopy and glass frontage on the west side facing the walkway.

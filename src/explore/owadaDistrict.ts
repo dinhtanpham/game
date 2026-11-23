@@ -314,7 +314,6 @@ export function addOwadaDistrict(scene: THREE.Scene, data: DistrictData, walkabl
     }
 
     // White steel pedestrian guardrails along the main roads (Osaka Pref Rte 158, etc.).
-    const localRoads = data.roads.filter(r => roadClass(r) !== 'main');
     for (const road of data.roads) {
       if (roadClass(road) !== 'main') continue;
       for (let i = 1; i < road.line.length; i++) {
@@ -327,7 +326,11 @@ export function addOwadaDistrict(scene: THREE.Scene, data: DistrictData, walkabl
             const p1 = { x: a.x + dx * (t + 2.8) - dz * side * (road.width / 2 + 0.28), z: a.z + dz * (t + 2.8) + dx * side * (road.width / 2 + 0.28) };
             const mid = { x: (p0.x + p1.x) / 2, z: (p0.z + p1.z) / 2 };
             if (!walkable.canStand(mid, 0.2)) continue;
-            if (localRoads.some(r => nearestOnLine(mid, r.line).distance < r.width / 2 + 2.6)) continue;
+            if (data.roads.some(r => r !== road && (
+              nearestOnLine(mid, r.line).distance < r.width / 2 + 2.6 ||
+              nearestOnLine(p0, r.line).distance < r.width / 2 + 1.2 ||
+              nearestOnLine(p1, r.line).distance < r.width / 2 + 1.2
+            ))) continue;
             solid.rod([p0.x, 0, p0.z], [p0.x, 0.82, p0.z], 0.032, '#e4e5df', 5);
             solid.rod([p1.x, 0, p1.z], [p1.x, 0.82, p1.z], 0.032, '#e4e5df', 5);
             solid.rod([p0.x, 0.78, p0.z], [p1.x, 0.78, p1.z], 0.03, '#f0f1eb', 5);

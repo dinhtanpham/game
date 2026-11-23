@@ -5,6 +5,8 @@ import { distance, nearestOnLine, type Point } from '../engine/worldCoords';
 import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { district, type DistrictData, type WalkableDistrict, pavement, roadClass } from './district';
 import { photo, seededRandom, Surface } from './surfaces';
+import { addApartmentGrounds, ApartmentBalconies } from './apartmentGrounds';
+import { isApartmentBlock } from './apartmentLayout';
 
 const colour = (hex: string) => new THREE.Color(hex);
 const material = (params: THREE.MeshLambertMaterialParameters = {}) =>
@@ -26,8 +28,9 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
   scene.add(ground);
 
   const park = new Surface();
+  const grass = photo('grass');
   for (const rings of data.parks) park.polygon(rings, 0.009, colour('#f2f4e6'));
-  park.addTo(scene, material({ map: photo('grass') }));
+  park.addTo(scene, material({ map: grass }));
 
   const banks = new Surface(), water = new Surface(), curbs = new Surface(), roads = new Surface(), marks = new Surface();
   const embankment = colour('#a6a8a2'), river = new THREE.Color(1.5, 2, 2.5);
@@ -94,6 +97,7 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
   marks.addTo(scene, material(), false, TILE);
 
   makeBuildings(scene, data);
+  if (data.buildings.some(({ rings }) => isApartmentBlock(rings[0]))) addApartmentGrounds(scene, { grass, paving, asphalt });
   scene.add(makeStore());
   addStreetDetails(scene, data, walkable);
   addTownDetails(scene, data, walkable);
@@ -203,8 +207,10 @@ function addWall(surface: Surface, a: Point, b: Point, top: number, style: numbe
 function makeBuildings(scene: THREE.Scene, data: DistrictData) {
   const walls = new Surface();
   const roofs = new Surface(), flats = new Surface();
+  const balconies = new ApartmentBalconies();
   for (const { rings, height, variant } of data.buildings) {
-    const size = Math.abs(area(rings[0]));
+    const signedArea = area(rings[0]), size = Math.abs(signedArea);
+    const hasBalcony = isApartmentBlock(rings[0]);
     const style = height >= 9.5 ? FLATS : size > 320 ? WORKS : (variant * 7 + Math.floor(variant / 5)) % FLATS;
     const tint = 0.9 + ((variant * 13) % 7) * 0.025;
     const wallsColor = new THREE.Color(tint, tint * (0.985 + (variant % 3) * 0.01), tint * (0.96 + (variant % 4) * 0.015));
@@ -219,12 +225,14 @@ function makeBuildings(scene: THREE.Scene, data: DistrictData) {
         const a = ring[i], b = ring[(i + 1) % ring.length];
         if (distance(a, b) < 0.06) continue;
         addWall(walls, a, b, pitched ? wallHeight : height, style, wallsColor.clone().multiplyScalar(0.94 + (i % 4) * 0.02));
+        if (hasBalcony && ring === rings[0]) balconies.add(a, b, height, Math.sign(signedArea));
       }
     }
   }
   walls.addTo(scene, material({ map: photo('facades'), side: THREE.DoubleSide }), true, TILE);
   roofs.addTo(scene, material({ map: photo('roof'), side: THREE.DoubleSide }), true, TILE);
   flats.addTo(scene, material({ map: photo('rooftop'), side: THREE.DoubleSide }), true, TILE);
+  balconies.addTo(scene);
 }
 
 export function addBakedShadows(scene: THREE.Scene, data: DistrictData, lightDirection: THREE.Vector3) {

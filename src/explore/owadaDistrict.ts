@@ -6,8 +6,8 @@ import { leafTexture, seededRandom, Surface } from './surfaces';
 
 // Key landmarks in the Ōwada / Jōshōjichō corridor (34.74274, 135.59969).
 export const SEVEN_ELEVEN = { center: { x: 11.5, z: 190.5 }, width: 12.2, depth: 6.8, height: 3.65, yaw: 0.19 };
-// Standable entrance plaza on the south side of Kansai Super Keihan Ōwada.
-export const KANSAI_SUPER = toWorld([135.60026, 34.74274]);
+// Standable entrance plaza directly in front of the signed south entrance of Kansai Super Keihan Ōwada.
+export const KANSAI_SUPER: Point = { x: 166.5, z: 150.5 };
 export const OWADA_STATION = toWorld([135.60255, 34.74272]);
 export const OWADA_ROTARY_ISLAND: Point[] = [
   { x: 350.5, z: 108.6 }, { x: 367.2, z: 107.9 }, { x: 368.4, z: 113.8 },
@@ -177,6 +177,13 @@ export function addOwadaDistrict(scene: THREE.Scene, data: DistrictData, walkabl
       ctx.fillText('KANSAI SUPER', w / 2, h * 0.52);
     };
     addSign(scene, 167, 4.9, 148.3, 0, 9.5, 1.5, paintKansai);
+    // South entrance canopy and glazed sliding doors directly facing the KANSAI_SUPER pin.
+    solid.box([8.4, 0.2, 1.6], [167, 3.25, 148.9], '#d8dce0');
+    solid.box([7.6, 2.75, 0.14], [167, 1.4, 148.25], '#2b333a');
+    solid.box([7.2, 2.45, 0.16], [167, 1.4, 148.28], '#89a8b8');
+    for (const dx of [-2.4, 0, 2.4]) {
+      solid.box([0.1, 2.75, 0.2], [167 + dx, 1.4, 148.3], '#2b333a');
+    }
     addSign(scene, 140.4, 4.9, 118, -Math.PI / 2, 9.0, 1.5, paintKansai);
     // Entrance canopy and glass frontage on the west side facing the walkway.
     solid.box([1.8, 0.18, 12], [139.8, 3.1, 118], '#d8dce0');

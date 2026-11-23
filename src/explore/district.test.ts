@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nearestOnLine, toWorld } from '../engine/worldCoords';
 import { insidePolygon } from '../engine/streetMap';
-import { gossipCorner, graves, homeFootprint, homeRack } from './home';
+import * as THREE from 'three';
+import { gossipCorner, graves, homeFootprint, homeRack, homeSpawn } from './home';
+import { Navigation } from './navigation';
 import { STORE, storeSpawn } from './store';
 import { district, parseDistrict, WalkableDistrict } from './district';
 import { groundsPoint, planters } from './apartmentLayout';
@@ -80,6 +82,9 @@ test('Ōwada corridor landmarks stay solid while surrounding streets and rotary 
   assert.ok(walkable.inside(KANSAI_SUPER) && walkable.inside(OWADA_STATION));
   assert.ok(walkable.canStand(KANSAI_SUPER, 0.4), 'KANSAI_SUPER destination should be standable');
   assert.ok(walkable.canStand(OWADA_STATION, 0.4), 'OWADA_STATION destination should be standable');
+  const nav = new Navigation(new THREE.Scene(), snapshot.roads, p => walkable.canStand(p, 0.35));
+  nav.go(homeSpawn, KANSAI_SUPER, 'Kansai Super');
+  assert.deepEqual(nav.route.at(-1), KANSAI_SUPER, 'Navigation should route all the way to the Kansai Super entrance');
   assert.ok(!walkable.canStand(SEVEN_ELEVEN.center));
   assert.ok(!walkable.canStand({ x: 358, z: 113 }));
   // Road outside 7-Eleven, rotary loop, and walkway in front of Sugi Pharmacy / FamilyMart stay open.

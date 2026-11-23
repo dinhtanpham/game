@@ -79,8 +79,10 @@ async function explore() {
   }, visitArea);
   for (const button of hud.mapButtons) button.addEventListener('click', () => worldMap.toggle());
   window.addEventListener('keydown', event => {
-    if (event.target instanceof HTMLSelectElement) return;
-    if (event.code === 'KeyM' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !hud.dialog.open) worldMap.toggle();
+    if (event.code === 'KeyM' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !hud.dialog.open) {
+      event.preventDefault();
+      worldMap.toggle();
+    }
   });
   const pedestrians = new Pedestrians(data, walkable);
   const traffic = new Traffic(scene, data, walkable);

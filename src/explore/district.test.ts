@@ -12,6 +12,7 @@ import { groundsPoint, planters } from './apartmentLayout';
 import { KANSAI_SUPER, OWADA_STATION, SEVEN_ELEVEN } from './owadaDistrict';
 import { hasSurveySign, overlapsShopFront, shops } from './shops';
 import { stretches } from './route';
+import { FENCE_HEIGHT, viaductFence, viaductFootpath, viaductObstacles } from './viaductLayout';
 import { BOLLARD_INSET, BOLLARD_SPANS, CHAIN_GAP, plazaEdge, stationObstacles, stationParking, VENDING, VENDING_HEIGHT } from './stationLayout';
 import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
 
@@ -168,5 +169,32 @@ test('station-front furniture is solid, and the coin-park cars stand clear of st
   // The walk past both shop doors, the crossing to the bookshop and the path beside the bicycle rack stay open.
   for (const spot of [{ x: 360.6, z: 93 }, { x: 374.2, z: 92.6 }, { x: 381.5, z: 91.5 }, { x: 344.5, z: 98 }, { x: 382.6, z: 102 }, { x: 335, z: 95 }]) {
     assert.ok(walkable.canStand(spot, 0.4), `blocked at (${spot.x}, ${spot.z})`);
+  }
+});
+
+test('the viaduct fence is solid but leaves every street beneath the tracks and the footpath beside them open', () => {
+  const walkable = new WalkableDistrict(snapshot), bays = viaductFence(snapshot);
+  const drivable = snapshot.roads.filter(road => roadClass(road) !== 'path');
+  const streets = new StreetMap(drivable.map(road => ({ line: road.line, halfWidth: road.width / 2 })), [], 0);
+  assert.ok(bays.filter(bay => bay.storage).length > 30 && bays.filter(bay => bay.side === 'south').length > 60);
+  assert.equal(viaductObstacles(snapshot).length, bays.length);
+  for (const { a, b } of bays) {
+    const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    assert.ok(!walkable.canStand(middle, 0.3), `fence passable at (${middle.x}, ${middle.z})`);
+    assert.ok(walkable.blockedByWall(middle, 0.25, FENCE_HEIGHT - 0.2));
+    for (const post of [a, middle, b]) assert.ok(!streets.onStreet(post), `fence on a street at (${post.x}, ${post.z})`);
+  }
+  const path = viaductFootpath(snapshot);
+  assert.ok(path.length > 45);
+  for (const step of path) assert.ok(walkable.canStand(step, 0.4), `footpath blocked at (${step.x}, ${step.z})`);
+  // Streets that pass under the tracks, and the junction beside the shop, can still be walked.
+  for (const road of drivable) {
+    for (let i = 1; i < road.line.length; i++) {
+      const a = road.line[i - 1], b = road.line[i];
+      for (let s = 0; s <= 1; s += 0.25) {
+        const spot = { x: a.x + (b.x - a.x) * s, z: a.z + (b.z - a.z) * s };
+        if (bays.some(bay => distance(bay.a, spot) < 12)) assert.ok(!walkable.blockedByWall(spot, 0.3), `street walled off at (${spot.x}, ${spot.z})`);
+      }
+    }
   }
 });

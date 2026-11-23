@@ -12,7 +12,7 @@ import { groundsPoint, planters } from './apartmentLayout';
 import { KANSAI_SUPER, OWADA_STATION, SEVEN_ELEVEN } from './owadaDistrict';
 import { hasSurveySign, overlapsShopFront, shops } from './shops';
 import { stretches } from './route';
-import { stationObstacles, stationParking } from './stationLayout';
+import { stationObstacles, stationParking, VENDING, VENDING_HEIGHT } from './stationLayout';
 import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
@@ -153,6 +153,8 @@ test('station-front furniture is solid, and the coin-park cars stand clear of st
     assert.ok(!walkable.canStand(centre, 0.3));
     for (const corner of ring) assert.ok(!swept.onStreet(corner), `furniture in a lane at (${corner.x}, ${corner.z})`);
   }
+  // The camera traces walls at its own height, so a machine taller than her must still count up there.
+  assert.ok(walkable.blockedByWall(VENDING[0], 0.25, VENDING_HEIGHT - 0.1));
   for (const { point } of stationParking) {
     assert.ok(walkable.canStand(point, 1), `car inside a wall at (${point.x}, ${point.z})`);
     assert.ok(!streets.onStreet(point), `car on a street at (${point.x}, ${point.z})`);

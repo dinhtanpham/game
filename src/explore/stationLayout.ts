@@ -13,7 +13,9 @@ export const WALL_CLEARANCE = 0.5;
 /** The rack beside the station plaza, with the low brick wall people sit on behind it. */
 export const RACK = { x: 380.6, z: 98.2, count: 14, step: 0.6 };
 export const VENDING = [{ x: 337.6, z: 91.75 }, { x: 338.75, z: 91.75 }];
-export const BIKE_PARK_WALL = { x: 340.9, z: 91.95, width: 2.6 };
+export const VENDING_HEIGHT = 1.83;
+/** The low wall carrying the bicycle-park board, whose top edge sets the height. */
+export const BIKE_PARK_WALL = { x: 340.9, z: 91.95, width: 2.6, height: 1.8 };
 export const CORNER_PLANTER = { x: 336.6, z: 103.6, width: 3.6, depth: 1.5, yaw: 0.14 };
 
 /** Cars left in the two coin parks. Kinds index the vehicles in `traffic.ts`; headings point the nose. */
@@ -31,7 +33,7 @@ function rect(center: Point, width: number, depth: number, yaw = 0): Point[] {
   }));
 }
 
-/** Street furniture too solid to walk through. */
+/** Street furniture too solid to walk through. Heights are those of the models, so the camera stays in front of the tall ones. */
 export function stationObstacles() {
   const dx = SHOP_WALL.b.x - SHOP_WALL.a.x, dz = SHOP_WALL.b.z - SHOP_WALL.a.z, length = Math.hypot(dx, dz);
   const yaw = Math.atan2(-dz, dx);
@@ -40,11 +42,12 @@ export function stationObstacles() {
     return rect({ x: SHOP_WALL.a.x + dx / length * mid - dz / length * out, z: SHOP_WALL.a.z + dz / length * mid + dx / length * out },
       count * step, WALL_CLEARANCE, yaw);
   });
+  const solid = (ring: Point[], height: number) => ({ rings: [ring], height });
   return [
-    ...rows,
-    rect({ x: (VENDING[0].x + VENDING[1].x) / 2, z: VENDING[0].z }, 2.2, 0.75),
-    rect(BIKE_PARK_WALL, BIKE_PARK_WALL.width, 0.3),
-    rect(CORNER_PLANTER, CORNER_PLANTER.width, CORNER_PLANTER.depth, CORNER_PLANTER.yaw),
-    rect({ x: RACK.x - 0.3, z: RACK.z + (RACK.count - 1) * RACK.step / 2 }, 2.0, RACK.count * RACK.step + 0.3),
-  ].map(ring => ({ rings: [ring], height: 1.1 }));
+    ...rows.map(ring => solid(ring, 1.1)),
+    solid(rect({ x: (VENDING[0].x + VENDING[1].x) / 2, z: VENDING[0].z }, 2.2, 0.75), VENDING_HEIGHT),
+    solid(rect(BIKE_PARK_WALL, BIKE_PARK_WALL.width, 0.3), BIKE_PARK_WALL.height),
+    solid(rect(CORNER_PLANTER, CORNER_PLANTER.width, CORNER_PLANTER.depth, CORNER_PLANTER.yaw), 1.25),
+    solid(rect({ x: RACK.x - 0.3, z: RACK.z + (RACK.count - 1) * RACK.step / 2 }, 2.0, RACK.count * RACK.step + 0.3), 1.1),
+  ];
 }

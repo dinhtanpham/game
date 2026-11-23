@@ -4,7 +4,7 @@ import { distance, type Point } from '../engine/worldCoords';
 import type { DistrictData } from './district';
 import shops from './shops.json';
 import { Solid } from './solid';
-import { BIKE_PARK_WALL, CORNER_PLANTER, RACK, SHOP_SPLIT, SHOP_WALL, VENDING, WALL_BIKES } from './stationLayout';
+import { BIKE_PARK_WALL, CORNER_PLANTER, RACK, SHOP_SPLIT, SHOP_WALL, VENDING, VENDING_HEIGHT, WALL_BIKES } from './stationLayout';
 import cells from './stationFrontAtlas.json';
 import { leafTexture, photo, seededRandom, Surface } from './surfaces';
 
@@ -193,14 +193,14 @@ export function addStationFront(scene: THREE.Scene, data: DistrictData) {
   pole({ x: 332.2, z: 92.2 }, 5.2, '#8d9296', 0.07);
   for (const yaw of [rad(90), rad(-90)]) board('fpark', [332.2 + Math.sin(yaw) * 0.03, 4.3, 92.2], yaw, 0.75, 1.9);
   VENDING.forEach(({ x, z }, i) => {
-    solid.box([1.0, 1.83, 0.7], [x, 0.915, z], i ? '#d0242c' : '#1d4fb0');
-    board(i ? 'vendRed' : 'vendBlue', [x, 0.915, z + 0.36], 0, 1.0, 1.83);
-    board(i ? 'vendBoss' : 'vendYellow', [x + (i ? 0.51 : -0.51), 0.915, z], rad(i ? 90 : -90), 0.7, 1.83);
+    solid.box([1.0, VENDING_HEIGHT, 0.7], [x, VENDING_HEIGHT / 2, z], i ? '#d0242c' : '#1d4fb0');
+    board(i ? 'vendRed' : 'vendBlue', [x, VENDING_HEIGHT / 2, z + 0.36], 0, 1.0, VENDING_HEIGHT);
+    board(i ? 'vendBoss' : 'vendYellow', [x + (i ? 0.51 : -0.51), VENDING_HEIGHT / 2, z], rad(i ? 90 : -90), 0.7, VENDING_HEIGHT);
   });
   const fence = BIKE_PARK_WALL;
   solid.box([fence.width, 0.75, 0.16], [fence.x, 0.375, fence.z], '#b9b5ab');
   for (const side of [-1, 1]) pole({ x: fence.x + side * fence.width / 2, z: fence.z }, 1.9, '#9aa39b', 0.025);
-  board('bikePark', [fence.x, 1.3, fence.z + 0.07], 0, 2.4, 0.95);
+  board('bikePark', [fence.x, fence.height - 0.5, fence.z + 0.07], 0, 2.4, 0.95);
   for (let i = 0; i < 6; i++) bike({ x: 339.9 + i * 0.42, z: fence.z - 1.3 }, 0.1, paints[i % paints.length]);
   const clinic = faces({ x: 320, z: 88 }).find(f => f.mid.x > 326 && f.length > 5);
   if (clinic) board('clinic', clinic.face.at(clinic.length / 2, 4.7, 0.07), clinic.face.yaw, 3.6, 1.05);

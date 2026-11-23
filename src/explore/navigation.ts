@@ -46,8 +46,9 @@ export class Navigation {
     this.route = [];
     if (target) {
       const streets = this.graph.route(from, target);
-      // The last steps leave the street for the door itself when the place can be stood on.
-      const end = this.reachable(target) && distance(streets[streets.length - 1], target) < 40 ? [target] : [];
+      // The last steps leave the street for the place itself when she can walk straight to it.
+      const last = streets[streets.length - 1];
+      const end = last && this.reachable(target) && distance(last, target) < 40 && this.clear(last, target) ? [target] : [];
       this.route = [from, ...streets, ...end];
     }
     const points = this.route, positions: number[] = [], indices: number[] = [];
@@ -65,6 +66,19 @@ export class Navigation {
     this.ribbon.visible = this.beacon.visible = points.length > 1;
     const end = points[points.length - 1];
     if (end) this.beacon.position.set(end.x, 0, end.z);
+  }
+
+  /** False when ground she cannot cross, such as a canal or a building, lies between two places she can stand. */
+  private clear(a: Point, b: Point) {
+    const steps = Math.ceil(distance(a, b) / 0.5);
+    let stood = false, blocked = false;
+    for (let i = 0; i <= steps; i++) {
+      const t = steps ? i / steps : 0;
+      if (!this.reachable({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t })) blocked = stood;
+      else if (blocked) return false;
+      else stood = true;
+    }
+    return true;
   }
 
   /** Advance, and return the instruction to show: [arrow, headline, detail], or nothing when no way is marked. */

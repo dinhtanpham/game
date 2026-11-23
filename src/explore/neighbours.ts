@@ -5,17 +5,27 @@ import { turn, Person } from './people';
 import { Solid } from './solid';
 
 function dog(coat: string, size: number) {
-  const solid = new Solid(), s = size;
-  solid.box([0.2 * s, 0.22 * s, 0.52 * s], [0, 0.34 * s, 0], coat);
-  solid.box([0.19 * s, 0.19 * s, 0.2 * s], [0, 0.52 * s, -0.3 * s], coat);
-  solid.box([0.1 * s, 0.09 * s, 0.12 * s], [0, 0.47 * s, -0.44 * s], '#efe6d6');
-  solid.box([0.04 * s, 0.04 * s, 0.03 * s], [0, 0.5 * s, -0.5 * s], '#231f1d');
+  const solid = new Solid(), s = size, pale = '#efe6d6';
+  const at = (x: number, y: number, z: number): [number, number, number] => [x * s, y * s, z * s];
+  solid.ball(at(0.21, 0.23, 0.54), at(0, 0.35, 0.02), coat);
+  solid.ball(at(0.2, 0.25, 0.26), at(0, 0.37, -0.17), coat);
+  solid.ball(at(0.15, 0.17, 0.2), at(0, 0.3, -0.2), pale);
+  solid.ball(at(0.13, 0.22, 0.14), at(0, 0.46, -0.25), coat, [0.6, 0, 0]);
+  solid.ball(at(0.19, 0.18, 0.2), at(0, 0.56, -0.32), coat);
+  solid.ball(at(0.1, 0.09, 0.16), at(0, 0.52, -0.44), pale);
+  solid.ball(at(0.04, 0.035, 0.035), at(0, 0.535, -0.52), '#231f1d');
   for (const side of [-1, 1]) {
-    solid.box([0.05 * s, 0.09 * s, 0.05 * s], [side * 0.07 * s, 0.65 * s, -0.27 * s], coat);
-    for (const z of [-0.19, 0.19]) solid.box([0.06 * s, 0.24 * s, 0.06 * s], [side * 0.065 * s, 0.12 * s, z * s], coat);
+    solid.ball(at(0.06, 0.1, 0.035), at(side * 0.07, 0.66, -0.29), coat, [0.2, 0, side * -0.25]);
+    solid.ball(at(0.024, 0.024, 0.02), at(side * 0.05, 0.58, -0.405), '#231f1d');
+    for (const z of [-0.17, 0.2]) {
+      solid.rod(at(side * 0.065, 0.3, z), at(side * 0.065, 0.03, z), 0.028 * s, coat, 8);
+      solid.ball(at(0.065, 0.045, 0.085), at(side * 0.065, 0.022, z - 0.012), pale);
+    }
   }
-  solid.box([0.05 * s, 0.2 * s, 0.05 * s], [0, 0.52 * s, 0.27 * s], coat, [-0.5, 0, 0]);
-  solid.box([0.21 * s, 0.03 * s, 0.05 * s], [0, 0.46 * s, -0.2 * s], '#c8322c');
+  solid.rod(at(0, 0.42, 0.26), at(0, 0.6, 0.36), 0.022 * s, coat, 8);
+  solid.ball(at(0.05, 0.05, 0.05), at(0, 0.61, 0.365), pale);
+  solid.add(new THREE.TorusGeometry(0.075 * s, 0.014 * s, 5, 14), '#c8322c',
+    new THREE.Matrix4().makeRotationX(Math.PI / 2 - 0.6).setPosition(0, 0.47 * s, -0.25 * s));
   const mesh = new THREE.Mesh(solid.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.castShadow = true;
   return mesh;

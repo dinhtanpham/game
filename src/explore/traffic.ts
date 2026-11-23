@@ -4,61 +4,22 @@ import { roadClass, type DistrictData, type Road, type WalkableDistrict } from '
 import { homeSpawn } from './home';
 import { storeParking } from './store';
 import { seededRandom } from './surfaces';
+import { vehicleModels, wheelModel } from './vehicleModels';
 
-type Box = [sx: number, sy: number, sz: number, x: number, y: number, z: number, color: string];
-type Kind = { length: number; width: number; pace: number; boxes: Box[]; wheels: [radius: number, x: number, z: number][]; paint?: string[] };
-const glass = '#27333a', lamp = '#f4efd8', tail = '#b3261e', BODY = 'body';
-const lights = (width: number, length: number, y: number): Box[] => [-1, 1].flatMap(side => [
-  [0.3, 0.14, 0.05, side * (width / 2 - 0.24), y, -length / 2, lamp],
-  [0.18, 0.24, 0.05, side * (width / 2 - 0.16), y + 0.08, length / 2, tail],
-] as Box[]);
+type Kind = { length: number; width: number; pace: number; wheels: [radius: number, x: number, z: number][]; tyre: number; paint?: string[] };
 const axles = (radius: number, x: number, front: number, rear: number): Kind['wheels'] =>
   [[radius, -x, front], [radius, x, front], [radius, -x, rear], [radius, x, rear]];
 const paints = ['#f2f2ee', '#d9dcdd', '#b9bdc0', '#2b2d31', '#f2f2ee', '#8fa3b8', '#a03a34', '#d8cfb8', '#5a6b63', '#f1dbe0', '#e9e9e4'];
-/** Vehicles seen on Kadoma streets, built from boxes with the nose towards -z. Left-hand traffic. */
+/** Vehicles seen on Kadoma streets, in the order `vehicleModels` shapes them. Left-hand traffic. */
 const kinds: Kind[] = [
-  { // Kei wagon with its yellow plate.
-    length: 3.4, width: 1.48, pace: 1, wheels: axles(0.28, 0.66, -1.15, 1.15),
-    boxes: [[1.48, 0.62, 3.4, 0, 0.58, 0, BODY], [1.4, 0.56, 2.5, 0, 1.15, 0.3, glass], [1.44, 0.1, 2.56, 0, 1.48, 0.3, BODY],
-      [1.44, 0.58, 0.3, 0, 1.15, 1.55, BODY], [0.34, 0.17, 0.03, 0, 0.44, -1.71, '#e8c53a'], ...lights(1.48, 3.4, 0.68)],
-  },
-  { // Compact saloon.
-    length: 4.3, width: 1.7, pace: 1.05, wheels: axles(0.31, 0.76, -1.4, 1.35),
-    boxes: [[1.7, 0.55, 4.3, 0, 0.6, 0, BODY], [1.56, 0.46, 2.3, 0, 1.08, 0.25, glass], [1.5, 0.07, 2.0, 0, 1.34, 0.3, BODY],
-      [0.34, 0.17, 0.03, 0, 0.46, -2.16, '#f3f3ee'], ...lights(1.7, 4.3, 0.7)],
-  },
-  { // Taxi.
-    length: 4.5, width: 1.7, pace: 1, wheels: axles(0.31, 0.76, -1.45, 1.4), paint: ['#1d1f22', '#1d1f22', '#f2f2ee'],
-    boxes: [[1.7, 0.58, 4.5, 0, 0.62, 0, BODY], [1.56, 0.5, 2.4, 0, 1.14, 0.2, glass], [1.5, 0.07, 2.1, 0, 1.42, 0.25, BODY],
-      [0.42, 0.15, 0.2, 0, 1.53, 0, '#f2d24b'], ...lights(1.7, 4.5, 0.72)],
-  },
-  { // One-box van.
-    length: 4.7, width: 1.7, pace: 0.95, wheels: axles(0.32, 0.76, -1.6, 1.4), paint: ['#f2f2ee', '#f2f2ee', '#c9ccce', '#dfe1e2'],
-    boxes: [[1.7, 0.95, 4.7, 0, 0.8, 0, BODY], [1.66, 0.56, 4.3, 0, 1.53, 0.12, glass], [1.7, 0.12, 4.6, 0, 1.87, 0.05, BODY],
-      [1.68, 0.56, 0.5, 0, 1.53, 2.05, BODY], ...lights(1.7, 4.7, 0.78)],
-  },
-  { // Kei truck.
-    length: 3.4, width: 1.46, pace: 0.9, wheels: axles(0.27, 0.64, -1.15, 1.0), paint: ['#f2f2ee', '#f2f2ee', '#dfe3e6'],
-    boxes: [[1.3, 0.24, 3.3, 0, 0.46, 0, '#3a3c3d'], [1.44, 0.62, 1.15, 0, 0.9, -1.1, BODY], [1.4, 0.44, 1.0, 0, 1.42, -1.08, glass],
-      [1.42, 0.08, 1.12, 0, 1.68, -1.08, BODY], [1.44, 0.3, 2.15, 0, 0.74, 0.6, '#dcdcd4'], [0.34, 0.17, 0.03, 0, 0.44, -1.71, '#e8c53a'], ...lights(1.46, 3.4, 0.62)],
-  },
-  { // Two-tonne delivery lorry.
-    length: 5.4, width: 2, pace: 0.85, wheels: axles(0.38, 0.86, -1.9, 1.5), paint: ['#3d8b63', '#f2f2ee', '#3f6fa8', '#d9c78a'],
-    boxes: [[1.8, 0.34, 5.3, 0, 0.6, 0, '#3a3c3d'], [1.92, 1.0, 1.5, 0, 1.2, -1.95, BODY], [1.88, 0.56, 1.36, 0, 1.92, -1.95, glass],
-      [1.9, 0.08, 1.46, 0, 2.24, -1.95, BODY], [2.0, 2.1, 3.7, 0, 1.85, 0.8, '#ecebe4'], ...lights(1.92, 5.4, 0.86)],
-  },
-  { // Scooter and rider.
-    length: 1.7, width: 0.62, pace: 0.95, wheels: [[0.24, 0, -0.6], [0.24, 0, 0.6]], paint: ['#3f6fa8', '#b3261e', '#e9e9e4', '#2b2d31'],
-    boxes: [[0.4, 0.42, 1.25, 0, 0.55, 0.05, BODY], [0.34, 0.6, 0.1, 0, 0.78, -0.6, BODY], [0.44, 0.56, 0.3, 0, 1.22, 0.18, '#3d4a57'],
-      [0.27, 0.27, 0.29, 0, 1.63, 0.12, '#f1f0ea'], [0.3, 0.3, 0.44, 0, 0.82, 0.02, '#34363a'], [0.12, 0.12, 0.04, 0, 0.95, -0.66, lamp]],
-  },
-  { // Shopping bicycle and rider.
-    length: 1.75, width: 0.6, pace: 1, wheels: [[0.33, 0, -0.56], [0.33, 0, 0.56]], paint: ['#7d8c94', '#b3261e', '#3f6fa8', '#d8cfb8', '#5a6b63'],
-    boxes: [[0.06, 0.07, 1.05, 0, 0.56, 0, BODY], [0.06, 0.5, 0.07, 0, 0.8, 0.22, BODY], [0.06, 0.62, 0.07, 0, 0.86, -0.46, BODY],
-      [0.5, 0.04, 0.05, 0, 1.17, -0.44, '#b9bcbc'], [0.34, 0.22, 0.28, 0, 0.94, -0.72, '#6f7375'], [0.24, 0.07, 0.28, 0, 1.06, 0.24, '#2b2d31'],
-      [0.3, 0.3, 0.42, 0, 0.95, 0.08, '#3a3d45'], [0.4, 0.55, 0.25, 0, 1.38, 0.16, '#c9b7a3'], [0.22, 0.24, 0.23, 0, 1.79, 0.1, '#e3bd9d'],
-      [0.24, 0.1, 0.25, 0, 1.9, 0.11, '#2a2523']],
-  },
+  { length: 3.4, width: 1.48, pace: 1, tyre: 0.18, wheels: axles(0.28, 0.66, -1.15, 1.15) },
+  { length: 4.3, width: 1.7, pace: 1.05, tyre: 0.2, wheels: axles(0.31, 0.76, -1.4, 1.35) },
+  { length: 4.5, width: 1.7, pace: 1, tyre: 0.2, wheels: axles(0.31, 0.76, -1.465, 1.413), paint: ['#1d1f22', '#1d1f22', '#f2f2ee'] },
+  { length: 4.7, width: 1.7, pace: 0.95, tyre: 0.2, wheels: axles(0.32, 0.76, -1.6, 1.4), paint: ['#f2f2ee', '#f2f2ee', '#c9ccce', '#dfe1e2'] },
+  { length: 3.4, width: 1.46, pace: 0.9, tyre: 0.17, wheels: axles(0.27, 0.64, -1.15, 1.0), paint: ['#f2f2ee', '#f2f2ee', '#dfe3e6'] },
+  { length: 5.4, width: 2, pace: 0.85, tyre: 0.24, wheels: axles(0.38, 0.84, -1.9, 1.5), paint: ['#3d8b63', '#f2f2ee', '#3f6fa8', '#d9c78a'] },
+  { length: 1.7, width: 0.62, pace: 0.95, tyre: 0.11, wheels: [[0.24, 0, -0.6], [0.24, 0, 0.6]], paint: ['#3f6fa8', '#b3261e', '#e9e9e4', '#2b2d31'] },
+  { length: 1.75, width: 0.6, pace: 1, tyre: 0.035, wheels: [[0.33, 0, -0.56], [0.33, 0, 0.56]], paint: ['#7d8c94', '#b3261e', '#3f6fa8', '#d8cfb8', '#5a6b63'] },
 ];
 const mix = [0, 0, 0, 0, 1, 1, 1, 3, 3, 4, 5, 2, 6, 6];
 const CYCLIST = kinds.length - 1;
@@ -91,7 +52,9 @@ export class Traffic {
   readonly vehicles: Vehicle[] = [];
   private exits = new Map<string, Leg[]>();
   private signalled = new Set<string>();
-  private bodies: THREE.InstancedMesh;
+  /** Bodywork and trim for each kind of vehicle, and which of them each vehicle is drawn with. */
+  private bodies: THREE.InstancedMesh[][] = [];
+  private slots: number[] = [];
   private tyres: THREE.InstancedMesh;
   private lamps: THREE.InstancedMesh;
   private lampAxis: number[] = [];
@@ -166,17 +129,21 @@ export class Traffic {
       point, heading, direction: { x: Math.sin(heading), z: -Math.cos(heading) }, stuck: 0, ghost: 0,
     }));
 
-    const paint = new THREE.MeshLambertMaterial();
-    const boxes = this.vehicles.reduce((sum, { kind }) => sum + kind.boxes.length, 0);
+    const paint = new THREE.MeshStandardMaterial({ metalness: 0.35, roughness: 0.36 });
+    const trim = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.32, side: THREE.DoubleSide });
     const wheels = this.vehicles.reduce((sum, { kind }) => sum + kind.wheels.length, 0);
-    this.bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(), paint, boxes);
-    this.tyres = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#232426' }), wheels);
-    let index = 0;
-    const tint = new THREE.Color();
-    for (const { kind, color } of this.vehicles) for (const box of kind.boxes) {
-      this.bodies.setColorAt(index++, box[6] === BODY ? color : tint.set(box[6]));
-    }
-    for (const mesh of [this.bodies, this.tyres]) {
+    this.tyres = new THREE.InstancedMesh(wheelModel(), new THREE.MeshLambertMaterial({ vertexColors: true }), wheels);
+    const models = vehicleModels();
+    kinds.forEach((kind, i) => {
+      const fleet = this.vehicles.filter(vehicle => vehicle.kind === kind);
+      const meshes = [new THREE.InstancedMesh(models[i].paint, paint, fleet.length), new THREE.InstancedMesh(models[i].trim, trim, fleet.length)];
+      fleet.forEach((vehicle, slot) => {
+        this.slots[this.vehicles.indexOf(vehicle)] = slot;
+        meshes[0].setColorAt(slot, vehicle.color);
+      });
+      this.bodies.push(meshes);
+    });
+    for (const mesh of [...this.bodies.flat(), this.tyres]) {
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -304,8 +271,8 @@ export class Traffic {
     }
     const people = [player, ...walkers];
     const cyclists = this.vehicles.filter(({ rogue }) => rogue);
-    let box = 0, wheel = 0;
-    for (const vehicle of this.vehicles) {
+    let wheel = 0;
+    for (const [index, vehicle] of this.vehicles.entries()) {
       const { kind, leg } = vehicle;
       if (leg) {
         const d = vehicle.direction, reach = kind.length / 2;
@@ -389,15 +356,12 @@ export class Traffic {
         vehicle.direction = { x: Math.sin(vehicle.heading), z: -Math.cos(vehicle.heading) };
       }
       this.transform.makeRotationY(-vehicle.heading).setPosition(vehicle.point.x, 0.05, vehicle.point.z);
-      for (const [sx, sy, sz, x, y, z] of kind.boxes) {
-        this.part.makeScale(sx, sy, sz).setPosition(x, y, z).premultiply(this.transform);
-        this.bodies.setMatrixAt(box++, this.part);
-      }
+      for (const mesh of this.bodies[kinds.indexOf(kind)]) mesh.setMatrixAt(this.slots[index], this.transform);
       for (const [radius, x, z] of kind.wheels) {
-        this.part.makeScale(0.2, radius, radius).setPosition(x, radius, z).premultiply(this.transform);
+        this.part.makeScale(kind.tyre, radius * 2, radius * 2).setPosition(x, radius, z).premultiply(this.transform);
         this.tyres.setMatrixAt(wheel++, this.part);
       }
     }
-    this.bodies.instanceMatrix.needsUpdate = this.tyres.instanceMatrix.needsUpdate = true;
+    for (const mesh of [...this.bodies.flat(), this.tyres]) mesh.instanceMatrix.needsUpdate = true;
   }
 }

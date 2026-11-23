@@ -25,14 +25,17 @@ async function explore() {
   const view = document.getElementById('map')!;
   view.setAttribute('aria-label', 'Đường phố 3D Suehirochō, Kadoma');
   const touch = matchMedia('(pointer: coarse)').matches;
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { alpha: false, antialias: false, stencil: false, powerPreference: 'high-performance' });
-  if (!context) throw new Error('WebGL 2 is unavailable');
-  const debug = context.getExtension('WEBGL_debug_renderer_info');
-  const gpu = debug ? String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '';
+  // Ask a throwaway context which graphics card this is: smooth edges must be chosen before the real one exists.
+  const probe = document.createElement('canvas').getContext('webgl2');
+  const debug = probe?.getExtension('WEBGL_debug_renderer_info');
+  const gpu = probe && debug ? String(probe.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '';
+  probe?.getExtension('WEBGL_lose_context')?.loseContext();
   // `?quality=low` or `?quality=high` overrides the choice made from the graphics card.
   const quality = new URLSearchParams(location.search).get('quality');
   const software = quality ? quality === 'low' : /swiftshader|llvmpipe|software|lavapipe/i.test(gpu);
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', { alpha: false, antialias: !software, stencil: false, powerPreference: 'high-performance' });
+  if (!context) throw new Error('WebGL 2 is unavailable');
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -43,6 +46,11 @@ async function explore() {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#e4dac1', 58, 265);
   const sky = makeSky(scene);
+  // Paintwork and glass mirror the sky.
+  const reflections = new THREE.PMREMGenerator(renderer);
+  scene.environment = reflections.fromScene(scene, 0, 1, 600).texture;
+  scene.environmentIntensity = 0.75;
+  reflections.dispose();
   scene.add(new THREE.HemisphereLight('#d9e8f2', '#9f8b71', 1.8));
   const sun = new THREE.DirectionalLight('#ffe0a7', 2.05);
   const shadowExtent = 43;
@@ -118,7 +126,7 @@ async function explore() {
     cameraLift = 0;
   }
   reset();
-  if (import.meta.env.DEV) Object.assign(window, { walkTo: (x: number, z: number, heading = 0) => { point = { x, z }; follow.set(x, 0, z); yaw = input.yaw = player.heading = heading; }, walkInfo: () => ({ ...renderer.info.render, resolution }) });
+  if (import.meta.env.DEV) Object.assign(window, { walkTo: (x: number, z: number, heading = 0, view = heading) => { point = { x, z }; follow.set(x, 0, z); player.heading = heading; yaw = input.yaw = view; }, walkInfo: () => ({ ...renderer.info.render, resolution }) });
 
   let resolution = 1;
   function resize() {
@@ -247,7 +255,8 @@ async function explore() {
       (ahead - bike.crank[1] + Math.sin(crank + offset) * bike.crankLength) * body]);
     player.pose(point, speed, elapsed, dt, riding ? 'ride' : 'walk', hold, pedals);
     const walkers = pedestrians.update(point, elapsed, dt);
-    people.update([player, ...neighbours.update(point, elapsed, dt), ...walkers]);
+    // Backed against a wall the camera ends up inside her, so she is left out of the picture.
+    people.update([...(cameraDistance > 0.8 ? [player] : []), ...neighbours.update(point, elapsed, dt), ...walkers]);
     traffic.update(point, walkers.map(({ root }) => ({ x: root.position.x, z: root.position.z })), elapsed, dt);
     railway.update(elapsed);
     sun.target.position.set(Math.round(point.x / 3) * 3, 0, Math.round(point.z / 3) * 3);

@@ -33,6 +33,13 @@ export class Solid {
     this.add(new THREE.CylinderGeometry(radius, radius, length, sides, 1), color, matrix);
   }
 
+  /** A ball stretched to `size`. */
+  ball(size: Vec, at: Vec, color: string, rotation: Vec = [0, 0, 0]) {
+    const matrix = new THREE.Matrix4().compose(new THREE.Vector3(...at),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)), new THREE.Vector3(...size));
+    this.add(new THREE.SphereGeometry(0.5, 12, 8), color, matrix);
+  }
+
   /** A ring around the x axis, such as a tyre. */
   ring(radius: number, tube: number, at: Vec, color: string, segments = 20) {
     const matrix = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(...at);

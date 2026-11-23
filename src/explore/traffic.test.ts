@@ -131,8 +131,34 @@ test('wrong-way cyclists ride the right-hand edge against the traffic and ignore
   }
   assert.ok(onRed > 0, 'no cyclist crossed on red');
   // Left-hand traffic: northbound cars keep to the west side, so a northbound wrong-way cyclist is on the east edge.
-  for (const { point, direction } of cars) assert.ok(point.x * direction.z > 0.3, 'a car left its side of the road');
+  // Cars turning round at the two dead ends are between sides.
+  for (const { point, direction } of cars) assert.ok(point.x * direction.z > 0.3 || point.z > -8 || point.z < -192, 'a car left its side of the road');
+  // A cyclist may be pulled in a little past the edge line to let a car by.
   for (const { point, direction } of cyclists) {
-    assert.ok(point.x * direction.z < -2 && Math.abs(point.x) < 3.2, `cyclist at x ${point.x.toFixed(1)}`);
+    assert.ok(point.x * direction.z < -2 && Math.abs(point.x) < 3.4, `cyclist at x ${point.x.toFixed(1)}`);
   }
+});
+
+test('a wrong-way cyclist pulls in to the kerb rather than riding through an oncoming car', () => {
+  const road = { line: [{ x: 0, z: 0 }, { x: 0, z: -150 }, { x: 0, z: -300 }], width: 4.5, name: '', kind: 'residential', bridge: false };
+  const data = { ...snapshot, roads: [road], signals: [], buildings: [], waterways: [], rails: [], shops: [] };
+  const traffic = new Traffic(new THREE.Scene(), data, new WalkableDistrict(data));
+  const cyclists = traffic.vehicles.filter(({ rogue }) => rogue), cars = traffic.vehicles.filter(({ rogue, leg }) => leg && !rogue);
+  const far = { x: 1e5, z: 1e5 };
+  let met = 0, pulledIn = 0;
+  for (let step = 0; step < 150 * 30; step++) {
+    traffic.update(far, [], step / 30, 1 / 30);
+    // Vehicles are scattered along the street to begin with, some of them on top of each other.
+    if (step > 10 * 30) for (const cyclist of cyclists) for (const car of cars) {
+      // Head-on meetings along the street, away from the dead ends where cars turn round.
+      if (cyclist.direction.x * car.direction.x + cyclist.direction.z * car.direction.z > -0.95 || cyclist.ghost > 0 || Math.min(cyclist.point.z, car.point.z) < -290 || Math.max(cyclist.point.z, car.point.z) > -10) continue;
+      const beside = Math.abs(cyclist.point.z - car.point.z) < car.kind.length / 2 + cyclist.kind.length / 2;
+      if (!beside) continue;
+      met++;
+      if (cyclist.dodge! > 0.1) pulledIn++;
+      const clear = Math.abs(cyclist.point.x - car.point.x) - car.kind.width / 2 - cyclist.kind.width / 2;
+      assert.ok(clear > 0, `cyclist overlaps a ${car.kind.width} m wide car by ${(-clear).toFixed(2)} m`);
+    }
+  }
+  assert.ok(met > 100 && pulledIn > 0, `${met} frames beside a car, ${pulledIn} pulled in`);
 });

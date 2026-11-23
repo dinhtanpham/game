@@ -72,6 +72,8 @@ type Vehicle = {
   point: Point; heading: number; direction: Point; stuck: number; ghost: number;
   /** Osaka manners. `wild` drivers speed, tailgate, straddle the centre line and run late ambers; `rogue` cyclists ride against the traffic and ignore the lights. */
   wild?: number; rogue?: boolean;
+  /** How far a wrong-way cyclist has pulled in towards the kerb to let a car by, in metres. */
+  dodge?: number;
 };
 const key = (p: Point) => `${Math.round(p.x * 10)},${Math.round(p.z * 10)}`;
 const CYCLE = 34;
@@ -275,7 +277,7 @@ export class Traffic {
     const { road, main } = vehicle.leg!.edge;
     let offset = main ? road.width / 4 - 0.1 : Math.min(1.25, road.width / 4);
     // Wrong-way cyclists hug the right-hand edge; drivers in a hurry drift out over the centre line.
-    if (vehicle.rogue) offset = 0.25 - road.width / 2;
+    if (vehicle.rogue) offset = 0.25 - road.width / 2 - (vehicle.dodge ?? 0);
     else if (vehicle.wild) offset -= (main ? 1.05 : 0.35) * (0.5 + 0.5 * Math.sin(this.time * 0.8 + vehicle.wild));
     return { point: { x: point.x + direction.z * offset, z: point.z - direction.x * offset }, direction };
   }
@@ -335,8 +337,29 @@ export class Traffic {
         for (const person of people) hazard = Math.min(hazard, ahead(person, 18, 1.6, kind.width / 2 + 0.75));
         // Drivers give way to a cyclist coming at them where the street is too narrow to pass.
         if (!rogue) for (const cyclist of cyclists) hazard = Math.min(hazard, ahead(cyclist.point, 14, 1.2, kind.width / 2 + 0.4));
-        limit = Math.min(limit, Math.sqrt(11 * hazard));
         let queued = false;
+        if (rogue) {
+          // Cyclists pull in to the kerb for a car coming at them, and wait for one across their path.
+          let room: number | undefined;
+          if (vehicle.ghost <= 0) for (const other of this.vehicles) {
+            if (other.rogue) continue;
+            const x = other.point.x - vehicle.point.x, z = other.point.z - vehicle.point.z;
+            const facing = other.direction.x * d.x + other.direction.z * d.z, turned = Math.sqrt(Math.max(0, 1 - facing * facing));
+            // The other vehicle's extent along and across the cyclist's way.
+            const deep = (other.kind.length * Math.abs(facing) + other.kind.width * turned) / 2;
+            const wide = (other.kind.width * Math.abs(facing) + other.kind.length * turned) / 2 + kind.width / 2;
+            const along = x * d.x + z * d.z, gap = along - deep - reach, left = x * d.z - z * d.x;
+            if (gap > 9 || along < -deep - reach) continue;
+            if (facing < -0.7 && left > 0) room = Math.max(room ?? -Infinity, wide + 0.3 - left);
+            if (along > 0 && Math.abs(left) < wide + 0.05 && gap < 6) {
+              hazard = Math.min(hazard, Math.max(0, gap - 0.3));
+              queued = queued || gap < 0.8;
+            }
+          }
+          const dodge = vehicle.dodge ?? 0;
+          vehicle.dodge = dodge + ((room === undefined ? 0 : THREE.MathUtils.clamp(dodge + room, 0, 0.6)) - dodge) * (1 - Math.exp(-dt * 3));
+        }
+        limit = Math.min(limit, Math.sqrt(11 * hazard));
         if (vehicle.ghost <= 0 && !rogue) for (const other of this.vehicles) {
           if (other === vehicle || other.rogue || other.direction.x * d.x + other.direction.z * d.z < -0.35) continue;
           // Tailgaters close right up before they brake.
@@ -346,7 +369,7 @@ export class Traffic {
             queued = queued || gap < 0.6;
           }
         }
-        // Two drivers waiting on each other at a junction: let one edge through.
+        // Two waiting on each other at a junction: let one edge through.
         vehicle.stuck = queued && vehicle.speed < 0.3 ? vehicle.stuck + dt : 0;
         if (vehicle.stuck > 5) { vehicle.ghost = 3; vehicle.stuck = 0; }
         vehicle.ghost -= dt;

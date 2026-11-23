@@ -4,7 +4,7 @@ import { distance, type Point } from '../engine/worldCoords';
 import type { DistrictData } from './district';
 import shops from './shops.json';
 import { Solid } from './solid';
-import { BIKE_PARK_WALL, CORNER_PLANTER, RACK, SHOP_SPLIT, SHOP_WALL, VENDING, VENDING_HEIGHT, WALL_BIKES } from './stationLayout';
+import { BIKE_PARK_WALL, BOLLARD_INSET, BOLLARD_SPANS, CHAIN_GAP, CORNER_PLANTER, plazaEdge, RACK, SHOP_SPLIT, SHOP_WALL, VENDING, VENDING_HEIGHT, WALL_BIKES } from './stationLayout';
 import cells from './stationFrontAtlas.json';
 import { leafTexture, photo, seededRandom, Surface } from './surfaces';
 
@@ -223,16 +223,16 @@ export function addStationFront(scene: THREE.Scene, data: DistrictData) {
   for (const dx of [-1.2, 0, 1.2]) shrub({ x: planter.x + dx, z: planter.z - dx * Math.sin(planter.yaw) });
 
   // 5. Brick-paved edge of the rotary: chained bollards, autumn trees, green lamps, signs and the zebra crossing.
-  const edge = (t: number, out: number): Point => ({ x: 349.3 + (382.4 - 349.3) * t + 0.08 * out, z: 97.35 + (94.85 - 97.35) * t + out });
+  const edge = plazaEdge;
   ground.polygon([[edge(0, 0), edge(1, 0), { x: 383.2, z: 101.6 }, { x: 374.6, z: 104.4 }, { x: 369.2, z: 101.9 }, { x: 351.2, z: 103.0 }, { x: 349.0, z: 101.1 }]], 0.036, brick);
   ground.strip(edge(0.02, 1.5), edge(0.98, 1.5), 0.3, 0.046, tactile);
   ground.polygon([[{ x: 374.9, z: 104.6 }, { x: 383.3, z: 101.9 }, { x: 384.6, z: 118.4 }, { x: 371.6, z: 119.3 }, { x: 374.9, z: 114.4 }]], 0.036, brick);
-  for (let i = 0; i <= 14; i++) {
-    const p = edge(i / 14, 0.3);
+  for (let i = 0; i <= BOLLARD_SPANS; i++) {
+    const p = edge(i / BOLLARD_SPANS, BOLLARD_INSET);
     solid.rod([p.x, 0, p.z], [p.x, 0.78, p.z], 0.055, '#6b4a3a', 6);
     solid.ball([0.15, 0.15, 0.15], [p.x, 0.82, p.z], '#6b4a3a');
-    if (i && i !== 7) {
-      const q = edge((i - 1) / 14, 0.3);
+    if (i && i !== CHAIN_GAP) {
+      const q = edge((i - 1) / BOLLARD_SPANS, BOLLARD_INSET);
       solid.rod([q.x, 0.62, q.z], [(p.x + q.x) / 2, 0.47, (p.z + q.z) / 2], 0.014, '#4a3a32', 4);
       solid.rod([(p.x + q.x) / 2, 0.47, (p.z + q.z) / 2], [p.x, 0.62, p.z], 0.014, '#4a3a32', 4);
     }

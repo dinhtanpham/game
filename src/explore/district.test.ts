@@ -12,7 +12,7 @@ import { groundsPoint, planters } from './apartmentLayout';
 import { KANSAI_SUPER, OWADA_STATION, SEVEN_ELEVEN } from './owadaDistrict';
 import { hasSurveySign, overlapsShopFront, shops } from './shops';
 import { stretches } from './route';
-import { stationObstacles, stationParking, VENDING, VENDING_HEIGHT } from './stationLayout';
+import { BOLLARD_INSET, BOLLARD_SPANS, CHAIN_GAP, plazaEdge, stationObstacles, stationParking, VENDING, VENDING_HEIGHT } from './stationLayout';
 import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
@@ -153,6 +153,12 @@ test('station-front furniture is solid, and the coin-park cars stand clear of st
     assert.ok(!walkable.canStand(centre, 0.3));
     for (const corner of ring) assert.ok(!swept.onStreet(corner), `furniture in a lane at (${corner.x}, ${corner.z})`);
   }
+  // Chains between the plaza bollards are solid; the one open span and both ends of the row are the ways through.
+  for (let span = 1; span <= BOLLARD_SPANS; span++) {
+    const middle = plazaEdge((span - 0.5) / BOLLARD_SPANS, BOLLARD_INSET);
+    assert.equal(walkable.canStand(middle, 0.3), span === CHAIN_GAP, `chain span ${span}`);
+  }
+  for (const t of [-0.04, 1.03]) assert.ok(walkable.canStand(plazaEdge(t, BOLLARD_INSET), 0.3));
   // The camera traces walls at its own height, so a machine taller than her must still count up there.
   assert.ok(walkable.blockedByWall(VENDING[0], 0.25, VENDING_HEIGHT - 0.1));
   for (const { point } of stationParking) {

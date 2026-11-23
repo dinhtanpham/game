@@ -12,6 +12,11 @@ export const WALL_BIKES = [{ from: 1.2, count: 3, step: 1.85, turn: 0.1 }];
 export const WALL_CLEARANCE = 0.5;
 /** The rack beside the station plaza, with the low brick wall people sit on behind it. */
 export const RACK = { x: 380.6, z: 98.2, count: 14, step: 0.6 };
+/** A point on the kerb between the street and the plaza: `t` runs west to east, `out` is metres into the plaza. */
+export const plazaEdge = (t: number, out: number): Point =>
+  ({ x: 349.3 + (382.4 - 349.3) * t + 0.08 * out, z: 97.35 + (94.85 - 97.35) * t + out });
+/** Bollards stand along that kerb, joined by chains except across one span left open as a way through. */
+export const BOLLARD_SPANS = 14, CHAIN_GAP = 7, BOLLARD_INSET = 0.3;
 export const VENDING = [{ x: 337.6, z: 91.75 }, { x: 338.75, z: 91.75 }];
 export const VENDING_HEIGHT = 1.83;
 /** The low wall carrying the bicycle-park board, whose top edge sets the height. */
@@ -43,7 +48,12 @@ export function stationObstacles() {
       count * step, WALL_CLEARANCE, yaw);
   });
   const solid = (ring: Point[], height: number) => ({ rings: [ring], height });
+  const chain = (from: number, to: number) => {
+    const a = plazaEdge(from / BOLLARD_SPANS, BOLLARD_INSET), b = plazaEdge(to / BOLLARD_SPANS, BOLLARD_INSET);
+    return solid(rect({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, Math.hypot(b.x - a.x, b.z - a.z), 0.16, Math.atan2(a.z - b.z, b.x - a.x)), 0.8);
+  };
   return [
+    chain(0, CHAIN_GAP - 1), chain(CHAIN_GAP, BOLLARD_SPANS),
     ...rows.map(ring => solid(ring, 1.1)),
     solid(rect({ x: (VENDING[0].x + VENDING[1].x) / 2, z: VENDING[0].z }, 2.2, 0.75), VENDING_HEIGHT),
     solid(rect(BIKE_PARK_WALL, BIKE_PARK_WALL.width, 0.3), BIKE_PARK_WALL.height),

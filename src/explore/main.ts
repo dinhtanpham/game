@@ -111,12 +111,17 @@ async function explore() {
   const desired = new THREE.Vector3();
   let point = { ...walkable.spawn }, vx = 0, vz = 0, yaw = walkable.facing, pitch = 0.19;
   let cameraDistance = 4.6, cameraLift = 0, elapsed = 0;
+  /**
+   * Which way "forward" on the keys points. It is read from the camera when she sets off, changes direction or
+   * looks around, and kept while the same keys stay held, so the camera swinging round behind her does not bend her path.
+   */
+  let steer = yaw, heldX = 0, heldZ = 0;
   const input = new WalkInput(view, hud.joystick, hud.sprint, [hud.dialog, hud.map], reset);
   hud.reset.addEventListener('click', reset);
   function reset() {
     point = { ...walkable.spawn };
     vx = vz = 0;
-    yaw = input.yaw = player.heading = bikeHeading = walkable.facing;
+    yaw = steer = input.yaw = player.heading = bikeHeading = walkable.facing;
     if (riding) toggleBike();
     spot = 'home';
     shown = 1;
@@ -126,7 +131,7 @@ async function explore() {
     cameraLift = 0;
   }
   reset();
-  if (import.meta.env.DEV) Object.assign(window, { walkTo: (x: number, z: number, heading = 0, view = heading) => { point = { x, z }; follow.set(x, 0, z); player.heading = heading; yaw = input.yaw = view; }, walkInfo: () => ({ ...renderer.info.render, resolution, fps }), walkScene: scene });
+  if (import.meta.env.DEV) Object.assign(window, { walkTo: (x: number, z: number, heading = 0, view = heading) => { point = { x, z }; follow.set(x, 0, z); player.heading = heading; yaw = input.yaw = view; }, walkInfo: () => ({ x: point.x, z: point.z, ...renderer.info.render, resolution, fps }), walkScene: scene });
 
   let resolution = 1;
   function resize() {
@@ -144,7 +149,12 @@ async function explore() {
   function move(dt: number) {
     const control = input.movement();
     const stride = riding ? (control.sprint ? 8.4 : 5.3) : control.sprint ? 5.55 : 2.02;
-    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    if (input.looking || Math.hypot(control.x - heldX, control.z - heldZ) > 0.3) {
+      steer = yaw;
+      heldX = control.x;
+      heldZ = control.z;
+    }
+    const sin = Math.sin(steer), cos = Math.cos(steer);
     const targetX = (control.x * cos + control.z * sin) * stride;
     const targetZ = (control.x * sin - control.z * cos) * stride;
     pedalling = riding && Boolean(targetX || targetZ);

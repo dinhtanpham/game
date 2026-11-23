@@ -96,8 +96,9 @@ export function makeHome(data: Lot) {
     solid.box([0.55, drop as number, 0.02], [x as number, 4.55 - (drop as number) / 2, 0.6], color as string));
   // Pot plants by the door.
   for (const [x, size] of [[-2.05, 0.34], [2.12, 0.28], [-0.42, 0.22]]) {
-    solid.box([size, size * 0.9, size], [x, size * 0.45, 0.3], '#a8674a');
-    solid.box([size * 1.5, size * 1.6, size * 1.5], [x, size * 1.6, 0.3], '#5f8552');
+    solid.rod([x, 0, 0.3], [x, size * 0.9, 0.3], size * 0.55, '#a8674a', 10);
+    solid.ball([size * 1.7, size * 1.5, size * 1.7], [x, size * 1.5, 0.3], '#4f7446');
+    solid.ball([size * 1.2, size * 1.1, size * 1.2], [x + size * 0.2, size * 2.3, 0.3], '#5f8552');
   }
   const body = new THREE.Mesh(solid.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
   body.castShadow = body.receiveShadow = true;

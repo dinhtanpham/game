@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { toWorld } from '../engine/worldCoords';
+import { nearestOnLine, toWorld } from '../engine/worldCoords';
 import { insidePolygon } from '../engine/streetMap';
 import { gossipCorner, graves, homeFootprint, homeRack } from './home';
 import { STORE, storeSpawn } from './store';
 import { district, parseDistrict, WalkableDistrict } from './district';
+import { groundsPoint, planters } from './apartmentLayout';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
 
@@ -30,6 +31,18 @@ test('the graveyard across the lane is solid and stays off the streets', () => {
     assert.ok(!walkable.canStand(stone));
     assert.ok(Math.hypot(stone.x - gossipCorner.x, stone.z - gossipCorner.z) > 1.6);
   }
+});
+
+test('apartment planters sit off the road and the garden entrances stay open', () => {
+  const walkable = new WalkableDistrict(snapshot);
+  for (const { point } of planters) {
+    assert.ok(snapshot.roads.every(({ line, width }) => nearestOnLine(point, line).distance > width / 2 + 0.31));
+    assert.ok(!walkable.canStand(point));
+  }
+  for (const entry of [groundsPoint(-25, 47.7), groundsPoint(43.3, -15.2), groundsPoint(58.7, -16.9)]) {
+    assert.ok(walkable.canStand(entry));
+  }
+  assert.ok(!walkable.canStand(groundsPoint(7.6, 0)));
 });
 
 test('walking respects building walls, footprint holes and the mapped boundary', () => {

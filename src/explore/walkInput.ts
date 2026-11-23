@@ -14,6 +14,8 @@ export class WalkInput {
   private stickY = 0;
   yaw = 0;
   pitch = 0.19;
+  /** When the camera was last turned by hand, in milliseconds. */
+  private looked = -Infinity;
 
   constructor(view: HTMLElement, joystick: HTMLElement, sprintButton: HTMLButtonElement, dialogs: HTMLDialogElement[], reset: () => void) {
     const paused = () => dialogs.some(dialog => dialog.open);
@@ -57,6 +59,7 @@ export class WalkInput {
       this.pitch = Math.max(-0.12, Math.min(0.66, this.pitch + (event.clientY - previousY) * 0.005));
       previousX = event.clientX;
       previousY = event.clientY;
+      this.looked = performance.now();
     });
     view.addEventListener('lostpointercapture', () => { this.drag = null; view.classList.remove('walk-dragging'); });
 
@@ -86,6 +89,11 @@ export class WalkInput {
       sprintButton.setPointerCapture(event.pointerId);
     });
     sprintButton.addEventListener('lostpointercapture', () => { this.sprintPointer = null; });
+  }
+
+  /** True while she is looking around by hand, and for a moment after, so the camera does not pull away from the view she chose. */
+  get looking() {
+    return this.drag !== null || performance.now() - this.looked < 1400;
   }
 
   movement() {

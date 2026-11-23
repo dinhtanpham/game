@@ -20,79 +20,13 @@ function texture(width: number, height: number, paint: (ctx: CanvasRenderingCont
   return map;
 }
 
-export function grain(seed: number, base = 213, amount = 50) {
-  return texture(128, 128, ctx => {
-    const random = seededRandom(seed);
-    const pixels = ctx.createImageData(128, 128);
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const value = base + (random() - 0.5) * amount;
-      pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = value;
-      pixels.data[i + 3] = 255;
-    }
-    ctx.putImageData(pixels, 0, 0);
-    for (let i = 0; i < 1100; i++) {
-      ctx.fillStyle = i % 2 ? '#12161618' : '#fff2db27';
-      ctx.fillRect(random() * 128, random() * 128, random() * 3 + 0.5, 0.8);
-    }
-  });
-}
-
-export function roofTiles() {
-  return texture(96, 96, ctx => {
-    const random = seededRandom(972);
-    ctx.fillStyle = '#d0cfcc';
-    ctx.fillRect(0, 0, 96, 96);
-    for (let y = 0; y < 96; y += 12) {
-      ctx.fillStyle = '#33343680';
-      ctx.fillRect(0, y, 96, 2);
-      for (let x = -12; x < 96; x += 12) {
-        const offset = y % 24 ? 6 : 0;
-        ctx.fillStyle = `rgba(39,45,54,${random() * 0.25})`;
-        ctx.fillRect(x + offset, y + 2, 12, 10);
-        ctx.fillStyle = '#303d482e';
-        ctx.fillRect(x + offset + 3, y + 2, 2, 10);
-      }
-    }
-  });
-}
-
-export function facadeTexture(variant: number) {
-  return texture(128, 128, ctx => {
-    const random = seededRandom(113 + variant);
-    ctx.fillStyle = '#eae8e5';
-    ctx.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 1000; i++) {
-      ctx.fillStyle = i % 2 === 0 ? '#5049400d' : '#ffffff35';
-      ctx.fillRect(random() * 128, random() * 128, 2, 2);
-    }
-    if (variant === 3) {
-      ctx.fillStyle = '#6f675d38';
-      for (let y = 0; y < 128; y += 7) ctx.fillRect(0, y, 128, 1);
-    }
-    ctx.fillStyle = '#37383240';
-    ctx.fillRect(0, 125, 128, 3);
-    const x = variant % 2 ? 26 : 36;
-    const y = variant === 1 ? 16 : 32;
-    const width = 128 - 2 * x;
-    const height = variant === 1 ? 95 : 67;
-    ctx.fillStyle = '#41433d5e';
-    ctx.fillRect(x - 5, y - 5, width + 10, height + 11);
-    ctx.fillStyle = '#252927';
-    ctx.fillRect(x, y, width, height);
-    const glass = ctx.createLinearGradient(x, y, x + width, y + height);
-    glass.addColorStop(0, '#7c8b90');
-    glass.addColorStop(0.57, '#455a67');
-    glass.addColorStop(1, '#2d383a');
-    ctx.fillStyle = glass;
-    ctx.fillRect(x + 3, y + 3, width - 6, height - 6);
-    ctx.fillStyle = '#bed0d05c';
-    ctx.fillRect(x + 5, y + 5, width * 0.32, height - 11);
-    ctx.fillStyle = '#2b302e';
-    ctx.fillRect(62, y, 4, height);
-    if (variant === 2) ctx.fillRect(x, y + height * 0.45, width, 3);
-    ctx.fillStyle = '#f1e9ddab';
-    ctx.fillRect(x - 3, y + height, width + 6, 4);
-  });
+/** A photographic texture from `public/textures`. */
+export function photo(name: string) {
+  const map = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}textures/${name}.jpg`);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+  return map;
 }
 
 type Vertex = [number, number, number];

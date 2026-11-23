@@ -25,12 +25,17 @@ async function explore() {
   const view = document.getElementById('map')!;
   view.setAttribute('aria-label', 'Đường phố 3D Suehirochō, Kadoma');
   const touch = matchMedia('(pointer: coarse)').matches;
+  // Ask a throwaway context which graphics card this is: smooth edges must be chosen before the real one exists.
+  const probe = document.createElement('canvas').getContext('webgl2');
+  const debug = probe?.getExtension('WEBGL_debug_renderer_info');
+  const gpu = probe && debug ? String(probe.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '';
+  probe?.getExtension('WEBGL_lose_context')?.loseContext();
+  // `?quality=low` or `?quality=high` overrides the choice made from the graphics card.
+  const quality = new URLSearchParams(location.search).get('quality');
+  const software = quality ? quality === 'low' : /swiftshader|llvmpipe|software|lavapipe/i.test(gpu);
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { alpha: false, antialias: false, stencil: false, powerPreference: 'high-performance' });
+  const context = canvas.getContext('webgl2', { alpha: false, antialias: !software, stencil: false, powerPreference: 'high-performance' });
   if (!context) throw new Error('WebGL 2 is unavailable');
-  const debug = context.getExtension('WEBGL_debug_renderer_info');
-  const gpu = debug ? String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '';
-  const software = /swiftshader|llvmpipe|software|lavapipe/i.test(gpu);
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -41,6 +46,11 @@ async function explore() {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#e4dac1', 58, 265);
   const sky = makeSky(scene);
+  // Paintwork and glass mirror the sky.
+  const reflections = new THREE.PMREMGenerator(renderer);
+  scene.environment = reflections.fromScene(scene, 0, 1, 600).texture;
+  scene.environmentIntensity = 0.75;
+  reflections.dispose();
   scene.add(new THREE.HemisphereLight('#d9e8f2', '#9f8b71', 1.8));
   const sun = new THREE.DirectionalLight('#ffe0a7', 2.05);
   const shadowExtent = 43;
@@ -101,12 +111,18 @@ async function explore() {
   const desired = new THREE.Vector3();
   let point = { ...walkable.spawn }, vx = 0, vz = 0, yaw = walkable.facing, pitch = 0.19;
   let cameraDistance = 4.6, cameraLift = 0, elapsed = 0;
+  /**
+   * Which way "forward" on the keys points. It is read from the camera when she sets off, changes direction or
+   * looks around, and kept while she keeps pushing the same way, so the camera swinging round behind her does not bend her path.
+   * `held` is the way the keys or stick last pointed, as an angle; pushing the stick further the same way is not a turn.
+   */
+  let steer = yaw, held: number | null = null;
   const input = new WalkInput(view, hud.joystick, hud.sprint, [hud.dialog, hud.map], reset);
   hud.reset.addEventListener('click', reset);
   function reset() {
     point = { ...walkable.spawn };
     vx = vz = 0;
-    yaw = input.yaw = player.heading = bikeHeading = walkable.facing;
+    yaw = steer = input.yaw = player.heading = bikeHeading = walkable.facing;
     if (riding) toggleBike();
     spot = 'home';
     shown = 1;
@@ -116,6 +132,7 @@ async function explore() {
     cameraLift = 0;
   }
   reset();
+  if (import.meta.env.DEV) Object.assign(window, { walkTo: (x: number, z: number, heading = 0, view = heading) => { point = { x, z }; follow.set(x, 0, z); player.heading = heading; yaw = input.yaw = view; }, walkInfo: () => ({ x: point.x, z: point.z, ...renderer.info.render, resolution, fps }), walkScene: scene });
 
   let resolution = 1;
   function resize() {
@@ -133,7 +150,11 @@ async function explore() {
   function move(dt: number) {
     const control = input.movement();
     const stride = riding ? (control.sprint ? 8.4 : 5.3) : control.sprint ? 5.55 : 2.02;
-    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const push = Math.hypot(control.x, control.z) > 0.1 ? Math.atan2(control.x, control.z) : null;
+    const turned = push !== null && (held === null || Math.cos(push - held) < 0.95);
+    if (input.looking || turned) steer = yaw;
+    if (push === null || turned) held = push;
+    const sin = Math.sin(steer), cos = Math.cos(steer);
     const targetX = (control.x * cos + control.z * sin) * stride;
     const targetZ = (control.x * sin - control.z * cos) * stride;
     pedalling = riding && Boolean(targetX || targetZ);
@@ -156,6 +177,9 @@ async function explore() {
     }
     const moved = Math.hypot(point.x - origin.x, point.z - origin.z) / dt;
     if (moved > 0.04) player.heading = turn(player.heading, Math.atan2(point.x - origin.x, origin.z - point.z), riding ? 7 : 14, dt);
+    // The camera swings round behind her as she goes, so steering needs no mouse. Walking towards it leaves it be.
+    const ahead = Math.cos(player.heading - input.yaw);
+    if (moved > 0.4 && ahead > -0.35 && !input.looking) input.yaw = turn(input.yaw, player.heading, (riding ? 2.6 : 2) * Math.min(1, ahead + 0.6), dt);
     rolled += moved * dt;
     if (pedalling) crank += moved * dt * 1.45;
     return moved;
@@ -190,7 +214,7 @@ async function explore() {
   }
 
   let last = performance.now(), lastMap = -1;
-  let sampledTime = 0, sampledFrames = 0;
+  let sampledTime = 0, sampledFrames = 0, fps = 0;
   document.addEventListener('visibilitychange', () => {
     last = performance.now();
     sampledTime = sampledFrames = 0;
@@ -204,7 +228,8 @@ async function explore() {
       sampledTime += frame;
       sampledFrames++;
       if (sampledTime > 1.5) {
-        if (sampledFrames / sampledTime < 31 && resolution > 0.65) {
+        fps = sampledFrames / sampledTime;
+        if (fps < 31 && resolution > 0.65) {
           resolution = Math.max(0.65, resolution * 0.85);
           resize();
         }
@@ -241,7 +266,8 @@ async function explore() {
       (ahead - bike.crank[1] + Math.sin(crank + offset) * bike.crankLength) * body]);
     player.pose(point, speed, elapsed, dt, riding ? 'ride' : 'walk', hold, pedals);
     const walkers = pedestrians.update(point, elapsed, dt);
-    people.update([player, ...neighbours.update(point, elapsed, dt), ...walkers]);
+    // Backed against a wall the camera ends up inside her, so she is left out of the picture.
+    people.update([...(cameraDistance > 0.8 ? [player] : []), ...neighbours.update(point, elapsed, dt), ...walkers]);
     traffic.update(point, walkers.map(({ root }) => ({ x: root.position.x, z: root.position.z })), elapsed, dt);
     railway.update(elapsed);
     sun.target.position.set(Math.round(point.x / 3) * 3, 0, Math.round(point.z / 3) * 3);

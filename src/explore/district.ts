@@ -3,6 +3,7 @@ import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { distance, toWorld, type Point } from '../engine/worldCoords';
 import { apartmentObstacles, isApartmentBlock } from './apartmentLayout';
 import { hasOwadaDistrict, owadaObstacles } from './owadaDistrict';
+import { viaductObstacles } from './viaductLayout';
 import { graves, homeFacing, homeSpawn } from './home';
 import { STORE, storeFootprint } from './store';
 import type { WorldData } from '../map/mapManager';
@@ -124,6 +125,7 @@ export class WalkableDistrict {
     const owada = hasOwadaDistrict(data) ? owadaObstacles() : [];
     const buildings = [...data.buildings, { rings: [storeFootprint()], height: STORE.height },
       ...apartmentGrounds, ...owada,
+      ...viaductObstacles(data),
       ...graves(data).map(stone => ({ rings: [square(stone, 0.4)], height: 1 })),
       ...viaductPiers(data).map(({ x, z }) => ({ rings: [[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => ({ x: x + i * 0.65, z: z + j * 0.65 }))], height: 6 }))];
     for (const { rings, height } of buildings) {

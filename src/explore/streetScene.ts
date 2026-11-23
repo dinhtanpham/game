@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeStore } from './store';
 import { addTownDetails } from './townDetails';
+import { addViaductStreet } from './viaductStreet';
 import { distance, nearestOnLine, type Point } from '../engine/worldCoords';
 import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { district, type DistrictData, type WalkableDistrict, pavement, roadClass } from './district';
@@ -48,7 +49,7 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
   banks.addTo(scene, material({ map: concrete }));
   water.addTo(scene, material({ map: photo('water') }));
 
-  const white = colour('#d6d6c5'), amber = colour('#e9b76d');
+  const white = colour('#d6d6c5'), amber = colour('#e9b76d'), orange = colour('#e8912f'), cycle = colour('#3f7fd0');
   // Tints multiply the photographs, so they sit near white; a footpath is paler than the tarmac it is drawn with.
   const asphaltColors = { main: colour('#c4c6c6'), local: colour('#d9dad7'), path: new THREE.Color(1.55, 1.52, 1.4) };
   const roadEdge = colour('#dedcd4'), sidewalk = colour('#fffaf0');
@@ -81,9 +82,20 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
       roads.disc(a, width / 2, y, colour);
       if (i === road.line.length - 1) roads.disc(b, width / 2, y, colour);
       if (kind !== 'main') continue;
-      for (let t = 1; t + 2.5 < length; t += 5.8) {
+      // The prefectural road has an unbroken orange centre line and blue arrows marking where bicycles ride.
+      const solidLine = road.kind === 'secondary';
+      for (let t = solidLine ? 0 : 1; t + 2.5 < length + (solidLine ? 2.5 : 0); t += solidLine ? 2.5 : 5.8) {
         if (carriageways.onStreet(point(t + 1.25))) continue;
-        marks.strip(point(t), point(t + 2.5), 0.12, y + 0.003, road.kind === 'primary' ? amber : white);
+        marks.strip(point(t), point(Math.min(length, t + 2.5)), 0.12, y + 0.003, road.kind === 'primary' ? amber : solidLine ? orange : white);
+      }
+      if (solidLine) {
+        for (const side of [-1, 1]) {
+          const offset = side * (width / 2 - 0.85);
+          for (let t = 4; t + 2 < length; t += 11) {
+            if (carriageways.onStreet(point(t, offset))) continue;
+            for (const leg of [-1, 1]) marks.strip(point(t + side * 0.45, offset + leg * 0.3), point(t - side * 0.45, offset), 0.13, y + 0.003, cycle);
+          }
+        }
       }
       for (const side of [-1, 1]) {
         for (let t = 0.5; t + 2 < length; t += 2) {
@@ -106,6 +118,7 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
   addStreetDetails(scene, data, walkable);
   addTownDetails(scene, data, walkable);
   if (hasOwadaDistrict(data)) addOwadaDistrict(scene, data, walkable);
+  addViaductStreet(scene, data);
   addShopSigns(scene, data, walkable);
   addShopFronts(scene);
 }
@@ -352,7 +365,7 @@ function addRoof(surface: Surface, ring: Point[], eave: number, peak: number, sh
 
 function addStreetDetails(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {
   const random = seededRandom(63766);
-  const poles: THREE.Matrix4[] = [], bases: THREE.Matrix4[] = [], arms: THREE.Matrix4[] = [];
+  const poles: THREE.Matrix4[] = [], bases: THREE.Matrix4[] = [], arms: THREE.Matrix4[] = [], guards: THREE.Matrix4[] = [], stripes: THREE.Matrix4[] = [];
   const trunks: THREE.Matrix4[] = [];
   const leaves: { matrix: THREE.Matrix4; color: THREE.Color }[] = [];
   const wires: number[] = [];
@@ -448,6 +461,11 @@ function addStreetDetails(scene: THREE.Scene, data: DistrictData, walkable: Walk
         placed.push(p);
         at(poles, p, 3.65, 0.19, 7.3, 0.19);
         at(bases, p, 0.37, 0.26, 0.74, 0.26);
+        // Many poles wear a yellow and black striped guard at bumper height.
+        if (placed.length % 2) {
+          at(guards, p, 1.2, 0.235, 1.0, 0.235);
+          for (const y of [0.95, 1.25, 1.55]) at(stripes, p, y, 0.24, 0.13, 0.24);
+        }
         at(arms, p, 6.85, 1.05, 0.075, 0.13, Math.atan2(dx, dz));
         if (previous && distance(previous, p) < 48) {
           for (const y of [7.05, 6.65]) {
@@ -482,6 +500,8 @@ function addStreetDetails(scene: THREE.Scene, data: DistrictData, walkable: Walk
   const cylinder = new THREE.CylinderGeometry(0.42, 0.54, 1, 8);
   instances(cylinder, '#8d8a81', poles);
   instances(cylinder, '#4c4b48', bases);
+  instances(cylinder, '#e6c21f', guards);
+  instances(cylinder, '#26251f', stripes);
   instances(new THREE.BoxGeometry(), '#5f6566', arms);
   instances(cylinder, '#645647', trunks);
   if (leaves.length) {

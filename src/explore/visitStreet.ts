@@ -31,17 +31,24 @@ export function nearbyStreet(target: Point, roads: Road[], clear: (p: Point) => 
       };
       for (const [lo, hi] of bands) {
         const projected = Math.max(lo, Math.min(hi, across));
-        consider(t, projected);
-        if (Math.hypot(t - along, projected - across) >= best) continue;
         const slices = Math.ceil((hi - lo) / 0.2);
-        for (let slice = 0; slice <= slices; slice++) {
-          const offset = lo + (hi - lo) * slice / slices;
-          if (Math.abs(offset - across) >= best) continue;
-          consider(t, offset);
-          for (let step = 0.5; step < best && (t - step >= 0 || t + step <= length); step += 0.5) {
-            if (t - step >= 0) consider(t - step, offset);
-            if (t + step <= length) consider(t + step, offset);
+        const crossSection = (s: number) => {
+          const nearest = Math.hypot(s - along, projected - across);
+          if (nearest >= best) return;
+          consider(s, projected);
+          if (nearest >= best) return;
+          for (let slice = 0; slice <= slices; slice++) {
+            consider(s, lo + (hi - lo) * slice / slices);
           }
+        };
+        crossSection(t);
+        if (Math.hypot(t - along, projected - across) >= best) continue;
+        // A bend or the end of a street may fall between the regular half-metre samples.
+        crossSection(0);
+        crossSection(length);
+        for (let step = 0.5; step < best && (t - step > 0 || t + step < length); step += 0.5) {
+          if (t - step > 0) crossSection(t - step);
+          if (t + step < length) crossSection(t + step);
         }
       }
     }

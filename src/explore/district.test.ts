@@ -16,6 +16,17 @@ import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
 
+test('a clear sidewalk end between samples takes priority over crossing the road', () => {
+  const click = { x: 3.08, z: 2.72 };
+  const ends = [{ x: 0, z: 0 }, { x: 3.3, z: 0 }];
+  const clear = (p: typeof click) => p.x >= 3.24 || p.z < 0;
+  for (const line of [ends, [...ends].reverse()]) {
+    const road = { line, name: '', kind: 'residential', width: 5, bridge: false };
+    const sidewalk = nearbyStreet(click, [road], clear);
+    assert.ok(sidewalk && sidewalk.z > 0 && distance(click, sidewalk) < 0.3);
+  }
+});
+
 test('the Moriguchi–Kadoma sidewalk fits between the traffic lane and the shop wall', () => {
   const click = toWorld([135.6010405, 34.7425209]);
   const walkable = new WalkableDistrict(snapshot);

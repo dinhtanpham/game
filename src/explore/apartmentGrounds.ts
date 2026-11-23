@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { distance, type Point } from '../engine/worldCoords';
 import { alongFrontage, fences, forecourt, frontage, groundsPoint, hedges, lawns, paths, planters, shelteredParking, trees } from './apartmentLayout';
 import { Solid } from './solid';
-import { seededRandom, Surface } from './surfaces';
+import { leafTexture, seededRandom, Surface } from './surfaces';
 
 /** Balcony slabs and metal rails along the long faces of the two apartment blocks. */
 export class ApartmentBalconies {
@@ -58,26 +58,6 @@ function offset(line: Point[], width: number) {
     const scale = width / (1 + a.x * b.x + a.z * b.z);
     return { x: p.x + (a.x + b.x) * scale, z: p.z + (a.z + b.z) * scale };
   });
-}
-
-/** A mottled leaf cluster drawn once, then shared by the crossed cards on every plant. */
-function leafTexture() {
-  const random = seededRandom(10441);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 192;
-  const ctx = canvas.getContext('2d')!;
-  for (let i = 0; i < 3900; i++) {
-    const x = (random() * 2 - 1), y = (random() * 2 - 1);
-    if (x * x + y * y > 0.69 + Math.sin(Math.atan2(y, x) * 9) * 0.15 + random() * 0.13) continue;
-    const lightness = 17 + random() * 24 - y * 6;
-    ctx.fillStyle = `hsl(${78 + random() * 38} ${38 + random() * 32}% ${lightness}%)`;
-    ctx.beginPath();
-    ctx.ellipse(96 + x * 93, 96 + y * 92, 1.1 + random() * 3.4, 0.8 + random() * 1.75, random() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
 }
 
 function addSpeedSigns(scene: THREE.Scene, point: Point) {

@@ -4,9 +4,13 @@ import { addTownDetails } from './townDetails';
 import { distance, nearestOnLine, type Point } from '../engine/worldCoords';
 import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { district, type DistrictData, type WalkableDistrict, pavement, roadClass } from './district';
-import { photo, seededRandom, Surface } from './surfaces';
+import { leafTexture, photo, seededRandom, Surface } from './surfaces';
+import { Solid } from './solid';
+import { addShopFronts } from './shopFronts';
+import { hasSurveySign, overlapsShopFront } from './shops';
 import { addApartmentGrounds, ApartmentBalconies } from './apartmentGrounds';
 import { isApartmentBlock } from './apartmentLayout';
+import { addOwadaDistrict, hasOwadaDistrict, SEVEN_ELEVEN } from './owadaDistrict';
 
 const colour = (hex: string) => new THREE.Color(hex);
 const material = (params: THREE.MeshLambertMaterialParameters = {}) =>
@@ -101,13 +105,15 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
   scene.add(makeStore());
   addStreetDetails(scene, data, walkable);
   addTownDetails(scene, data, walkable);
+  if (hasOwadaDistrict(data)) addOwadaDistrict(scene, data, walkable);
   addShopSigns(scene, data, walkable);
+  addShopFronts(scene);
 }
 
 /** Name boards for the shops, clinics and restaurants OpenStreetMap records, hung on the wall facing their street. */
 function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {
   const streets = new StreetMap(data.roads.map(road => ({ line: road.line, halfWidth: road.width / 2 })), []);
-  const columns = 8, rows = 32, cellWidth = 256, cellHeight = 64;
+  const columns = 8, rows = 40, cellWidth = 256, cellHeight = 64;
   const canvas = document.createElement('canvas');
   canvas.width = columns * cellWidth;
   canvas.height = rows * cellHeight;
@@ -116,9 +122,12 @@ function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: Walkable
   ctx.textBaseline = 'middle';
   const boards = [['#f4f1e6', '#2c3038'], ['#b5302b', '#fff6e6'], ['#f0cf58', '#2b2a22'], ['#2f6a4c', '#f4f1e6'], ['#27406b', '#f4f1e6'], ['#f4f1e6', '#a5332d'], ['#3a3632', '#f1d68a']];
   const store = district.landmarks[0].point;
-  const shops = [...data.shops].filter(shop => !/ファミリーマート|FamilyMart/i.test(shop.name))
+  const customShops = [store, SEVEN_ELEVEN.center, { x: 365, z: 86 }];
+  const shops = data.shops.filter(shop => !hasSurveySign(shop.name, shop.point) && customShops.every(c => distance(shop.point, c) > 28))
     .sort((a, b) => distance(a.point, store) - distance(b.point, store)).slice(0, columns * rows);
   const positions: number[] = [], uvs: number[] = [];
+  const awnings = new Solid();
+  const awningColors = ['#2e5d4b', '#8d362d', '#2b476b', '#b56e2d', '#495259', '#6e4738'];
   shops.forEach(({ name, point }, i) => {
     const street = streets.nearest(point);
     const reach = Math.max(0.01, street.distance);
@@ -128,6 +137,7 @@ function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: Walkable
     while (out < reach && walkable.blockedByWall({ x: point.x + dx * out, z: point.z + dz * out }, 0.05)) out += 0.25;
     if (out >= reach) return;
     const x = point.x + dx * (out + 0.12), z = point.z + dz * (out + 0.12);
+    if (overlapsShopFront({ x, z }, 1.5)) return;
     const column = i % columns, row = Math.floor(i / columns);
     const [board, ink] = boards[(i * 5 + name.length) % boards.length];
     ctx.fillStyle = board;
@@ -142,6 +152,10 @@ function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: Walkable
     positions.push(left[0], bottom, left[1], right[0], bottom, right[1], right[0], top, right[1],
       left[0], bottom, left[1], right[0], top, right[1], left[0], top, left[1]);
     uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    if (reach > 2.2) {
+      const yaw = Math.atan2(dx, dz);
+      awnings.box([half * 1.9, 0.08, 0.85], [x + dx * 0.36, 2.52, z + dz * 0.36], awningColors[i % awningColors.length], [0.24, yaw, 0]);
+    }
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -150,6 +164,12 @@ function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: Walkable
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide })));
+  const awningMesh = awnings.build();
+  if (awningMesh) {
+    const mesh = new THREE.Mesh(awningMesh, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
 }
 
 // Grey and brown tiles, with the glazed orange and blue ones that stand out from the air.
@@ -333,9 +353,11 @@ function addRoof(surface: Surface, ring: Point[], eave: number, peak: number, sh
 function addStreetDetails(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {
   const random = seededRandom(63766);
   const poles: THREE.Matrix4[] = [], bases: THREE.Matrix4[] = [], arms: THREE.Matrix4[] = [];
-  const trunks: THREE.Matrix4[] = [], crowns: THREE.Matrix4[] = [];
+  const trunks: THREE.Matrix4[] = [];
+  const leaves: { matrix: THREE.Matrix4; color: THREE.Color }[] = [];
   const wires: number[] = [];
   const placed: Point[] = [];
+  const furniture = new Solid();
   const transform = new THREE.Object3D();
   function at(items: THREE.Matrix4[], p: Point, y: number, sx: number, sy: number, sz: number, yaw = 0) {
     transform.position.set(p.x, y, p.z);
@@ -345,23 +367,68 @@ function addStreetDetails(scene: THREE.Scene, data: DistrictData, walkable: Walk
     items.push(transform.matrix.clone());
   }
 
-  function tree(p: Point, size: number) {
-    at(trunks, p, size * 0.25, size * 0.045, size * 0.5, size * 0.045);
-    for (let i = 0; i < 5; i++) {
-      const offset = { x: p.x + (random() - 0.5) * size * 0.45, z: p.z + (random() - 0.5) * size * 0.45 };
-      const width = size * (0.31 + random() * 0.13);
-      at(crowns, offset, size * (0.52 + random() * 0.35), width, width * 0.83, width, random() * 4);
+  function leafCluster(p: Point, y: number, width: number, height: number) {
+    const angle = random() * Math.PI;
+    const color = new THREE.Color().setHSL(0.18 + random() * 0.1, 0.22, 0.72 + random() * 0.2);
+    for (let i = 0; i < 3; i++) {
+      transform.position.set(p.x, y, p.z);
+      transform.rotation.set((random() - 0.5) * 0.42, angle + i * Math.PI / 3, 0, 'YXZ');
+      transform.scale.set(width, height, 1);
+      transform.updateMatrix();
+      leaves.push({ matrix: transform.matrix.clone(), color });
     }
+  }
+
+  function tree(p: Point, size: number) {
+    at(trunks, p, size * 0.32, size * 0.048, size * 0.64, size * 0.048);
+    const start = random() * Math.PI * 2;
+    for (let i = 0; i < 4; i++) {
+      const a = start + i * Math.PI / 2 + (random() - 0.5) * 0.4;
+      const reach = size * (0.14 + random() * 0.14);
+      const q = { x: p.x + Math.cos(a) * reach, z: p.z + Math.sin(a) * reach };
+      const y = size * (0.56 + random() * 0.24);
+      leafCluster(q, y, size * (0.38 + random() * 0.12), size * (0.32 + random() * 0.1));
+    }
+    leafCluster(p, size * 0.84, size * 0.46, size * 0.34);
   }
 
   for (const [outer, ...holes] of data.parks) {
     const minX = Math.min(...outer.map(p => p.x)), maxX = Math.max(...outer.map(p => p.x));
     const minZ = Math.min(...outer.map(p => p.z)), maxZ = Math.max(...outer.map(p => p.z));
+    let benchPlaced = false;
     for (let x = minX + 2; x < maxX - 2; x += 7) for (let z = minZ + 2; z < maxZ - 2; z += 7) {
       const p = { x: x + random() * 2, z: z + random() * 2 };
       if (insidePolygon(p, outer) && !holes.some(hole => insidePolygon(p, hole)) && walkable.canStand(p, 0.6)) {
-        tree(p, 3.2 + random() * 4);
+        if (!benchPlaced && random() < 0.35) {
+          furniture.box([1.6, 0.08, 0.45], [p.x, 0.44, p.z], '#9a6e46');
+          furniture.box([1.6, 0.32, 0.07], [p.x, 0.72, p.z - 0.19], '#9a6e46');
+          for (const dx of [-0.65, 0.65]) furniture.box([0.08, 0.44, 0.42], [p.x + dx, 0.22, p.z], '#4c5250');
+          benchPlaced = true;
+        } else {
+          tree(p, 3.4 + random() * 3.8);
+        }
       }
+    }
+  }
+
+  // Trees and low shrubs along the Furu River banks where space is clear of streets and buildings.
+  for (const line of data.waterways) {
+    let along = 6;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], length = distance(a, b);
+      if (length < 0.5) continue;
+      const dx = (b.x - a.x) / length, dz = (b.z - a.z) / length;
+      for (; along < length; along += 13 + random() * 7) {
+        for (const side of [-1, 1]) {
+          if (random() > 0.52) continue;
+          const p = { x: a.x + dx * along - dz * side * 4.7, z: a.z + dz * along + dx * side * 4.7 };
+          if (!walkable.canStand(p, 0.55)) continue;
+          if (data.roads.some(({ line: r, width }) => nearestOnLine(p, r).distance < width / 2 + 1.1)) continue;
+          if (random() < 0.65) tree(p, 2.8 + random() * 2.8);
+          else leafCluster(p, 0.68, 1.35, 1.05);
+        }
+      }
+      along -= length;
     }
   }
 
@@ -417,7 +484,23 @@ function addStreetDetails(scene: THREE.Scene, data: DistrictData, walkable: Walk
   instances(cylinder, '#4c4b48', bases);
   instances(new THREE.BoxGeometry(), '#5f6566', arms);
   instances(cylinder, '#645647', trunks);
-  instances(new THREE.IcosahedronGeometry(1, 1), '#8b9b57', crowns, true);
+  if (leaves.length) {
+    const foliage = new THREE.InstancedMesh(new THREE.PlaneGeometry(), new THREE.MeshLambertMaterial({
+      map: leafTexture(), alphaTest: 0.44, side: THREE.DoubleSide,
+    }), leaves.length);
+    leaves.forEach(({ matrix, color }, i) => {
+      foliage.setMatrixAt(i, matrix);
+      foliage.setColorAt(i, color);
+    });
+    foliage.castShadow = foliage.receiveShadow = true;
+    scene.add(foliage);
+  }
+  const benchGeo = furniture.build();
+  if (benchGeo) {
+    const mesh = new THREE.Mesh(benchGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
   scene.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: '#494c47', transparent: true, opacity: 0.62 })));

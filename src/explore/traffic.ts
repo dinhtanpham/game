@@ -1,7 +1,11 @@
 import * as THREE from 'three';
+import { StreetMap } from '../engine/streetMap';
+import { VISIT_RADIUS } from './visitStreet';
 import { distance, nearestOnLine, type Point } from '../engine/worldCoords';
 import { roadClass, type DistrictData, type Road, type WalkableDistrict } from './district';
 import { homeSpawn } from './home';
+import { hasOwadaDistrict } from './owadaDistrict';
+import { stationParking } from './stationLayout';
 import { storeParking } from './store';
 import { seededRandom } from './surfaces';
 import { vehicleModels, wheelModel } from './vehicleModels';
@@ -52,6 +56,7 @@ export function signalStates(time: number) {
 
 export class Traffic {
   readonly vehicles: Vehicle[] = [];
+  readonly lanes: StreetMap;
   private exits = new Map<string, Leg[]>();
   private signalled = new Set<string>();
   /** Bodywork and trim for each kind of vehicle. Only the vehicles near her are drawn. */
@@ -69,6 +74,7 @@ export class Traffic {
     // The dead-end lane outside her door is mapped as a street but is too narrow for cars.
     const drivable = data.roads.filter(road => ['primary', 'secondary', 'tertiary', 'unclassified', 'residential'].includes(road.kind) && road.width >= 4.5
       && nearestOnLine(homeSpawn, road.line).distance > 3);
+    this.lanes = new StreetMap(drivable.map(road => ({ line: road.line, halfWidth: road.width / 2 })), [], VISIT_RADIUS);
     const uses = new Map<string, number>();
     for (const { line } of drivable) for (const p of new Set(line.map(key))) uses.set(p, (uses.get(p) ?? 0) + 1);
     const edges: Edge[] = [];
@@ -125,8 +131,10 @@ export class Traffic {
         point: { x: 0, z: 0 }, heading: 0, direction: { x: 0, z: -1 }, stuck: 0, ghost: 0,
       });
     }
-    storeParking.forEach(({ point, heading, kind }, i) => this.vehicles.push({
-      kind: kinds[kind], color: new THREE.Color(['#f2f2ee', '#8fa3b8', '#b9bdc0'][i % 3]), along: 0, speed: 0, cruise: 0,
+    const parked: { point: Point; heading: number; kind: number; color?: string }[] =
+      hasOwadaDistrict(data) ? [...storeParking, ...stationParking] : storeParking;
+    parked.forEach(({ point, heading, kind, color }, i) => this.vehicles.push({
+      kind: kinds[kind], color: new THREE.Color(color ?? ['#f2f2ee', '#8fa3b8', '#b9bdc0'][i % 3]), along: 0, speed: 0, cruise: 0,
       point, heading, direction: { x: Math.sin(heading), z: -Math.cos(heading) }, stuck: 0, ghost: 0,
     }));
 

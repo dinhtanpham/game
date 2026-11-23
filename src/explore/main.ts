@@ -16,6 +16,8 @@ import { addBakedShadows, makeStreets } from './streetScene';
 import { Traffic } from './traffic';
 import { WorldMap } from './worldMap';
 import { WalkInput } from './walkInput';
+import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
+import type { Point } from '../engine/worldCoords';
 
 const hud = makeHud(document.getElementById('app')!);
 
@@ -74,10 +76,13 @@ async function explore() {
   const worldMap = new WorldMap(hud.map, hud.mapCanvas, minimap, (destination, name) => {
     navigation.go(point, destination, name);
     minimap.setRoute(navigation.route);
-  });
+  }, visitArea);
   for (const button of hud.mapButtons) button.addEventListener('click', () => worldMap.toggle());
   window.addEventListener('keydown', event => {
-    if (event.code === 'KeyM' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !hud.dialog.open) worldMap.toggle();
+    if (event.code === 'KeyM' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !hud.dialog.open) {
+      event.preventDefault();
+      worldMap.toggle();
+    }
   });
   const pedestrians = new Pedestrians(data, walkable);
   const traffic = new Traffic(scene, data, walkable);
@@ -90,7 +95,10 @@ async function explore() {
   let spot: BikeSpot = 'home', shown = 1;
   function toggleBike() {
     if (paused()) return;
-    riding = !riding;
+    setRiding(!riding);
+  }
+  function setRiding(value: boolean) {
+    riding = value;
     if (riding) {
       bikeHeading = player.heading;
       spot = 'ride';
@@ -132,6 +140,32 @@ async function explore() {
     cameraLift = 0;
   }
   reset();
+  function visitArea(target: Point, heading?: number, named = false) {
+    if (!walkable.inside(target)) return false;
+    const clear = (p: Point) => walkable.canStand(p, VISIT_RADIUS) && !traffic.lanes.onStreet(p) && !traffic.blocks(p, 0.5);
+    const arrival = named && clear(target) ? target : nearbyStreet(target, data.roads, clear);
+    if (!arrival) return false;
+    // When the safe sidewalk is across the street, turn back towards the chosen storefront.
+    if (arrival !== target && named && heading !== undefined) {
+      const lookX = target.x + Math.sin(heading) * 1.6;
+      const lookZ = target.z - Math.cos(heading) * 1.6;
+      heading = Math.atan2(lookX - arrival.x, arrival.z - lookZ);
+    }
+    if (riding) setRiding(false);
+    spot = bikeSpot(arrival, false);
+    shown = spot === 'stowed' ? 0 : 1;
+    point = { ...arrival };
+    vx = vz = 0;
+    held = null;
+    yaw = steer = input.yaw = player.heading = heading ?? yaw;
+    pitch = input.pitch = 0.19;
+    cameraDistance = 4.6;
+    cameraLift = 0;
+    follow.set(point.x, 1.29, point.z);
+    navigation.go(point);
+    minimap.setRoute(navigation.route);
+    return true;
+  }
   if (import.meta.env.DEV) Object.assign(window, { walkTo: (x: number, z: number, heading = 0, view = heading) => { point = { x, z }; follow.set(x, 0, z); player.heading = heading; yaw = input.yaw = view; }, walkInfo: () => ({ x: point.x, z: point.z, ...renderer.info.render, resolution, fps }), walkScene: scene });
 
   let resolution = 1;

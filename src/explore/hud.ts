@@ -62,8 +62,15 @@ export function makeHud(app: HTMLElement) {
     </dialog>
     <dialog class="walk-worldmap" aria-label="Bản đồ và chỉ đường">
       <canvas id="walk-worldmap"></canvas>
+      <div class="walk-map-tools">
+        <div class="walk-map-modes" role="group" aria-label="Thao tác khi chọn điểm">
+          <button type="button" data-map="route" aria-pressed="true">Chỉ đường</button>
+          <button type="button" data-map="visit" aria-pressed="false">Đi dạo tại đây</button>
+        </div>
+        <select aria-label="Chọn hàng quán" data-shops><option value="">Chọn hàng quán…</option></select>
+      </div>
       <div class="walk-worldmap-bar">
-        <p>Bấm vào bản đồ để chọn nơi muốn đến</p>
+        <p data-map-hint role="status">Bấm vào bản đồ để chỉ đường.</p>
         <button type="button" data-map="0">Về nhà</button>
         <button type="button" data-map="1">Đến FamilyMart</button>
         <button type="button" data-map="me">Vị trí của tôi</button>

@@ -29,6 +29,29 @@ export function photo(name: string) {
   return map;
 }
 
+let cachedLeaf: THREE.CanvasTexture | null = null;
+
+/** A mottled leaf cluster drawn once, then shared by the crossed cards on every tree and hedge. */
+export function leafTexture() {
+  if (cachedLeaf) return cachedLeaf;
+  const random = seededRandom(10441);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 192;
+  const ctx = canvas.getContext('2d')!;
+  for (let i = 0; i < 3900; i++) {
+    const x = random() * 2 - 1, y = random() * 2 - 1;
+    if (x * x + y * y > 0.69 + Math.sin(Math.atan2(y, x) * 9) * 0.15 + random() * 0.13) continue;
+    const lightness = 17 + random() * 24 - y * 6;
+    ctx.fillStyle = `hsl(${78 + random() * 38} ${38 + random() * 32}% ${lightness}%)`;
+    ctx.beginPath();
+    ctx.ellipse(96 + x * 93, 96 + y * 92, 1.1 + random() * 3.4, 0.8 + random() * 1.75, random() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  cachedLeaf = new THREE.CanvasTexture(canvas);
+  cachedLeaf.colorSpace = THREE.SRGBColorSpace;
+  return cachedLeaf;
+}
+
 type Vertex = [number, number, number];
 type UV = [number, number];
 

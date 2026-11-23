@@ -317,9 +317,13 @@ export class Traffic {
         }
         const node = leg.edge.nodes[leg.forward ? 1 : 0];
         if (!rogue && this.signalled.has(node) && remaining < 34 && !this.behind(leg)) {
-          // A driver in a hurry treats amber, and the first moments of red, as green.
-          const state = (wild ? late : states)[Math.abs(d.x) > Math.abs(d.z) ? 1 : 0], gap = remaining - 6.5 - reach;
-          if (gap > -1.5 && (state === 2 || state === 1 && gap > 5 && !wild)) limit = Math.min(limit, Math.max(0, gap) * 1.1);
+          const axis = Math.abs(d.x) > Math.abs(d.z) ? 1 : 0, gap = remaining - 6.5 - reach;
+          let state = states[axis];
+          // A driver in a hurry treats amber as green, and runs the first moments of red when sure to be through
+          // before the cross street opens. That is within 2 s, so anyone 4 s or more away is too late.
+          const through = Math.min(4, (remaining + reach) / Math.max(1, vehicle.speed));
+          if (wild && late[axis] !== 2 && (state === 1 || signalStates(time + through)[1 - axis] !== 0)) state = 0;
+          if (gap > -1.5 && (state === 2 || state === 1 && gap > 5)) limit = Math.min(limit, Math.max(0, gap) * 1.1);
         }
         const ahead = (other: Point, range: number, clearance: number, half: number) => {
           const x = other.x - vehicle.point.x, z = other.z - vehicle.point.z;

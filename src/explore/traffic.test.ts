@@ -106,6 +106,8 @@ test('Osaka drivers in a hurry run the late amber but never meet crossing traffi
     traffic.vehicles.forEach(({ leg, point, wild, rogue }, i) => {
       if (rogue || !leg || (before[i] + 100) * (point.z + 100) >= 0) return;
       if (wild && state !== 0) late++;
+      // However late, a driver is through the junction before the cross street opens.
+      assert.ok(signalStates(time)[1] !== 0, `a driver was still crossing at ${time.toFixed(1)} s, with the cross street on green`);
       // Careful drivers already over the line when amber shows may finish crossing, but none start on red.
       if (!wild) assert.ok(state !== 2 || signalStates(time - 2.5)[0] !== 2, `a careful driver ran the red at ${time.toFixed(1)} s`);
     });

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nearestOnLine, toWorld } from '../engine/worldCoords';
-import { insidePolygon } from '../engine/streetMap';
+import { distance, nearestOnLine, toWorld } from '../engine/worldCoords';
+import { insidePolygon, StreetMap } from '../engine/streetMap';
 import * as THREE from 'three';
 import { gossipCorner, graves, homeFootprint, homeRack, homeSpawn } from './home';
 import { Navigation } from './navigation';
@@ -12,8 +12,19 @@ import { groundsPoint, planters } from './apartmentLayout';
 import { KANSAI_SUPER, OWADA_STATION, SEVEN_ELEVEN } from './owadaDistrict';
 import { hasSurveySign, overlapsShopFront, shops } from './shops';
 import { stretches } from './route';
+import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
+
+test('the Moriguchi–Kadoma sidewalk fits between the traffic lane and the shop wall', () => {
+  const click = toWorld([135.6010405, 34.7425209]);
+  const walkable = new WalkableDistrict(snapshot);
+  const road = snapshot.roads.find(r => r.name === '守口門真線' && nearestOnLine(click, r.line).distance < 0.1)!;
+  const lane = new StreetMap([{ line: road.line, halfWidth: road.width / 2 }], [], VISIT_RADIUS);
+  const clear = (p: typeof click) => walkable.canStand(p, VISIT_RADIUS) && !lane.onStreet(p);
+  const sidewalk = nearbyStreet(click, [road], clear);
+  assert.ok(sidewalk && clear(sidewalk) && distance(click, sidewalk) < 5);
+});
 
 test('surveyed shop entrances are reachable and the storefronts share their mapped wall', () => {
   const walkable = new WalkableDistrict(snapshot);

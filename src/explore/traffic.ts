@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { StreetMap } from '../engine/streetMap';
+import { VISIT_RADIUS } from './visitStreet';
 import { distance, nearestOnLine, type Point } from '../engine/worldCoords';
 import { roadClass, type DistrictData, type Road, type WalkableDistrict } from './district';
 import { homeSpawn } from './home';
@@ -71,7 +72,7 @@ export class Traffic {
     // The dead-end lane outside her door is mapped as a street but is too narrow for cars.
     const drivable = data.roads.filter(road => ['primary', 'secondary', 'tertiary', 'unclassified', 'residential'].includes(road.kind) && road.width >= 4.5
       && nearestOnLine(homeSpawn, road.line).distance > 3);
-    this.lanes = new StreetMap(drivable.map(road => ({ line: road.line, halfWidth: road.width / 2 })), [], 0.4);
+    this.lanes = new StreetMap(drivable.map(road => ({ line: road.line, halfWidth: road.width / 2 })), [], VISIT_RADIUS);
     const uses = new Map<string, number>();
     for (const { line } of drivable) for (const p of new Set(line.map(key))) uses.set(p, (uses.get(p) ?? 0) + 1);
     const edges: Edge[] = [];

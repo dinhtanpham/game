@@ -30,7 +30,9 @@ async function explore() {
   if (!context) throw new Error('WebGL 2 is unavailable');
   const debug = context.getExtension('WEBGL_debug_renderer_info');
   const gpu = debug ? String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '';
-  const software = /swiftshader|llvmpipe|software|lavapipe/i.test(gpu);
+  // `?quality=low` or `?quality=high` overrides the choice made from the graphics card.
+  const quality = new URLSearchParams(location.search).get('quality');
+  const software = quality ? quality === 'low' : /swiftshader|llvmpipe|software|lavapipe/i.test(gpu);
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -116,6 +118,7 @@ async function explore() {
     cameraLift = 0;
   }
   reset();
+  if (import.meta.env.DEV) Object.assign(window, { walkTo: (x: number, z: number, heading = 0) => { point = { x, z }; follow.set(x, 0, z); yaw = input.yaw = player.heading = heading; }, walkInfo: () => ({ ...renderer.info.render, resolution }) });
 
   let resolution = 1;
   function resize() {
@@ -156,6 +159,9 @@ async function explore() {
     }
     const moved = Math.hypot(point.x - origin.x, point.z - origin.z) / dt;
     if (moved > 0.04) player.heading = turn(player.heading, Math.atan2(point.x - origin.x, origin.z - point.z), riding ? 7 : 14, dt);
+    // The camera swings round behind her as she goes, so steering needs no mouse. Walking towards it leaves it be.
+    const ahead = Math.cos(player.heading - input.yaw);
+    if (moved > 0.4 && ahead > -0.35 && !input.looking) input.yaw = turn(input.yaw, player.heading, (riding ? 2.6 : 2) * Math.min(1, ahead + 0.6), dt);
     rolled += moved * dt;
     if (pedalling) crank += moved * dt * 1.45;
     return moved;

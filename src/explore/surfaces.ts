@@ -20,6 +20,15 @@ function texture(width: number, height: number, paint: (ctx: CanvasRenderingCont
   return map;
 }
 
+/** A photographic texture from `public/textures`. */
+export function photo(name: string) {
+  const map = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}textures/${name}.jpg`);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+  return map;
+}
+
 export function grain(seed: number, base = 213, amount = 50) {
   return texture(128, 128, ctx => {
     const random = seededRandom(seed);

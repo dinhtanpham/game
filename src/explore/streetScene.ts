@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { makeStore } from './store';
 import { addTownDetails } from './townDetails';
-import { distance, type Point } from '../engine/worldCoords';
+import { distance, nearestOnLine, type Point } from '../engine/worldCoords';
 import { insidePolygon, StreetMap } from '../engine/streetMap';
 import { district, type DistrictData, type WalkableDistrict, pavement, roadClass } from './district';
-import { facadeTexture, grain, roofTiles, seededRandom, Surface } from './surfaces';
+import { grain, photo, seededRandom, Surface } from './surfaces';
 
 const colour = (hex: string) => new THREE.Color(hex);
 const material = (params: THREE.MeshLambertMaterialParameters = {}) =>
@@ -12,24 +12,24 @@ const material = (params: THREE.MeshLambertMaterialParameters = {}) =>
 const TILE = 64;
 
 export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {
-  const asphalt = grain(201, 219, 64);
-  const concrete = grain(427, 231, 40);
+  const asphalt = photo('asphalt');
+  const concrete = photo('concrete');
   // Paving lies only centimetres above the ground. Two 3.5 km triangles lose that much depth precision on some
   // renderers and swallow it, so the ground is tiled and biased away from the camera.
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(3500, 3500, 70, 70), new THREE.MeshLambertMaterial({
-    color: '#b4ac98', map: concrete.clone(), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
+    color: '#f1e9d8', map: photo('concrete'), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
   }));
-  ground.material.map!.repeat.set(875, 875);
+  ground.material.map!.repeat.set(700, 700);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
   const park = new Surface();
-  for (const rings of data.parks) park.polygon(rings, 0.009, colour('#748a55'));
-  park.addTo(scene, material({ map: concrete }));
+  for (const rings of data.parks) park.polygon(rings, 0.009, colour('#f2f4e6'));
+  park.addTo(scene, material({ map: photo('grass') }));
 
   const banks = new Surface(), water = new Surface(), curbs = new Surface(), roads = new Surface(), marks = new Surface();
-  const embankment = colour('#777e74'), river = colour('#587e83');
+  const embankment = colour('#a6a8a2'), river = new THREE.Color(1.5, 2, 2.5);
   for (const line of data.waterways) {
     for (let i = 1; i < line.length; i++) {
       banks.strip(line[i - 1], line[i], 6.7, 0.012, embankment);
@@ -38,11 +38,12 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
     }
   }
   banks.addTo(scene, material({ map: concrete }));
-  water.addTo(scene, material());
+  water.addTo(scene, material({ map: photo('water') }));
 
   const white = colour('#d6d6c5'), amber = colour('#e9b76d');
-  const asphaltColors = { main: '#606464', local: '#6a6c69', path: '#9b9a89' };
-  const roadEdge = colour('#a7a598'), sidewalk = colour('#c0b9a9');
+  // Tints multiply the photographs, so they sit near white; a footpath is paler than the tarmac it is drawn with.
+  const asphaltColors = { main: colour('#c4c6c6'), local: colour('#d9dad7'), path: new THREE.Color(1.55, 1.52, 1.4) };
+  const roadEdge = colour('#dedcd4'), sidewalk = colour('#fffaf0');
   const carriageways = new StreetMap(data.roads.filter(road => roadClass(road) !== 'main').map(road => ({
     line: road.line, halfWidth: road.width / 2 + 0.65,
   })), [], 0);
@@ -50,7 +51,7 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
     const kind = roadClass(road);
     const width = road.width;
     const y = kind === 'main' ? 0.042 : kind === 'local' ? 0.035 : 0.028;
-    const colour = new THREE.Color(asphaltColors[kind]);
+    const colour = asphaltColors[kind];
     const curb = pavement(road);
     for (let i = 1; i < road.line.length; i++) {
       const a = road.line[i - 1], b = road.line[i];
@@ -85,9 +86,9 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
       }
     }
   }
-  curbs.addTo(scene, material({ map: concrete }), false, TILE);
+  curbs.addTo(scene, material({ map: photo('paving') }), false, TILE);
   roads.addTo(scene, material({ map: asphalt }), false, TILE);
-  marks.addTo(scene, material({ map: asphalt }), false, TILE);
+  marks.addTo(scene, material(), false, TILE);
 
   makeBuildings(scene, data);
   scene.add(makeStore());
@@ -144,43 +145,81 @@ function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: Walkable
   scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide })));
 }
 
-const stucco = ['#ded0ba', '#ede4d1', '#e0c4a8', '#c2c6bf', '#b6b8aa', '#aaadac', '#c8b9ab', '#f0e9d7', '#d6bbab'];
 // Grey and brown tiles, with the glazed orange and blue ones that stand out from the air.
 const roofColors = ['#535557', '#72675e', '#43474b', '#575b5d', '#636d72', '#8b6657', '#b0663f', '#535557', '#3f5570', '#72675e'];
+/**
+ * Photographed wall bays, each `BAY` metres wide and two storeys tall: the lower half is a ground floor, the upper half
+ * an upper floor. `margin` is the share of the width at the left edge that is bare wall on both floors.
+ */
+const BAY = 4.2, STOREY = 3;
+const houses = [['houseA', 0.12], ['houseB', 0.15], ['houseC', 0.09], ['houseD', 0.1], ['houseE', 0.14], ['houseF', 0.06]] as const;
+const blocks = [['flats', 0.09], ['works', 0.07]] as const;
+
+function area(ring: Point[]) {
+  let sum = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    sum += a.x * b.z - b.x * a.z;
+  }
+  return sum / 2;
+}
+
+/** One wall from `a` to `b`: whole bays in the middle, bare wall filling what is left over, one photographed storey per floor. */
+function addWall(surface: Surface, a: Point, b: Point, top: number, margin: number, shade: THREE.Color) {
+  const length = distance(a, b);
+  const floors = Math.max(1, Math.round(top / STOREY));
+  let bays = Math.round(length / BAY);
+  if (!bays && length >= 3) bays = 1;
+  const bay = bays ? Math.min(length / bays, BAY * 1.12) : 0;
+  const pad = (length - bays * bay) / 2;
+  const spans: [from: number, to: number, u0: number, u1: number][] = [];
+  // Bare wall is the left margin of the photograph, laid in strips that run alternately forwards and backwards.
+  const bare = (from: number, to: number) => {
+    const strip = margin * BAY - 0.06;
+    for (let x = from, back = false; x < to - 0.002; x += strip, back = !back) {
+      const width = Math.min(strip, to - x) / BAY;
+      spans.push(back ? [x, x + width * BAY, margin - 0.005, margin - 0.005 - width] : [x, x + width * BAY, 0.008, 0.008 + width]);
+    }
+  };
+  bare(0, pad);
+  for (let i = 0; i < bays; i++) spans.push([pad + i * bay, pad + (i + 1) * bay, 0, 1]);
+  bare(pad + bays * bay, length);
+  const at = (t: number, y: number): [number, number, number] => [a.x + (b.x - a.x) * t / length, y, a.z + (b.z - a.z) * t / length];
+  for (let floor = 0; floor < floors; floor++) {
+    const y0 = top * floor / floors, y1 = top * (floor + 1) / floors;
+    const v0 = floor ? 0.5 : 0, v1 = v0 + 0.5;
+    for (const [from, to, u0, u1] of spans) {
+      surface.quad(at(from, y0), at(to, y0), at(to, y1), at(from, y1), shade, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+    }
+  }
+}
 
 function makeBuildings(scene: THREE.Scene, data: DistrictData) {
-  const walls = Array.from({ length: 4 }, () => new Surface());
-  const foundation = new Surface(), roofs = new Surface(), flats = new Surface();
+  const styles = [...houses, ...blocks];
+  const walls = styles.map(() => new Surface());
+  const roofs = new Surface(), flats = new Surface();
   for (const { rings, height, variant } of data.buildings) {
-    const wallsColor = colour(stucco[(variant * 17 + Math.floor(variant / 7)) % stucco.length]);
-    const roofColor = colour(roofColors[(variant * 3 + Math.floor(variant / 11)) % roofColors.length]);
-    const pitched = rings.length === 1 && rings[0].length === 4 && height < 10 && variant % 4 !== 0;
+    const size = Math.abs(area(rings[0]));
+    const style = height >= 9.5 ? houses.length : size > 320 ? houses.length + 1 : (variant * 7 + Math.floor(variant / 5)) % houses.length;
+    const tint = 0.9 + ((variant * 13) % 7) * 0.025;
+    const wallsColor = new THREE.Color(tint, tint * (0.985 + (variant % 3) * 0.01), tint * (0.96 + (variant % 4) * 0.015));
+    const roofColor = colour(roofColors[(variant * 3 + Math.floor(variant / 11)) % roofColors.length]).multiplyScalar(2.1);
+    const pitched = rings.length === 1 && height < 10 && size < 320 && (rings[0].length !== 4 || variant % 4 !== 0);
     const wallHeight = pitched ? height - Math.min(1.2, height * 0.18) : height;
-    if (pitched) addRoof(roofs, rings[0], wallHeight, height + 0.4, roofColor);
-    else flats.polygon(rings, height, roofColor.clone().lerp(colour('#a49d8e'), 0.45));
+    if (!pitched || !addRoof(roofs, rings[0], wallHeight, height + 0.4, roofColor)) {
+      flats.polygon(rings, height, pitched ? roofColor : colour('#d8d6d0'));
+    }
     for (const ring of rings) {
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], b = ring[(i + 1) % ring.length];
-        const length = distance(a, b);
-        if (length < 0.06) continue;
-        const shade = wallsColor.clone().multiplyScalar(0.92 + (i % 4) * 0.025);
-        const panels = Math.max(1, Math.round(length / (height >= 12 ? 2.8 : 2.5)));
-        const floors = Math.max(1, Math.round(wallHeight / 2.9));
-        const style = (variant + (i % 2) * (variant % 3 === 0 ? 1 : 0)) % walls.length;
-        const corners = (bottom: number, top: number) =>
-          [[a.x, bottom, a.z], [b.x, bottom, b.z], [b.x, top, b.z], [a.x, top, a.z]] as const;
-        const [a0, b0, b1, a1] = corners(0.31, wallHeight);
-        const [a2, b2, b3, a3] = corners(0, 0.31);
-        if (length < 1.4) foundation.quad([...a0], [...b0], [...b1], [...a1], shade);
-        else walls[style].quad([...a0], [...b0], [...b1], [...a1], shade, [[0, 0], [panels, 0], [panels, floors], [0, floors]]);
-        foundation.quad([...a2], [...b2], [...b3], [...a3], shade.clone().multiplyScalar(0.58));
+        if (distance(a, b) < 0.06) continue;
+        addWall(walls[style], a, b, pitched ? wallHeight : height, styles[style][1], wallsColor.clone().multiplyScalar(0.94 + (i % 4) * 0.02));
       }
     }
   }
-  for (let i = 0; i < walls.length; i++) walls[i].addTo(scene, material({ map: facadeTexture(i), side: THREE.DoubleSide }), true, TILE);
-  foundation.addTo(scene, material({ map: grain(156, 225, 36), side: THREE.DoubleSide }), true, TILE);
-  roofs.addTo(scene, material({ map: roofTiles(), side: THREE.DoubleSide }), true, TILE);
-  flats.addTo(scene, material({ map: grain(141), side: THREE.DoubleSide }), true, TILE);
+  walls.forEach((surface, i) => surface.addTo(scene, material({ map: photo(styles[i][0]), side: THREE.DoubleSide }), true, TILE));
+  roofs.addTo(scene, material({ map: photo('roof'), side: THREE.DoubleSide }), true, TILE);
+  flats.addTo(scene, material({ map: photo('rooftop'), side: THREE.DoubleSide }), true, TILE);
 }
 
 export function addBakedShadows(scene: THREE.Scene, data: DistrictData, lightDirection: THREE.Vector3) {
@@ -221,19 +260,61 @@ export function addBakedShadows(scene: THREE.Scene, data: DistrictData, lightDir
   scene.add(shadow);
 }
 
+const EAVE = 0.45, TILES = 2.4;
+
+/**
+ * A tiled roof over a house: hipped over a four-cornered plan, otherwise sloping in from every wall to a flat crown.
+ * The eaves overhang the walls. Returns false when the plan is too awkward to roof this way.
+ */
 function addRoof(surface: Surface, ring: Point[], eave: number, peak: number, shade: THREE.Color) {
-  const start = distance(ring[0], ring[1]) >= distance(ring[1], ring[2]) ? 0 : 1;
-  const [a, b, c, d] = Array.from({ length: 4 }, (_, i) => ring[(start + i) % 4]);
-  const length = Math.max(0.1, (distance(a, b) + distance(c, d)) / 2);
-  const ends = Math.min(0.5, (distance(a, d) + distance(b, c)) / (4 * length));
-  const ridge = (t: number): [number, number, number] =>
-    [(a.x + d.x) * (1 - t) / 2 + (b.x + c.x) * t / 2, peak, (a.z + d.z) * (1 - t) / 2 + (b.z + c.z) * t / 2];
-  const vertex = (p: Point): [number, number, number] => [p.x, eave, p.z];
-  const r1 = ridge(ends), r2 = ridge(1 - ends);
-  surface.quad(vertex(a), vertex(b), r2, r1, shade);
-  surface.quad(vertex(c), vertex(d), r1, r2, shade);
-  surface.triangle(vertex(a), r1, vertex(d), shade);
-  surface.triangle(vertex(b), vertex(c), r2, shade);
+  const vertex = (p: Point, y: number): [number, number, number] => [p.x, y, p.z];
+  const sign = area(ring) > 0 ? 1 : -1;
+  const count = ring.length;
+  // Each corner moved along the bisector of its two walls: outwards for the eaves, inwards for the crown.
+  const moved = (by: number) => ring.map((p, i) => {
+    const before = ring[(i + count - 1) % count], after = ring[(i + 1) % count];
+    const d1 = distance(before, p) || 1, d2 = distance(p, after) || 1;
+    const n1 = { x: (p.z - before.z) / d1 * sign, z: -(p.x - before.x) / d1 * sign };
+    const n2 = { x: (after.z - p.z) / d2 * sign, z: -(after.x - p.x) / d2 * sign };
+    const scale = by / Math.max(0.35, 1 + n1.x * n2.x + n1.z * n2.z);
+    return { x: p.x + (n1.x + n2.x) * scale, z: p.z + (n1.z + n2.z) * scale };
+  });
+  const slope = (lowA: Point, lowB: Point, highB: Point, highA: Point, low: number, high: number) => {
+    const run = distance(lowA, lowB) / TILES;
+    const rise = Math.hypot(nearestOnLine(highA, [lowA, lowB]).distance, high - low) / TILES;
+    const along = (p: Point) => ((p.x - lowA.x) * (lowB.x - lowA.x) + (p.z - lowA.z) * (lowB.z - lowA.z)) / (distance(lowA, lowB) * TILES || 1);
+    if (distance(highA, highB) < 0.01) surface.triangle(vertex(lowA, low), vertex(lowB, low), vertex(highA, high), shade, [[0, 0], [run, 0], [along(highA), rise]]);
+    else surface.quad(vertex(lowA, low), vertex(lowB, low), vertex(highB, high), vertex(highA, high), shade, [[0, 0], [run, 0], [along(highB), rise], [along(highA), rise]]);
+  };
+  if (count === 4) {
+    const outer = moved(EAVE);
+    const start = distance(ring[0], ring[1]) >= distance(ring[1], ring[2]) ? 0 : 1;
+    const [a, b, c, d] = Array.from({ length: 4 }, (_, i) => outer[(start + i) % 4]);
+    const length = Math.max(0.1, (distance(a, b) + distance(c, d)) / 2);
+    const half = (distance(a, d) + distance(b, c)) / 4;
+    const ends = Math.min(0.5, half / length);
+    const low = eave - EAVE * (peak - eave) / Math.max(1, half);
+    const ridge = (t: number) => ({ x: (a.x + d.x) * (1 - t) / 2 + (b.x + c.x) * t / 2, z: (a.z + d.z) * (1 - t) / 2 + (b.z + c.z) * t / 2 });
+    const r1 = ridge(ends), r2 = ridge(1 - ends);
+    slope(a, b, r2, r1, low, peak);
+    slope(c, d, r1, r2, low, peak);
+    slope(d, a, r1, r1, low, peak);
+    slope(b, c, r2, r2, low, peak);
+    return true;
+  }
+  const inset = 1.7;
+  const crown = moved(-inset);
+  // A crown that crosses itself or leaves the plan means the house is too thin or too crooked here.
+  if (Math.sign(area(crown)) !== sign || Math.abs(area(crown)) < 4 || crown.some(p => !insidePolygon(p, ring))) return false;
+  const outer = moved(EAVE);
+  const high = Math.min(peak, eave + 1.25), low = eave - EAVE * (high - eave) / inset;
+  for (let i = 0; i < count; i++) {
+    const j = (i + 1) % count;
+    if (sign > 0) slope(outer[i], outer[j], crown[j], crown[i], low, high);
+    else slope(outer[j], outer[i], crown[i], crown[j], low, high);
+  }
+  surface.polygon([crown], high, shade);
+  return true;
 }
 
 function addStreetDetails(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {

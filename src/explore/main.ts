@@ -7,6 +7,7 @@ import { bikeLabels, bikeSpot, bikeStands, type BikeSpot } from './bikeItem';
 import { makeHome } from './home';
 import { Minimap } from './minimap';
 import { Navigation } from './navigation';
+import { stretches } from './route';
 import { Neighbours } from './neighbours';
 import { damp, turn, MAX_PEDESTRIANS, Pedestrians, PeopleMeshes, Person } from './people';
 import { Railway } from './railway';
@@ -59,7 +60,7 @@ async function explore() {
   scene.add(makeHome(data));
   const neighbours = new Neighbours(scene);
   const paused = () => hud.dialog.open || hud.map.open;
-  const navigation = new Navigation(scene, data.roads, p => walkable.canStand(p, 0.3));
+  const navigation = new Navigation(scene, stretches(data.roads, p => walkable.inside(p, 0.3)), p => walkable.canStand(p, 0.3));
   const worldMap = new WorldMap(hud.map, hud.mapCanvas, minimap, (destination, name) => {
     navigation.go(point, destination, name);
     minimap.setRoute(navigation.route);

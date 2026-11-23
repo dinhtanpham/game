@@ -4,6 +4,27 @@ type Segment = { a: number; b: number };
 const key = (p: Point) => `${Math.round(p.x * 10)},${Math.round(p.z * 10)}`;
 const project = (p: Point, a: Point, b: Point) => nearestOnLine(p, [a, b]);
 
+/** The stretches of each street where `keep` holds, cut to the metre where it stops holding. */
+export function stretches(roads: { line: Point[] }[], keep: (p: Point) => boolean) {
+  const kept: { line: Point[] }[] = [];
+  for (const { line } of roads) {
+    let run: Point[] = [];
+    const cut = () => { if (run.length > 1) kept.push({ line: run }); run = []; };
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], steps = Math.max(1, Math.ceil(distance(a, b)));
+      const at = (k: number) => k === 0 ? a : k === steps ? b : { x: a.x + (b.x - a.x) * k / steps, z: a.z + (b.z - a.z) * k / steps };
+      for (let k = i === 1 ? 0 : 1; k <= steps; k++) {
+        const p = at(k);
+        if (!keep(p)) cut();
+        // Between corners, only the ends of a kept stretch are needed.
+        else if (k === 0 || k === steps || !run.length || !keep(at(k + 1))) run.push(p);
+      }
+    }
+    cut();
+  }
+  return kept;
+}
+
 /** Every mapped street and footpath as a graph, for finding the way to a place picked on the map. */
 export class RoadGraph {
   private nodes: Point[] = [];

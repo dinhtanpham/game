@@ -163,10 +163,15 @@ export class WalkableDistrict {
     return false;
   }
 
-  canStand(point: Point, radius = 0.29) {
+  /** Within the edges of the district, which she cannot walk past. */
+  inside(point: Point, radius = 0.29) {
     const [min, max] = district.bounds;
     return point.x > min.x + radius && point.x < max.x - radius
-      && point.z > min.z + radius && point.z < max.z - radius
+      && point.z > min.z + radius && point.z < max.z - radius;
+  }
+
+  canStand(point: Point, radius = 0.29) {
+    return this.inside(point, radius)
       && (!this.water.onStreet(point) || this.bridges.onStreet(point)) && !this.blockedByWall(point, radius);
   }
 }

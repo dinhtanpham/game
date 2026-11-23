@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distance } from '../engine/worldCoords';
-import { parseDistrict } from './district';
+import { parseDistrict, WalkableDistrict } from './district';
 import { homeSpawn } from './home';
-import { guidance, RoadGraph } from './route';
+import { guidance, RoadGraph, stretches } from './route';
 import { storeSpawn } from './store';
 
 const snapshot = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
@@ -32,4 +32,15 @@ test('home and the FamilyMart are joined by a walkable street route', () => {
   const direct = distance(homeSpawn, storeSpawn);
   assert.ok(distance(route[0], homeSpawn) < 8 && distance(route.at(-1)!, storeSpawn) < 25);
   assert.ok(length > direct && length < direct * 1.7, `${length.toFixed(0)} m for ${direct.toFixed(0)} m as the crow flies`);
+});
+
+test('streets are cut where they leave the district, so no route is marked past its edge', () => {
+  const kept = stretches([line([0, 0], [10, 0], [10, 10]), line([0, 20], [10, 20])], ({ x }) => x < 4.5 || x > 9.5);
+  assert.deepEqual(kept.map(road => road.line.map(({ x, z }) => [x, z])), [[[0, 0], [4, 0]], [[10, 0], [10, 10]], [[0, 20], [4, 20]]]);
+  const walkable = new WalkableDistrict(snapshot);
+  // Two places on the northern edge: the streets between them run on outside the mapped district.
+  const from = { x: -144.5, z: -187.5 }, to = { x: 162, z: -214.2 };
+  assert.ok(new RoadGraph(snapshot.roads).route(from, to).some(p => !walkable.inside(p, 0.3)), 'the mapped streets no longer leave the district here');
+  const route = new RoadGraph(stretches(snapshot.roads, p => walkable.inside(p, 0.3))).route(from, to);
+  assert.ok(route.length > 2 && route.every(p => walkable.inside(p, 0.29)));
 });

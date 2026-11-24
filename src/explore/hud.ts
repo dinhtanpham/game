@@ -40,6 +40,7 @@ export function makeHud(app: HTMLElement) {
       <span><kbd>W A S D</kbd> Đi / Lái xe</span><span><kbd>Space</kbd> Nhảy / Phanh</span><span><kbd>F</kbd> Vào nhà · Mua sắm · Lấy xe</span><span><kbd>E</kbd> Xe đạp</span><span><kbd>M</kbd> Bản đồ</span>
     </div>
     <div class="walk-joystick" id="walk-joystick" aria-label="Cần điều khiển di chuyển" hidden><span></span></div>
+    <button class="walk-jump" type="button" id="walk-jump" hidden>Nhảy</button>
     <button class="walk-sprint" type="button" id="walk-sprint" hidden>Chạy</button>
     <div class="walk-loading" id="walk-loading" role="status">Đang dựng đường phố…</div>
     <dialog class="walk-dialog" aria-labelledby="walk-dialog-title">
@@ -123,6 +124,7 @@ export function makeHud(app: HTMLElement) {
     loading: app.querySelector<HTMLElement>('#walk-loading')!,
     joystick: app.querySelector<HTMLElement>('#walk-joystick')!,
     sprint: app.querySelector<HTMLButtonElement>('#walk-sprint')!,
+    jump: app.querySelector<HTMLButtonElement>('#walk-jump')!,
     reset: app.querySelector<HTMLButtonElement>('#walk-reset')!,
     bike: app.querySelector<HTMLButtonElement>('#walk-bike')!,
     bikeState: app.querySelector<HTMLElement>('#walk-bike-state')!,

@@ -10,6 +10,7 @@ export class WalkInput {
   private drag: number | null = null;
   private stick: number | null = null;
   private sprintPointer: number | null = null;
+  private jumpPointer: number | null = null;
   private stickX = 0;
   private stickY = 0;
   yaw = 0;
@@ -21,6 +22,7 @@ export class WalkInput {
     view: HTMLElement,
     joystick: HTMLElement,
     sprintButton: HTMLButtonElement,
+    jumpButton: HTMLButtonElement,
     dialogs: HTMLDialogElement[],
     reset: () => void,
     onJump?: () => void,
@@ -29,7 +31,7 @@ export class WalkInput {
     const paused = () => dialogs.some(dialog => dialog.open);
     const touch = matchMedia('(pointer: coarse)');
     const syncTouch = () => {
-      joystick.hidden = sprintButton.hidden = !touch.matches;
+      joystick.hidden = sprintButton.hidden = jumpButton.hidden = !touch.matches;
     };
     syncTouch();
     touch.addEventListener('change', syncTouch);
@@ -47,7 +49,7 @@ export class WalkInput {
     window.addEventListener('keyup', event => this.keys.delete(event.code));
     const clear = () => {
       this.keys.clear();
-      this.drag = this.stick = this.sprintPointer = null;
+      this.drag = this.stick = this.sprintPointer = this.jumpPointer = null;
       updateStick(0, 0);
     };
     window.addEventListener('blur', clear);
@@ -99,6 +101,13 @@ export class WalkInput {
       sprintButton.setPointerCapture(event.pointerId);
     });
     sprintButton.addEventListener('lostpointercapture', () => { this.sprintPointer = null; });
+    jumpButton.addEventListener('pointerdown', event => {
+      if (this.jumpPointer !== null) return;
+      this.jumpPointer = event.pointerId;
+      jumpButton.setPointerCapture(event.pointerId);
+      if (!paused()) onJump?.();
+    });
+    jumpButton.addEventListener('lostpointercapture', () => { this.jumpPointer = null; });
   }
 
   /** True while she is looking around by hand, and for a moment after, so the camera does not pull away from the view she chose. */
@@ -115,7 +124,7 @@ export class WalkInput {
       x: x / length,
       z: z / length,
       sprint: this.sprintPointer !== null || any(sprint),
-      handbrake: this.keys.has('Space'),
+      handbrake: this.jumpPointer !== null || this.keys.has('Space'),
     };
   }
 }

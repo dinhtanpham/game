@@ -247,7 +247,7 @@ async function explore() {
   let point = { ...walkable.spawn }, vx = 0, vz = 0, yaw = walkable.facing, pitch = 0.19;
   let cameraDistance = 4.6, cameraLift = 0, elapsed = 0;
   let steer = yaw, held: number | null = null;
-  const input = new WalkInput(view, hud.joystick, hud.sprint, [hud.dialog, hud.map, hud.shopDialog], reset, onJump, onInteract);
+  const input = new WalkInput(view, hud.joystick, hud.sprint, hud.jump, [hud.dialog, hud.map, hud.shopDialog], reset, onJump, onInteract);
   hud.reset.addEventListener('click', reset);
 
   function reset() {

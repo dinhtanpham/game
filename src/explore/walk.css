@@ -63,7 +63,23 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-
 }
 .walk-title .walk-jp { margin: 12px 0 0 1px; font: 700 13px/1.2 'Noto Sans JP', sans-serif; letter-spacing: 0.36em; color: var(--gold); }
 .walk-actions { display: flex; gap: 8px; pointer-events: auto; }
-.walk-actions button, .walk-sprint {
+.walk-actions button, .walk-jump {
+  pointer-events: auto;
+  position: fixed;
+  right: calc(max(24px, env(safe-area-inset-right)) + 88px);
+  bottom: max(24px, env(safe-area-inset-bottom));
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  color: #fff8e8;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  touch-action: none;
+}
+.walk-sprint {
   cursor: pointer;
   border: 1px solid var(--line);
   background: var(--glass);

@@ -314,7 +314,20 @@ export class Traffic {
       { x: vehicle.point.x - sin * end, z: vehicle.point.z + cos * end },
       { x: vehicle.point.x + sin * end, z: vehicle.point.z - cos * end },
     ];
-    return candidates.find(p => canStand(p) && !this.blocks(p)) ?? candidates[0];
+    const clear = candidates.find(p => canStand(p) && !this.blocks(p));
+    if (clear) return clear;
+    // If boxed in against a wall or coin-park bay, search expanding rings for a standable spot.
+    for (let ring = 1.4; ring <= 4.6; ring += 0.8) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const p = { x: vehicle.point.x + Math.cos(a) * ring, z: vehicle.point.z + Math.sin(a) * ring };
+        if (canStand(p) && !this.blocks(p)) return p;
+      }
+    }
+    const standable = candidates.find(p => canStand(p));
+    if (standable) return standable;
+    if (canStand(vehicle.point)) return { ...vehicle.point };
+    return candidates[0];
   }
 
   update(player: Point, walkers: Point[], time: number, dt: number) {

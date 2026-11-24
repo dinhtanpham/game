@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ActiveInterior, BuildingEntrance } from './interiors';
+import { SHOP_CATALOG, type ActiveInterior, type BuildingEntrance } from './interiors';
 import { Solid } from './solid';
 
 // A standard Japanese convenience store: glass front with the magazine rack along the window, the
@@ -11,6 +11,7 @@ const DOOR_X = -2.3;
 
 type Shape = 'bag' | 'box' | 'cup' | 'bottle' | 'can' | 'triangle' | 'tray' | 'cover' | 'pack' | 'blob';
 type Goods = { rows: number; width: number; backdrop: string; shapes: Shape[][]; colours: string[] };
+const priceOf = (id: string) => '¥' + SHOP_CATALOG.konbini.find(item => item.id === id)!.price;
 const BRIGHT = ['#e03131', '#f08c00', '#ffd43b', '#2f9e44', '#1c7ed6', '#e64980', '#7048e8', '#f76707'];
 const GOODS = {
   snack: { rows: 4, width: 34, backdrop: '#cfd3cf', shapes: [['bag'], ['bag', 'box']], colours: BRIGHT },
@@ -290,7 +291,7 @@ export function buildKonbini(entrance: BuildingEntrance, root: THREE.Group, mate
   glow.box([0.012, 0.16, 0.3], [counterX + 0.185, 1.45, 3.1], '#ffe8a3');
   solid.box([0.14, 0.2, 0.2], [counterX + 0.2, 1.06, 3.1], '#101214');
   for (const z of [2.78, 3.42]) solid.rod([counterX + 0.2, 0.95, z], [counterX + 0.2, 1.2, z], 0.045, '#fafafa', 10);
-  sign('COFFEE', [0.8, 0.26], [counterX + 0.41, 0.62, 3.1], facing.right, '#3b2a20', '#ffe8a3', '¥120');
+  sign('COFFEE', [0.8, 0.26], [counterX + 0.41, 0.62, 3.1], facing.right, '#3b2a20', '#ffe8a3', priceOf('coffee'));
   // Back shelf with the cigarette wall, microwave and menu boards.
   solid.box([0.4, 1.0, 4.6], [-HALF_W + 0.28, 0.5, counterZ], '#e6e8e4');
   solid.box([0.3, 1.1, 3.2], [-HALF_W + 0.23, 1.75, 0.3], '#d9dcd9');
@@ -298,7 +299,7 @@ export function buildKonbini(entrance: BuildingEntrance, root: THREE.Group, mate
   solid.box([0.38, 0.3, 0.52], [-HALF_W + 0.3, 1.16, -2.0], '#2c2f33');
   glow.box([0.012, 0.18, 0.3], [-HALF_W + 0.495, 1.16, -2.06], '#3a4a55');
   sign('TOBACCO', [1.4, 0.24], [-HALF_W + 0.1, 2.48, 0.3], facing.right, '#343a40');
-  sign('FRIED CHICKEN', [1.2, 0.34], [-HALF_W + 0.1, 2.4, 2.2], facing.right, '#fff3bf', '#c92a2a', '¥220');
+  sign('FRIED CHICKEN', [1.2, 0.34], [-HALF_W + 0.1, 2.4, 2.2], facing.right, '#fff3bf', '#c92a2a', priceOf('famichiki'));
   sign('NIKUMAN', [1.2, 0.34], [-HALF_W + 0.1, 2.4, -1.7], facing.right, '#fff3bf', '#c92a2a', '¥160');
   // Clerk at the first register.
   const clerkX = -HALF_W + 0.85, clerkZ = 1.1;

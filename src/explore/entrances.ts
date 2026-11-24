@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { distance, type Point } from '../engine/worldCoords';
 import type { DistrictData, WalkableDistrict } from './district';
 import type { BuildingEntrance } from './interiors';
-import { shops } from './shops';
+import { overlapsShopFront, shops } from './shops';
 import { Solid } from './solid';
 
 /** Convenience-store chains by the names used in the map data, with their sign colours. */
@@ -72,7 +72,21 @@ export function generatedEntrances(data: DistrictData, walkable: WalkableDistric
     });
   });
 
-  // Every convenience store on the map takes over the door of the building it is in (or the nearest one).
+  // A surveyed convenience store is entered at its own signed front, where the map drops her off.
+  for (const [index, { name, label, front }] of shops.entries()) {
+    const chain = chainOf(name + ' ' + label);
+    if (!chain || !front) continue;
+    const [x, z, degrees] = front, yaw = degrees * Math.PI / 180, nx = Math.sin(yaw), nz = Math.cos(yaw);
+    const point = { x: x + nx * 0.95, z: z + nz * 0.95 }, exitPoint = { x: x + nx * 1.5, z: z + nz * 1.5 };
+    if (!walkable.canStand(point, 0.3) || !walkable.canStand(exitPoint, 0.3) || fixed.some(entrance => distance(entrance.point, point) < 4)) continue;
+    for (let i = doors.length - 1; i >= 0; i--) if (distance(doors[i].point, point) < 4) doors.splice(i, 1);
+    doors.push({
+      id: 'konbini-shop-' + index, kind: 'konbini', name: chain.label, point, exitPoint,
+      exitHeading: Math.atan2(nx, -nz), accent: chain.accent, secondary: chain.secondary, ring: [],
+    });
+  }
+
+  // Every other convenience store on the map takes over the door of the building it is in (or the nearest one).
   const stores = [
     ...data.shops.map(shop => ({ name: shop.name ?? '', at: shop.point as Point })),
     ...shops.map(shop => ({ name: shop.name + ' ' + shop.label, at: shop.pin })),
@@ -95,11 +109,11 @@ export function generatedEntrances(data: DistrictData, walkable: WalkableDistric
   return doors.map(({ ring: _ring, ...entrance }) => entrance);
 }
 
-/** Glass doors and the chain's sign band on the wall at each generated convenience-store door. */
+/** Glass doors and the chain's sign band on the wall at each generated convenience-store door that has no surveyed front. */
 export function storeFronts(entrances: BuildingEntrance[]) {
   const group = new THREE.Group(), solid = new Solid(), signs = new Map<string, THREE.Material>();
   for (const { kind, name, point, exitPoint, accent, secondary } of entrances) {
-    if (kind !== 'konbini') continue;
+    if (kind !== 'konbini' || overlapsShopFront(point, 0.2)) continue;
     const reach = distance(point, exitPoint), nx = (exitPoint.x - point.x) / reach, nz = (exitPoint.z - point.z) / reach;
     const turn = Math.atan2(nx, nz);
     const at = (out: number, y: number): [number, number, number] => [point.x + nx * (out - 0.95), y, point.z + nz * (out - 0.95)];

@@ -5,7 +5,8 @@ import { distance } from '../engine/worldCoords';
 import { parseDistrict, WalkableDistrict } from './district';
 import { generatedEntrances } from './entrances';
 import * as THREE from 'three';
-import { buildEntrances, canStandInside, InteriorScene, nearestInteriorSpot } from './interiors';
+import { buildEntrances, canStandInside, InteriorScene, nearestEntrance, nearestInteriorSpot } from './interiors';
+import { shops } from './shops';
 
 const data = parseDistrict(JSON.parse(readFileSync(new URL('../../public/data/kadoma.geojson', import.meta.url), 'utf8')));
 const walkable = new WalkableDistrict(data);
@@ -25,6 +26,16 @@ test('every convenience store chain on the map can be entered', () => {
   const stores = [...landmarks, ...doors].filter(entrance => entrance.kind === 'konbini');
   assert.ok(stores.length >= 12, stores.length + ' stores');
   for (const chain of ['FamilyMart', '7-Eleven', 'Lawson']) assert.ok(stores.some(store => store.name.includes(chain)), chain);
+});
+
+test('a surveyed convenience store opens where the map drops her off', () => {
+  const fronted = shops.filter(shop => shop.front && shop.kind === 'convenience');
+  assert.ok(fronted.length > 0);
+  for (const shop of fronted) {
+    const door = nearestEntrance(shop.point, doors, 1.6);
+    assert.equal(door?.kind, 'konbini', shop.label);
+    assert.ok(shop.label.includes(door!.name), shop.label);
+  }
 });
 
 test('generated doors keep clear of the hand-placed entrances', () => {

@@ -221,7 +221,8 @@ function addWall(surface: Surface, a: Point, b: Point, top: number, style: numbe
   const spans: [from: number, to: number, u0: number, u1: number][] = [];
   // Bare wall is the left margin of the picture, stretched a little and laid alternately forwards and backwards.
   const bare = (from: number, to: number) => {
-    const strips = Math.ceil((to - from - 0.01) / 1.5);
+    if (to <= from) return;
+    const strips = Math.max(1, Math.ceil((to - from - 0.01) / 1.5));
     for (let i = 0; i < strips; i++) {
       const ends = [0.01, margin - 0.01];
       spans.push([from + (to - from) * i / strips, from + (to - from) * (i + 1) / strips, ends[i % 2], ends[1 - i % 2]]);
@@ -261,7 +262,7 @@ function makeBuildings(scene: THREE.Scene, data: DistrictData, clearance: Street
     for (const ring of rings) {
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], b = ring[(i + 1) % ring.length];
-        if (distance(a, b) < 0.06) continue;
+        if (distance(a, b) < 0.0001) continue;
         addWall(walls, a, b, hasPitchedRoof ? eave : height, style, wallsColor.clone().multiplyScalar(0.94 + (i % 4) * 0.02));
         if (hasBalcony && ring === rings[0]) {
           const scale = 0.715 * Math.sign(signedArea) / distance(a, b);

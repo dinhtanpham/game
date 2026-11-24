@@ -11,10 +11,12 @@
     "test": "node --import tsx --test src/**/*.test.ts"
   },
   "dependencies": {
+    "clipper-lib": "6.4.2",
     "maplibre-gl": "^6.19.0",
     "three": "^0.170.0"
   },
   "devDependencies": {
+    "@types/clipper-lib": "6.4.0",
     "@types/node": "^22.10.0",
     "@types/three": "^0.170.0",
     "tsx": "^4.20.6",

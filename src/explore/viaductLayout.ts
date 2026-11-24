@@ -1,7 +1,7 @@
 import { insidePolygon } from '../engine/streetMap';
 import { distance, nearestOnLine, type Point } from '../engine/worldCoords';
-
-type Road = { line: Point[]; width: number; kind: string };
+import type { Road } from './district';
+import { StreetClearance } from './streetClearance';
 type Lot = { rails: Point[][]; roads: Road[]; buildings: { rings: Point[][] }[] };
 
 /** The stretch of the Keihan viaduct between FamilyMart Kadoma Furukawachō and the streets south of her home. */
@@ -9,11 +9,7 @@ export const VIADUCT_REACH = { west: -370, east: 58 };
 /** Where the space under the tracks is walled in as rental storage rather than fenced. */
 export const STORAGE = { west: -300, east: -150 };
 export const FENCE_HEIGHT = 2.2, BAY = 4;
-/** Metres from the outermost track to the fence. Where the prefectural road runs hard against the north side there is less. */
-const SETBACK = 2.7, ROADSIDE = 0.2;
-
-const PATHS = ['path', 'footway', 'steps', 'pedestrian'];
-const MAINS = ['primary', 'secondary', 'tertiary'];
+const SETBACK = 2.7, UNDER_DECK = 2.35;
 
 /** The outermost rails as lines of points one bay apart: `north` and `south` of the four tracks. */
 export function viaductSides(data: Pick<Lot, 'rails'>) {
@@ -54,31 +50,37 @@ export function shifted(line: Point[], by: number) {
   });
 }
 
+function fenceRing(a: Point, b: Point) {
+  const length = distance(a, b), nx = -(b.z - a.z) / length * 0.1, nz = (b.x - a.x) / length * 0.1;
+  return [{ x: a.x + nx, z: a.z + nz }, { x: b.x + nx, z: b.z + nz },
+    { x: b.x - nx, z: b.z - nz }, { x: a.x - nx, z: a.z - nz }];
+}
+
 /**
  * Bays of the fence that closes off the space under the tracks, open wherever a street passes beneath. `storage` bays
  * are the cream panel wall of the rental storage units.
  */
 export function viaductFence(data: Lot) {
   const { north, south } = viaductSides(data);
-  const roads = data.roads.filter(road => !PATHS.includes(road.kind));
+  if (!north.length) return [];
+  const streetSpace = new StreetClearance(data.roads, 0.1);
   const walls = data.buildings.map(({ rings }) => rings[0]);
-  const clear = (p: Point) => !walls.some(ring => insidePolygon(p, ring)) && roads.every(({ line, width, kind }) => {
-    const margin = kind === 'secondary' ? 0.2 : (MAINS.includes(kind) ? 1.65 : kind === 'service' ? 0 : 0.52) + 0.3;
-    return nearestOnLine(p, line).distance > width / 2 + margin;
-  });
-  const roadside = (p: Point) => roads.some(({ line, kind }) => kind === 'secondary' && nearestOnLine(p, line).distance < 9);
+  const clear = (p: Point) => !walls.some(ring => insidePolygon(p, ring));
+  const prefectural = data.roads.filter(road => road.kind === 'secondary');
+  const roadside = (p: Point) => prefectural.some(({ line }) => nearestOnLine(p, line).distance < 9);
   const bays: { a: Point; b: Point; side: 'north' | 'south'; storage: boolean }[] = [];
   const run = (line: Point[], side: 'north' | 'south') => {
     for (let i = 1; i < line.length; i++) {
       const a = line[i - 1], b = line[i];
-      if (distance(a, b) > BAY * 1.5) continue;
+      const length = distance(a, b);
+      if (length < 0.05 || length > BAY * 1.5 || streetSpace.overlaps(fenceRing(a, b))) continue;
       const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
       if (![a, mid, b].every(clear)) continue;
       bays.push({ a, b, side, storage: side === 'north' && mid.x > STORAGE.west && mid.x < STORAGE.east });
     }
   };
   // The north fence steps in under the deck where the road leaves no room beside it.
-  const tight = shifted(north, -ROADSIDE), wide = shifted(north, -SETBACK);
+  const tight = shifted(north, UNDER_DECK), wide = shifted(north, -SETBACK);
   run(north.map((p, i) => roadside(wide[i]) && p.x < -130 ? tight[i] : wide[i]), 'north');
   run(shifted(south, SETBACK), 'south');
   return bays;
@@ -86,10 +88,7 @@ export function viaductFence(data: Lot) {
 
 /** The fence as thin solid walls. */
 export function viaductObstacles(data: Lot) {
-  return viaductFence(data).map(({ a, b }) => {
-    const length = distance(a, b), nx = -(b.z - a.z) / length * 0.1, nz = (b.x - a.x) / length * 0.1;
-    return { rings: [[{ x: a.x + nx, z: a.z + nz }, { x: b.x + nx, z: b.z + nz }, { x: b.x - nx, z: b.z - nz }, { x: a.x - nx, z: a.z - nz }]], height: FENCE_HEIGHT };
-  });
+  return viaductFence(data).map(({ a, b }) => ({ rings: [fenceRing(a, b)], height: FENCE_HEIGHT }));
 }
 
 /** The brick-red footpath along the south side of the viaduct from the canal streets to FamilyMart. */

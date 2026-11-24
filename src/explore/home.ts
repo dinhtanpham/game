@@ -78,22 +78,22 @@ export function makeHome(data: Lot) {
   front.position.set(HOME.door.x, 0, HOME.door.z);
   front.rotation.y = yaw;
   const solid = new Solid();
-  solid.box([4.5, 0.5, 0.06], [0, 0.3, 0.03], '#3d3a38');
-  solid.box([0.95, 2.02, 0.08], [-1.35, 1.06, 0.05], '#4a3327');
-  solid.box([0.08, 0.3, 0.05], [-1.02, 1.05, 0.11], '#c9b98c');
-  solid.box([1.5, 0.08, 0.75], [-1.35, 2.22, 0.36], '#5d544c');
-  solid.box([1.3, 0.12, 0.55], [-1.35, 0.06, 0.3], '#a9a59a');
+  solid.box([4.5, 0.5, 0.024], [0, 0.3, 0.012], '#3d3a38');
+  solid.box([0.95, 2.02, 0.045], [-1.35, 1.06, 0.0275], '#4a3327');
+  solid.box([0.08, 0.3, 0.013], [-1.02, 1.05, 0.055], '#c9b98c');
+  solid.box([1.5, 0.08, 0.06], [-1.35, 2.22, 0.03], '#5d544c');
+  solid.box([1.3, 0.12, 0.06], [-1.35, 0.06, 0.03], '#a9a59a');
   // Roll shutter of the ground-floor store room, and the meter box beside it.
-  solid.box([2.3, 2.05, 0.05], [0.85, 1.08, 0.04], '#e3e1d8');
-  for (let y = 0.2; y < 2.05; y += 0.17) solid.box([2.3, 0.02, 0.06], [0.85, y, 0.045], '#c2c0b6');
+  solid.box([2.3, 2.05, 0.04], [0.85, 1.08, 0.02], '#e3e1d8');
+  for (let y = 0.2; y < 2.05; y += 0.17) solid.box([2.3, 0.02, 0.02], [0.85, y, 0.043], '#c2c0b6');
   solid.box([0.28, 0.2, 0.03], [-0.62, 1.5, 0.03], '#efe6d2');
-  solid.box([0.3, 0.22, 0.2], [-0.62, 1.12, 0.12], '#b3322b');
-  // First-floor balcony with laundry, as on the terraces around it.
-  solid.box([4.3, 0.1, 0.8], [0, 3.0, 0.4], '#d8d3c6');
-  solid.box([4.3, 0.75, 0.05], [0, 3.42, 0.78], '#8a6a4f');
-  solid.rod([-2, 4.55, 0.6], [2, 4.55, 0.6], 0.015, '#b9bcbc');
+  solid.box([0.3, 0.22, 0.06], [-0.62, 1.12, 0.03], '#b3322b');
+  // Front rail and laundry fit against the wall beside the narrow shared lane.
+  solid.box([4.3, 0.1, 0.06], [0, 3.0, 0.03], '#d8d3c6');
+  solid.box([4.3, 0.75, 0.045], [0, 3.42, 0.035], '#8a6a4f');
+  solid.rod([-2, 4.55, 0.04], [2, 4.55, 0.04], 0.015, '#b9bcbc');
   [['#f1f0ea', -1.4, 0.7], ['#1d5c64', -0.5, 0.62], ['#e9c7c9', 0.4, 0.55], ['#f1f0ea', 1.3, 0.75]].forEach(([color, x, drop]) =>
-    solid.box([0.55, drop as number, 0.02], [x as number, 4.55 - (drop as number) / 2, 0.6], color as string));
+    solid.box([0.55, drop as number, 0.02], [x as number, 4.55 - (drop as number) / 2, 0.04], color as string));
   // Pot plants by the door.
   for (const [x, size] of [[-2.05, 0.34], [2.12, 0.28], [-0.42, 0.22]]) {
     solid.rod([x, 0, 0.3], [x, size * 0.9, 0.3], size * 0.55, '#a8674a', 10);

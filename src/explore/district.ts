@@ -1,11 +1,12 @@
 import type { LngLat } from '../config/locations';
 import { insidePolygon, StreetMap } from '../engine/streetMap';
-import { distance, toWorld, type Point } from '../engine/worldCoords';
+import { distance, nearestOnLine, toWorld, type Point } from '../engine/worldCoords';
 import { apartmentObstacles, isApartmentBlock } from './apartmentLayout';
 import { hasOwadaDistrict, owadaObstacles } from './owadaDistrict';
 import { viaductObstacles } from './viaductLayout';
-import { graves, homeFacing, homeSpawn } from './home';
+import { graves, HOME, homeFacing, homeSpawn } from './home';
 import { STORE, storeFootprint } from './store';
+import { pavement, roadClass, StreetClearance } from './streetClearance';
 import type { WorldData } from '../map/mapManager';
 
 export const district = {
@@ -20,19 +21,11 @@ export const district = {
   ],
 };
 
-export type Road = { line: Point[]; width: number; name: string; kind: string; bridge: boolean };
+export type Road = { line: Point[]; width: number; name: string; kind: string; bridge: boolean; sharedLane?: boolean };
 export type Footprint = { rings: Point[][]; height: number; variant: number };
 export type DistrictData = ReturnType<typeof parseDistrict>;
 
-export function roadClass(road: Road) {
-  if (['primary', 'secondary', 'tertiary'].includes(road.kind)) return 'main';
-  if (['path', 'footway', 'steps', 'pedestrian'].includes(road.kind)) return 'path';
-  return 'local';
-}
-
-export function pavement(road: Road) {
-  return roadClass(road) === 'main' ? 1.65 : roadClass(road) === 'local' && road.kind !== 'service' ? 0.52 : 0;
-}
+export { pavement, roadClass } from './streetClearance';
 
 export function parseDistrict(data: WorldData) {
   const roads: Road[] = [];
@@ -52,13 +45,18 @@ export function parseDistrict(data: WorldData) {
     if (geometry.type === 'LineString') {
       const line = geometry.coordinates.map(point => toWorld(point as LngLat));
       if (line.length < 2) continue;
-      if (properties?.kind === 'road') roads.push({
-        line,
-        width: Number(properties.width) || 4.5,
-        name: String(properties.name || ''),
-        kind: String(properties.highway || 'residential'),
-        bridge: properties.bridge === true,
-      });
+      if (properties?.kind === 'road') {
+        // The mapped centreline passes 1.15 m from the front door on this shared alley.
+        const sharedLane = properties.highway === 'residential' && nearestOnLine(HOME.door, line).distance < 1.5;
+        roads.push({
+          line,
+          width: sharedLane ? 2.1 : Number(properties.width) || 4.5,
+          name: String(properties.name || ''),
+          kind: String(properties.highway || 'residential'),
+          bridge: properties.bridge === true,
+          sharedLane,
+        });
+      }
       if (properties?.kind === 'water') waterways.push(line);
       if (properties?.kind === 'rail') rails.push(line);
     }
@@ -77,7 +75,9 @@ export function parseDistrict(data: WorldData) {
       if (properties?.kind === 'park') parks.push(rings);
     }
   }
-  return { roads, buildings, parks, waterways, rails, signals, shops };
+  // Leave room for wall cladding and rounding of the clipped coordinates.
+  const clearance = new StreetClearance(roads, 0.04);
+  return { roads, buildings: buildings.flatMap(building => clearance.fit(building)), parks, waterways, rails, signals, shops };
 }
 
 export async function loadDistrict() {

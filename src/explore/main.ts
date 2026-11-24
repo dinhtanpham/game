@@ -344,7 +344,15 @@ async function explore() {
     const control = input.movement();
     if (drivenVehicle && driveState) {
       const spec = drivenVehicle.kind.twoWheel ? SCOOTER_SPEC : CAR_SPEC;
-      const canDrive = (p: Point, r: number) => walkable.canStand(p, r) && !traffic.blocks(p, r * 0.65);
+      const { length, width } = drivenVehicle.kind;
+      const halfL = Math.max(0, length / 2 - width * 0.35);
+      const bodyRadius = Math.max(0.32, width / 2);
+      const canDrive = (p: Point) => {
+        const h = driveState!.heading;
+        const fx = Math.sin(h) * halfL, fz = -Math.cos(h) * halfL;
+        const pts: Point[] = [p, { x: p.x + fx, z: p.z + fz }, { x: p.x - fx, z: p.z - fz }];
+        return pts.every(pt => walkable.canStand(pt, bodyRadius) && !traffic.blocks(pt, bodyRadius * 0.65));
+      };
       driveState = stepDrive(
         driveState,
         { throttle: control.z, steer: control.x, handbrake: control.handbrake },

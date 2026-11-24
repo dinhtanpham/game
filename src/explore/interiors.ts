@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { distance, type Point } from '../engine/worldCoords';
 import { homeFacing, homePoint } from './home';
 import { KANSAI_SUPER, SEVEN_ELEVEN } from './owadaDistrict';
+import { buildKonbini } from './konbiniInterior';
 import { Solid } from './solid';
 import { STORE, storeFacing, storePoint } from './store';
 
@@ -219,6 +220,14 @@ export function makeEntranceMarkers(entrances: BuildingEntrance[]): THREE.Group 
   return group;
 }
 
+// Replacement colours for the rooms of ordinary houses, keyed by the colour used in her home.
+const HOUSE_LOOKS: Record<string, string>[] = [
+  {},
+  { '#c9a67c': '#a9825a', '#e6a59d': '#8fb3d9', '#467486': '#d9a441', '#c96f53': '#5b8a72', '#c6c997': '#d2c9a2' },
+  { '#c9a67c': '#dcc7a3', '#e6a59d': '#a8c99b', '#f2ece0': '#e9e9e4', '#ebe3d5': '#e4e4de', '#eee7da': '#e6e6e0', '#8c6548': '#5d4634', '#6d5039': '#4f3d30' },
+  { '#c9a67c': '#b8ab9a', '#e6a59d': '#e8cf7a', '#c6c997': '#b9c4c9', '#526348': '#5b6770', '#8f5f3c': '#6b5a4b', '#467486': '#b0586b' },
+];
+
 const interiorMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.06 });
 
 function addMarker(group: THREE.Group, x: number, z: number, color: string) {
@@ -254,50 +263,62 @@ export class InteriorScene {
 
   enter(entrance: BuildingEntrance): ActiveInterior {
     this.clearMesh();
+    if (entrance.kind === 'konbini') {
+      const store = buildKonbini(entrance, this.root, interiorMaterial);
+      for (const { id, point } of store.spots) addMarker(this.root, point.x, point.z, id === 'exit' ? '#f59e0b' : '#22c55e');
+      this.root.visible = true;
+      this.active = store;
+      return store;
+    }
     const solid = new Solid();
     let active: ActiveInterior;
 
     if (entrance.kind === 'home') {
       const w = 6.6, d = 7.4, h = 3.1;
+      // Her own home keeps its look; other houses mirror the room and change the colours.
+      const look = entrance.id === 'home' ? 0 : 1 + [...entrance.id].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0) >>> 0, 7) % 3;
+      const flip = look % 2 ? -1 : 1, colours = HOUSE_LOOKS[look];
+      const put = (size: [number, number, number], at: [number, number, number], color: string) =>
+        solid.box(size, [at[0] * flip, at[1], at[2]], colours[color] ?? color);
       // Wood plank floor + genkan entry tile.
-      solid.box([w, 0.1, d], [0, 0, 0], '#c9a67c');
-      solid.box([2.2, 0.106, 1.3], [0, 0, d / 2 - 0.65], '#8e8a84');
+      put([w, 0.1, d], [0, 0, 0], '#c9a67c');
+      put([2.2, 0.106, 1.3], [0, 0, d / 2 - 0.65], '#8e8a84');
       // Tatami rug in the living area.
-      solid.box([3.2, 0.112, 2.4], [-0.4, 0, -0.3], '#c6c997');
-      solid.box([3.32, 0.109, 2.52], [-0.4, 0, -0.3], '#526348');
+      put([3.2, 0.112, 2.4], [-0.4, 0, -0.3], '#c6c997');
+      put([3.32, 0.109, 2.52], [-0.4, 0, -0.3], '#526348');
       // Ceiling + cream walls.
-      solid.box([w, 0.12, d], [0, h, 0], '#f7f3eb');
-      solid.box([w, h, 0.16], [0, h / 2, -d / 2], '#f2ece0');
-      solid.box([w, h, 0.16], [0, h / 2, d / 2], '#ebe3d5');
-      solid.box([0.16, h, d], [-w / 2, h / 2, 0], '#eee7da');
-      solid.box([0.16, h, d], [w / 2, h / 2, 0], '#eee7da');
+      put([w, 0.12, d], [0, h, 0], '#f7f3eb');
+      put([w, h, 0.16], [0, h / 2, -d / 2], '#f2ece0');
+      put([w, h, 0.16], [0, h / 2, d / 2], '#ebe3d5');
+      put([0.16, h, d], [-w / 2, h / 2, 0], '#eee7da');
+      put([0.16, h, d], [w / 2, h / 2, 0], '#eee7da');
       // Front door inside genkan.
-      solid.box([1.15, 2.2, 0.12], [0, 1.1, d / 2 - 0.08], '#6e4e37');
+      put([1.15, 2.2, 0.12], [0, 1.1, d / 2 - 0.08], '#6e4e37');
       // Window with daylight glow on back wall.
-      solid.box([2.2, 1.35, 0.08], [-0.5, 1.75, -d / 2 + 0.1], '#d9eefc');
+      put([2.2, 1.35, 0.08], [-0.5, 1.75, -d / 2 + 0.1], '#d9eefc');
       // Bed on left-back corner.
-      solid.box([1.5, 0.45, 2.1], [-2.25, 0.28, -2.2], '#8c6548');
-      solid.box([1.42, 0.18, 1.98], [-2.25, 0.56, -2.2], '#f4eee6');
-      solid.box([1.44, 0.16, 1.3], [-2.25, 0.62, -1.86], '#e6a59d');
-      solid.box([0.65, 0.14, 0.35], [-2.25, 0.66, -2.92], '#ffffff');
+      put([1.5, 0.45, 2.1], [-2.25, 0.28, -2.2], '#8c6548');
+      put([1.42, 0.18, 1.98], [-2.25, 0.56, -2.2], '#f4eee6');
+      put([1.44, 0.16, 1.3], [-2.25, 0.62, -1.86], '#e6a59d');
+      put([0.65, 0.14, 0.35], [-2.25, 0.66, -2.92], '#ffffff');
       // Low chabudai table + two floor cushions.
-      solid.box([1.15, 0.08, 0.78], [-0.3, 0.38, -0.3], '#8f5f3c');
+      put([1.15, 0.08, 0.78], [-0.3, 0.38, -0.3], '#8f5f3c');
       for (const [lx, lz] of [[-0.48, -0.3], [0.48, -0.3], [-0.48, 0.3], [0.48, 0.3]]) {
-        solid.box([0.07, 0.35, 0.07], [-0.3 + lx, 0.18, -0.3 + lz], '#7a4f30');
+        put([0.07, 0.35, 0.07], [-0.3 + lx, 0.18, -0.3 + lz], '#7a4f30');
       }
-      solid.box([0.48, 0.08, 0.48], [-0.3, 0.09, 0.48], '#467486');
-      solid.box([0.48, 0.08, 0.48], [-0.3, 0.09, -1.08], '#c96f53');
+      put([0.48, 0.08, 0.48], [-0.3, 0.09, 0.48], '#467486');
+      put([0.48, 0.08, 0.48], [-0.3, 0.09, -1.08], '#c96f53');
       // TV console + TV on right wall.
-      solid.box([0.55, 0.52, 1.65], [2.85, 0.31, -0.4], '#6d5039');
-      solid.box([0.08, 0.68, 1.18], [2.9, 0.92, -0.4], '#1e2126');
+      put([0.55, 0.52, 1.65], [2.85, 0.31, -0.4], '#6d5039');
+      put([0.08, 0.68, 1.18], [2.9, 0.92, -0.4], '#1e2126');
       // Kitchen counter + fridge on right-back corner.
-      solid.box([0.72, 0.88, 1.75], [2.75, 0.49, -2.45], '#e5e2db');
-      solid.box([0.68, 1.72, 0.68], [2.78, 0.91, -3.2], '#d4dae0');
+      put([0.72, 0.88, 1.75], [2.75, 0.49, -2.45], '#e5e2db');
+      put([0.68, 1.72, 0.68], [2.78, 0.91, -3.2], '#d4dae0');
       // Shoe cabinet near genkan.
-      solid.box([0.42, 0.95, 1.05], [-2.95, 0.52, 2.6], '#8f6747');
+      put([0.42, 0.95, 1.05], [-2.95, 0.52, 2.6], '#8f6747');
 
       addMarker(this.root, 0, 2.75, '#f59e0b');
-      addMarker(this.root, -1.05, -2.0, '#38bdf8');
+      addMarker(this.root, -1.05 * flip, -2.0, '#38bdf8');
 
       active = {
         entrance,
@@ -307,12 +328,12 @@ export class InteriorScene {
           { minX: -0.92, maxX: 0.32, minZ: -0.72, maxZ: 0.12 }, // table
           { minX: 2.35, maxX: 3.25, minZ: -3.6, maxZ: 0.55 },   // kitchen + TV
           { minX: -3.25, maxX: -2.68, minZ: 2.0, maxZ: 3.2 },   // shoe rack
-        ],
+        ].map(box => flip > 0 ? box : { ...box, minX: -box.maxX, maxX: -box.minX }),
         spawn: { x: 0, z: 2.45 },
         facing: 0,
         spots: [
           { id: 'exit', label: 'Ra khỏi nhà', point: { x: 0, z: 2.85 }, radius: 1.35 },
-          { id: 'rest', label: 'Nghỉ ngơi tại nhà', point: { x: -1.05, z: -2.0 }, radius: 1.45 },
+          { id: 'rest', label: look ? 'Ngồi nghỉ một lát' : 'Nghỉ ngơi tại nhà', point: { x: -1.05 * flip, z: -2.0 }, radius: 1.45 },
         ],
       };
     } else {

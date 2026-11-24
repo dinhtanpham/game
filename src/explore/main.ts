@@ -15,6 +15,7 @@ import { stretches } from './route';
 import { Neighbours } from './neighbours';
 import { damp, turn, MAX_PEDESTRIANS, Pedestrians, PeopleMeshes } from './people';
 import { PlayerModel } from './playerModel';
+import { generatedEntrances, NearbyDoorMarkers, storeFronts } from './entrances';
 import { Railway } from './railway';
 import { makeSky } from './sky';
 import { addBakedShadows, makeStreets } from './streetScene';
@@ -78,8 +79,13 @@ async function explore() {
   const people = new PeopleMeshes(scene, MAX_PEDESTRIANS + 4);
   scene.add(makeHome(data));
   const neighbours = new Neighbours(scene);
-  const entrances = buildEntrances();
-  scene.add(makeEntranceMarkers(entrances));
+  const landmarkEntrances = buildEntrances();
+  const doors = generatedEntrances(data, walkable, landmarkEntrances);
+  const entrances = [...landmarkEntrances, ...doors];
+  const storeDoors = [...landmarkEntrances, ...doors.filter(door => door.kind === 'konbini')];
+  const houseDoors = doors.filter(door => door.kind === 'home');
+  const doorMarkers = new NearbyDoorMarkers(doors);
+  scene.add(makeEntranceMarkers(landmarkEntrances), doorMarkers.group, storeFronts(doors));
   const paused = () => hud.dialog.open || hud.map.open || hud.shopDialog.open;
   const navigation = new Navigation(scene, stretches(data.roads, p => walkable.inside(p, 0.3)), p => walkable.canStand(p, 0.3));
   const worldMap = new WorldMap(hud.map, hud.mapCanvas, minimap, (destination, name) => {
@@ -190,6 +196,12 @@ async function explore() {
     triggerJump(jump);
   }
 
+  /** The door she is standing at. A vehicle within reach is taken before an ordinary house door. */
+  function doorNearby() {
+    return nearestEntrance(point, storeDoors)
+      ?? (traffic.nearestVehicle(point) ? null : nearestEntrance(point, houseDoors, 1.6));
+  }
+
   function onInteract() {
     if (paused()) return;
     if (interior.active) {
@@ -198,7 +210,9 @@ async function explore() {
       if (spotInside.id === 'exit') {
         leaveInterior();
       } else if (spotInside.id === 'rest') {
-        if (wallet.yen < 5000) {
+        if (interior.active.entrance.id !== 'home') {
+          hud.toast('Đã ngồi nghỉ một lát.');
+        } else if (wallet.yen < 5000) {
           wallet.yen = Math.min(5000, wallet.yen + 500);
           hud.setWallet(wallet);
           hud.toast('Đã nghỉ ngơi tại nhà! (+¥500 tiền tiêu vặt)');
@@ -221,7 +235,7 @@ async function explore() {
       return;
     }
 
-    const entrance = nearestEntrance(point, entrances);
+    const entrance = doorNearby();
     if (entrance) {
       enterInterior(entrance);
       return;
@@ -459,7 +473,7 @@ async function explore() {
       hud.setPrompt(`Xuống ${drivenVehicle.kind.label}`);
       return;
     }
-    const entrance = nearestEntrance(point, entrances);
+    const entrance = doorNearby();
     if (entrance) {
       hud.setPrompt(`Vào ${entrance.name}`);
       return;
@@ -532,6 +546,7 @@ async function explore() {
         const stance = riding ? 'ride' : !jump.grounded ? 'jump' : 'walk';
         player.pose(point, speed, elapsed, dt, stance, hold, pedals, jump.altitude);
       }
+      doorMarkers.update(point, dt);
       const walkers = pedestrians.update(point, elapsed, dt);
       people.update([...neighbours.update(point, elapsed, dt), ...walkers]);
       traffic.update(point, walkers.map(({ root }) => ({ x: root.position.x, z: root.position.z })), elapsed, dt);

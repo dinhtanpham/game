@@ -78,7 +78,7 @@ export function stepDrive(
   state: DriveState,
   control: DriveControl,
   dt: number,
-  canMove: (point: Point, radius: number) => boolean,
+  canMove: (point: Point, radius: number, heading: number) => boolean,
   spec: DriveSpec = CAR_SPEC,
 ): DriveState {
   let { speed, heading } = state;
@@ -99,6 +99,7 @@ export function stepDrive(
   }
 
   // Only turn while moving; steering reverses when backing up.
+  const prevHeading = heading;
   if (Math.abs(speed) > 0.15 && Math.abs(steer) > 0.02) {
     const speedFactor = Math.min(1, Math.abs(speed) / 3.8);
     const dir = speed >= 0 ? 1 : -1;
@@ -110,16 +111,18 @@ export function stepDrive(
   let { x, z } = state.point;
   const target = { x: x + dx, z: z + dz };
 
-  if (canMove(target, spec.radius)) {
+  if (canMove(target, spec.radius, heading)) {
     x = target.x;
     z = target.z;
-  } else if (canMove({ x: target.x, z }, spec.radius)) {
+  } else if (canMove({ x: target.x, z }, spec.radius, heading)) {
     x = target.x;
     speed *= 0.55;
-  } else if (canMove({ x, z: target.z }, spec.radius)) {
+  } else if (canMove({ x, z: target.z }, spec.radius, heading)) {
     z = target.z;
     speed *= 0.55;
   } else {
+    // Keep the previous heading when rotating in place would wedge the bumper into an obstacle.
+    heading = prevHeading;
     speed *= -0.18;
   }
 

@@ -113,3 +113,26 @@ test('home and stores are enterable, walkable inside, and support purchasing ite
   interior.leave();
   assert.equal(interior.active, null);
 });
+
+test('every building entrance and exit point sits on walkable ground', () => {
+  const walkable = new WalkableDistrict(districtData);
+  const entrances = buildEntrances();
+  for (const entrance of entrances) {
+    assert.equal(walkable.canStand(entrance.point), true, `entrance ${entrance.id} point should be standable`);
+    assert.equal(walkable.canStand(entrance.exitPoint), true, `entrance ${entrance.id} exitPoint should be standable`);
+  }
+});
+
+test('exitVehicle finds a standable spot even when all four cardinal sides are blocked', () => {
+  const scene = new THREE.Scene();
+  const walkable = new WalkableDistrict(districtData);
+  const traffic = new Traffic(scene, districtData, walkable);
+  traffic.update(homeSpawn, [], 1, 0.05);
+  const v = (traffic as unknown as { vehicles: { point: { x: number; z: number } }[] }).vehicles[0];
+  const near = traffic.nearestVehicle(v.point, 4)!;
+  traffic.enterVehicle(near.vehicle);
+  const customStand = (p: { x: number; z: number }) =>
+    Math.hypot(p.x - near.vehicle.point.x, p.z - near.vehicle.point.z) >= 1.9;
+  const exit = traffic.exitVehicle(near.vehicle, customStand);
+  assert.equal(customStand(exit), true, 'exit point must satisfy canStand when cardinal spots are blocked');
+});

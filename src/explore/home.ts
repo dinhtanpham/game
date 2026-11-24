@@ -78,7 +78,7 @@ export function makeHome(data: Lot) {
   front.position.set(HOME.door.x, 0, HOME.door.z);
   front.rotation.y = yaw;
   const solid = new Solid();
-  solid.box([4.5, 0.5, 0.06], [0, 0.3, 0.03], '#3d3a38');
+  solid.box([4.5, 0.5, 0.024], [0, 0.3, 0.012], '#3d3a38');
   solid.box([0.95, 2.02, 0.045], [-1.35, 1.06, 0.0275], '#4a3327');
   solid.box([0.08, 0.3, 0.013], [-1.02, 1.05, 0.055], '#c9b98c');
   solid.box([1.5, 0.08, 0.06], [-1.35, 2.22, 0.03], '#5d544c');

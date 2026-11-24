@@ -35,6 +35,14 @@ test('a surveyed convenience store opens where the map drops her off', () => {
     const door = nearestEntrance(shop.point, doors, 1.6);
     assert.equal(door?.kind, 'konbini', shop.label);
     assert.ok(shop.label.includes(door!.name), shop.label);
+    // No house door is left on the store's own wall.
+    const [x, z, degrees, width] = shop.front!, yaw = degrees * Math.PI / 180;
+    for (const other of doors) {
+      if (other.kind !== 'home') continue;
+      const dx = other.point.x - x, dz = other.point.z - z;
+      const out = dx * Math.sin(yaw) + dz * Math.cos(yaw), along = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw));
+      assert.ok(Math.abs(out - 0.95) > 0.3 || along > width / 2 + 6, other.id + ' beside ' + shop.label);
+    }
   }
 });
 

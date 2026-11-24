@@ -79,7 +79,11 @@ export function generatedEntrances(data: DistrictData, walkable: WalkableDistric
     const [x, z, degrees] = front, yaw = degrees * Math.PI / 180, nx = Math.sin(yaw), nz = Math.cos(yaw);
     const point = { x: x + nx * 0.95, z: z + nz * 0.95 }, exitPoint = { x: x + nx * 1.5, z: z + nz * 1.5 };
     if (!walkable.canStand(point, 0.3) || !walkable.canStand(exitPoint, 0.3) || fixed.some(entrance => distance(entrance.point, point) < 4)) continue;
-    for (let i = doors.length - 1; i >= 0; i--) if (distance(doors[i].point, point) < 4) doors.splice(i, 1);
+    // The store replaces the door of the building it fronts, and any door beside it.
+    const within = { x: x - nx * 0.5, z: z - nz * 0.5 };
+    for (let i = doors.length - 1; i >= 0; i--) {
+      if (distance(doors[i].point, point) < 4 || inside(within, doors[i].ring)) doors.splice(i, 1);
+    }
     doors.push({
       id: 'konbini-shop-' + index, kind: 'konbini', name: chain.label, point, exitPoint,
       exitHeading: Math.atan2(nx, -nz), accent: chain.accent, secondary: chain.secondary, ring: [],

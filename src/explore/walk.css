@@ -339,6 +339,7 @@ kbd {
   white-space: nowrap;
 }
 .walk-prompt {
+  pointer-events: auto;
   position: fixed;
   left: 50%;
   bottom: calc(max(24px, env(safe-area-inset-bottom)) + 54px);
@@ -385,6 +386,7 @@ kbd {
   z-index: 30;
 }
 .walk-shop {
+  pointer-events: auto;
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 0;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { distance, toWorld, type Point } from '../engine/worldCoords';
+import { distance, type Point } from '../engine/worldCoords';
 import { homeFacing, homePoint } from './home';
 import { KANSAI_SUPER, SEVEN_ELEVEN } from './owadaDistrict';
 import { Solid } from './solid';
@@ -77,9 +77,11 @@ export function buildEntrances(): BuildingEntrance[] {
   const fmDoor = storePoint(-2.9, STORE.depth / 2 + 1.15);
   const fmExit = storePoint(-2.9, STORE.depth / 2 + 2.4);
   const sevenSin = Math.sin(SEVEN_ELEVEN.yaw), sevenCos = Math.cos(SEVEN_ELEVEN.yaw);
-  const sevenDoor = { x: SEVEN_ELEVEN.center.x + sevenSin * 4.2, z: SEVEN_ELEVEN.center.z + sevenCos * 4.2 };
-  const owadaFm = toWorld([135.60285, 34.74292]);
-  const sugi = toWorld([135.60268, 34.74295]);
+  const sevenFront = SEVEN_ELEVEN.depth / 2 + 1.2;
+  const sevenDoor = { x: SEVEN_ELEVEN.center.x - sevenSin * sevenFront, z: SEVEN_ELEVEN.center.z - sevenCos * sevenFront };
+  const sevenExit = { x: SEVEN_ELEVEN.center.x - sevenSin * (sevenFront + 1.1), z: SEVEN_ELEVEN.center.z - sevenCos * (sevenFront + 1.1) };
+  const owadaFm = { x: 374.2, z: 92.6 };
+  const sugi = { x: 360.6, z: 93.0 };
 
   return [
     {
@@ -107,7 +109,7 @@ export function buildEntrances(): BuildingEntrance[] {
       kind: 'konbini',
       name: '7-Eleven dưới cầu cạn',
       point: sevenDoor,
-      exitPoint: { x: sevenDoor.x + sevenSin * 1.1, z: sevenDoor.z + sevenCos * 1.1 },
+      exitPoint: sevenExit,
       exitHeading: 0,
       accent: '#e85d22',
       secondary: '#15803d',
@@ -127,7 +129,7 @@ export function buildEntrances(): BuildingEntrance[] {
       kind: 'konbini',
       name: 'FamilyMart Ōwada Ekimae',
       point: owadaFm,
-      exitPoint: { x: owadaFm.x, z: owadaFm.z + 1.5 },
+      exitPoint: { x: owadaFm.x, z: owadaFm.z + 1.0 },
       exitHeading: Math.PI,
       accent: '#16a34a',
       secondary: '#1a88cf',
@@ -137,7 +139,7 @@ export function buildEntrances(): BuildingEntrance[] {
       kind: 'drugstore',
       name: 'Sugi Pharmacy Ōwada',
       point: sugi,
-      exitPoint: { x: sugi.x, z: sugi.z + 1.5 },
+      exitPoint: { x: sugi.x, z: sugi.z + 1.0 },
       exitHeading: Math.PI,
       accent: '#1d4ed8',
       secondary: '#dc2626',

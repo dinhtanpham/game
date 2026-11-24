@@ -5,15 +5,23 @@ import { loadDistrict, WalkableDistrict } from './district';
 import { makeHud } from './hud';
 import { bikeLabels, bikeSpot, bikeStands, type BikeSpot } from './bikeItem';
 import { makeHome } from './home';
+import {
+  buildEntrances, buyShopItem, canStandInside, createWallet, InteriorScene,
+  makeEntranceMarkers, nearestEntrance, nearestInteriorSpot, SHOP_CATALOG,
+} from './interiors';
 import { Minimap } from './minimap';
 import { Navigation } from './navigation';
 import { stretches } from './route';
 import { Neighbours } from './neighbours';
-import { damp, turn, MAX_PEDESTRIANS, Pedestrians, PeopleMeshes, Person } from './people';
+import { damp, turn, MAX_PEDESTRIANS, Pedestrians, PeopleMeshes } from './people';
+import { PlayerModel } from './playerModel';
 import { Railway } from './railway';
 import { makeSky } from './sky';
 import { addBakedShadows, makeStreets } from './streetScene';
-import { Traffic } from './traffic';
+import { Traffic, type StreetVehicle } from './traffic';
+import {
+  CAR_SPEC, createJumpState, SCOOTER_SPEC, stepDrive, stepJump, triggerJump, type DriveState,
+} from './vehicleDrive';
 import { WorldMap } from './worldMap';
 import { WalkInput } from './walkInput';
 import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
@@ -27,12 +35,10 @@ async function explore() {
   const view = document.getElementById('map')!;
   view.setAttribute('aria-label', 'Đường phố 3D Suehirochō, Kadoma');
   const touch = matchMedia('(pointer: coarse)').matches;
-  // Ask a throwaway context which graphics card this is: smooth edges must be chosen before the real one exists.
   const probe = document.createElement('canvas').getContext('webgl2');
   const debug = probe?.getExtension('WEBGL_debug_renderer_info');
   const gpu = probe && debug ? String(probe.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '';
   probe?.getExtension('WEBGL_lose_context')?.loseContext();
-  // `?quality=low` or `?quality=high` overrides the choice made from the graphics card.
   const quality = new URLSearchParams(location.search).get('quality');
   const software = quality ? quality === 'low' : /swiftshader|llvmpipe|software|lavapipe/i.test(gpu);
   const canvas = document.createElement('canvas');
@@ -46,14 +52,14 @@ async function explore() {
   view.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#e4dac1', 58, 265);
+  const outdoorFog = new THREE.Fog('#e4dac1', 58, 265);
+  scene.fog = outdoorFog;
   const sky = makeSky(scene);
-  // Paintwork and glass mirror the sky.
   const reflections = new THREE.PMREMGenerator(renderer);
   scene.environment = reflections.fromScene(scene, 0, 1, 600).texture;
   scene.environmentIntensity = 0.75;
   reflections.dispose();
-  scene.add(new THREE.HemisphereLight('#d9e8f2', '#9f8b71', 1.8));
+  const hemi = new THREE.HemisphereLight('#d9e8f2', '#9f8b71', 1.8);
   const sun = new THREE.DirectionalLight('#ffe0a7', 2.05);
   const shadowExtent = 43;
   const lightDirection = new THREE.Vector3(-55, 48, -38);
@@ -62,24 +68,28 @@ async function explore() {
   Object.assign(sun.shadow.camera, { near: 5, far: 155, left: -shadowExtent, right: shadowExtent, top: shadowExtent, bottom: -shadowExtent });
   sun.shadow.bias = -0.0002;
   sun.shadow.normalBias = 0.022;
-  scene.add(sun, sun.target);
+  scene.add(hemi, sun, sun.target);
+
+  const keepVisible = new Set<THREE.Object3D>([sky, hemi, sun, sun.target]);
   makeStreets(scene, data, walkable);
   if (software) addBakedShadows(scene, data, lightDirection);
   const camera = new THREE.PerspectiveCamera(56, 1, 0.09, 540);
   const minimap = new Minimap(hud.minimap, hud.coordinates, data);
-  const player = new Person(0, true);
   const people = new PeopleMeshes(scene, MAX_PEDESTRIANS + 4);
   scene.add(makeHome(data));
   const neighbours = new Neighbours(scene);
-  const paused = () => hud.dialog.open || hud.map.open;
+  const entrances = buildEntrances();
+  scene.add(makeEntranceMarkers(entrances));
+  const paused = () => hud.dialog.open || hud.map.open || hud.shopDialog.open;
   const navigation = new Navigation(scene, stretches(data.roads, p => walkable.inside(p, 0.3)), p => walkable.canStand(p, 0.3));
   const worldMap = new WorldMap(hud.map, hud.mapCanvas, minimap, (destination, name) => {
+    if (interior.active) leaveInterior();
     navigation.go(point, destination, name);
     minimap.setRoute(navigation.route);
   }, visitArea);
   for (const button of hud.mapButtons) button.addEventListener('click', () => worldMap.toggle());
   window.addEventListener('keydown', event => {
-    if (event.code === 'KeyM' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !hud.dialog.open) {
+    if (event.code === 'KeyM' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !hud.dialog.open && !hud.shopDialog.open) {
       event.preventDefault();
       worldMap.toggle();
     }
@@ -87,14 +97,32 @@ async function explore() {
   const pedestrians = new Pedestrians(data, walkable);
   const traffic = new Traffic(scene, data, walkable);
   const railway = new Railway(scene, data);
-  // Her orange bicycle is hers to take out and ride anywhere. Put away, it stands outside her house or the shop
-  // while she is there, and is otherwise carried out of sight.
   const bicycle = new Bicycle();
   scene.add(bicycle.root);
+
+  // Snapshot all outdoor scene objects so entering a building hides the street cleanly.
+  const outdoorObjects = scene.children.filter(obj => !keepVisible.has(obj));
+
+  const player = new PlayerModel(scene);
+  const interior = new InteriorScene(scene);
+  const wallet = createWallet();
+  hud.setWallet(wallet);
+
   let riding = false, bikeHeading = walkable.facing, rolled = 0, crank = 0, pedalling = false;
   let spot: BikeSpot = 'home', shown = 1;
+  let drivenVehicle: StreetVehicle | null = null;
+  let driveState: DriveState | null = null;
+  const jump = createJumpState();
+
+  function setOutdoorVisible(visible: boolean) {
+    for (const obj of outdoorObjects) obj.visible = visible;
+    sky.visible = visible;
+    scene.fog = visible ? outdoorFog : null;
+    scene.background = visible ? null : new THREE.Color('#222428');
+  }
+
   function toggleBike() {
-    if (paused()) return;
+    if (paused() || interior.active || drivenVehicle) return;
     setRiding(!riding);
   }
   function setRiding(value: boolean) {
@@ -115,23 +143,122 @@ async function explore() {
     if (event.code === 'KeyE' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) toggleBike();
   });
 
+  function enterInterior(entrance: (typeof entrances)[number]) {
+    if (riding) setRiding(false);
+    if (drivenVehicle) exitDrivenVehicle();
+    const active = interior.enter(entrance);
+    setOutdoorVisible(false);
+    point = { ...active.spawn };
+    vx = vz = 0;
+    jump.altitude = jump.vy = 0;
+    jump.grounded = true;
+    yaw = steer = input.yaw = player.heading = active.facing;
+    follow.set(point.x, 1.29, point.z);
+    cameraDistance = 3.2;
+    hud.toast(`Đã vào ${entrance.name}`);
+  }
+
+  function leaveInterior() {
+    const active = interior.active;
+    if (!active) return;
+    if (hud.shopDialog.open) hud.shopDialog.close();
+    interior.leave();
+    setOutdoorVisible(true);
+    point = { ...active.entrance.exitPoint };
+    vx = vz = 0;
+    yaw = steer = input.yaw = player.heading = active.entrance.exitHeading;
+    follow.set(point.x, 1.29, point.z);
+    cameraDistance = 4.6;
+    hud.toast(`Đã rời khỏi ${active.entrance.name}`);
+  }
+
+  function exitDrivenVehicle() {
+    if (!drivenVehicle) return;
+    const label = drivenVehicle.kind.label;
+    const safe = traffic.exitVehicle(drivenVehicle, p => walkable.canStand(p));
+    drivenVehicle = null;
+    driveState = null;
+    point = safe;
+    vx = vz = 0;
+    follow.set(point.x, 1.29, point.z);
+    cameraDistance = 4.6;
+    hud.toast(`Đã xuống ${label}`);
+  }
+
+  function onJump() {
+    if (paused() || drivenVehicle || riding) return;
+    triggerJump(jump);
+  }
+
+  function onInteract() {
+    if (paused()) return;
+    if (interior.active) {
+      const spotInside = nearestInteriorSpot(interior.active, point);
+      if (!spotInside) return;
+      if (spotInside.id === 'exit') {
+        leaveInterior();
+      } else if (spotInside.id === 'rest') {
+        if (wallet.yen < 5000) {
+          wallet.yen = Math.min(5000, wallet.yen + 500);
+          hud.setWallet(wallet);
+          hud.toast('Đã nghỉ ngơi tại nhà! (+¥500 tiền tiêu vặt)');
+        } else {
+          hud.toast('Đã nghỉ ngơi thoải mái tại nhà.');
+        }
+      } else if (spotInside.id === 'shop' && interior.active.entrance.kind !== 'home') {
+        const catalog = SHOP_CATALOG[interior.active.entrance.kind];
+        hud.openShop(interior.active.entrance.name, catalog, wallet, item => {
+          const result = buyShopItem(wallet, item);
+          if (result.ok) hud.setWallet(wallet);
+          return result;
+        });
+      }
+      return;
+    }
+
+    if (drivenVehicle) {
+      exitDrivenVehicle();
+      return;
+    }
+
+    const entrance = nearestEntrance(point, entrances);
+    if (entrance) {
+      enterInterior(entrance);
+      return;
+    }
+
+    const near = traffic.nearestVehicle(point);
+    if (near) {
+      if (riding) setRiding(false);
+      drivenVehicle = near.vehicle;
+      traffic.enterVehicle(drivenVehicle);
+      driveState = { point: { ...drivenVehicle.point }, heading: drivenVehicle.heading, speed: 0 };
+      point = { ...drivenVehicle.point };
+      player.heading = drivenVehicle.heading;
+      input.yaw = yaw = drivenVehicle.heading;
+      vx = vz = 0;
+      hud.toast(`Đã lấy ${near.label}! (W/S chạy, A/D lái, Space phanh, F xuống xe)`);
+    }
+  }
+  hud.promptButton.addEventListener('click', onInteract);
+
   const follow = new THREE.Vector3(), anchor = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
   const desired = new THREE.Vector3();
   let point = { ...walkable.spawn }, vx = 0, vz = 0, yaw = walkable.facing, pitch = 0.19;
   let cameraDistance = 4.6, cameraLift = 0, elapsed = 0;
-  /**
-   * Which way "forward" on the keys points. It is read from the camera when she sets off, changes direction or
-   * looks around, and kept while she keeps pushing the same way, so the camera swinging round behind her does not bend her path.
-   * `held` is the way the keys or stick last pointed, as an angle; pushing the stick further the same way is not a turn.
-   */
   let steer = yaw, held: number | null = null;
-  const input = new WalkInput(view, hud.joystick, hud.sprint, [hud.dialog, hud.map], reset);
+  const input = new WalkInput(view, hud.joystick, hud.sprint, [hud.dialog, hud.map, hud.shopDialog], reset, onJump, onInteract);
   hud.reset.addEventListener('click', reset);
+
   function reset() {
+    if (interior.active) leaveInterior();
+    if (drivenVehicle) exitDrivenVehicle();
     point = { ...walkable.spawn };
     vx = vz = 0;
+    jump.altitude = jump.vy = 0;
+    jump.grounded = true;
     yaw = steer = input.yaw = player.heading = bikeHeading = walkable.facing;
-    if (riding) toggleBike();
+    if (riding) setRiding(false);
     spot = 'home';
     shown = 1;
     pitch = input.pitch = 0.19;
@@ -140,12 +267,14 @@ async function explore() {
     cameraLift = 0;
   }
   reset();
+
   function visitArea(target: Point, heading?: number, named = false) {
+    if (interior.active) leaveInterior();
+    if (drivenVehicle) exitDrivenVehicle();
     if (!walkable.inside(target)) return false;
     const clear = (p: Point) => walkable.canStand(p, VISIT_RADIUS) && !traffic.lanes.onStreet(p) && !traffic.blocks(p, 0.5);
     const arrival = named && clear(target) ? target : nearbyStreet(target, data.roads, clear);
     if (!arrival) return false;
-    // When the safe sidewalk is across the street, turn back towards the chosen storefront.
     if (arrival !== target && named && heading !== undefined) {
       const lookX = target.x + Math.sin(heading) * 1.6;
       const lookZ = target.z - Math.cos(heading) * 1.6;
@@ -166,7 +295,37 @@ async function explore() {
     minimap.setRoute(navigation.route);
     return true;
   }
-  if (import.meta.env.DEV) Object.assign(window, { walkTo: (x: number, z: number, heading = 0, view = heading) => { point = { x, z }; follow.set(x, 0, z); player.heading = heading; yaw = input.yaw = view; }, walkInfo: () => ({ x: point.x, z: point.z, ...renderer.info.render, resolution, fps }), walkScene: scene });
+
+  if (import.meta.env.DEV) {
+    Object.assign(window, {
+      walkTo: (x: number, z: number, heading = 0, view = heading) => {
+        if (interior.active) leaveInterior();
+        if (drivenVehicle) exitDrivenVehicle();
+        point = { x, z };
+        follow.set(x, 0, z);
+        player.heading = heading;
+        yaw = input.yaw = view;
+      },
+      walkActions: {
+        interact: onInteract,
+        jump: onJump,
+        toggleBike,
+        enterById: (id: string) => {
+          const found = entrances.find(e => e.id === id);
+          if (found) enterInterior(found);
+        },
+        leaveInterior,
+      },
+      walkInfo: () => ({
+        x: point.x, z: point.z, altitude: jump.altitude,
+        interior: interior.active?.entrance.id ?? null,
+        driving: drivenVehicle?.kind.label ?? null,
+        yen: wallet.yen,
+        ...renderer.info.render, resolution, fps,
+      }),
+      walkScene: scene,
+    });
+  }
 
   let resolution = 1;
   function resize() {
@@ -183,7 +342,31 @@ async function explore() {
 
   function move(dt: number) {
     const control = input.movement();
-    const stride = riding ? (control.sprint ? 8.4 : 5.3) : control.sprint ? 5.55 : 2.02;
+    if (drivenVehicle && driveState) {
+      const spec = drivenVehicle.kind.twoWheel ? SCOOTER_SPEC : CAR_SPEC;
+      const canDrive = (p: Point, r: number) => walkable.canStand(p, r) && !traffic.blocks(p, r * 0.65);
+      driveState = stepDrive(
+        driveState,
+        { throttle: control.z, steer: control.x, handbrake: control.handbrake },
+        dt,
+        canDrive,
+        spec,
+      );
+      point = { ...driveState.point };
+      player.heading = driveState.heading;
+      traffic.syncDriven(drivenVehicle, driveState.point, driveState.heading, driveState.speed);
+      if (!input.looking && Math.abs(driveState.speed) > 0.35) {
+        input.yaw = turn(input.yaw, driveState.heading, 3.8, dt);
+      }
+      return Math.abs(driveState.speed);
+    }
+
+    stepJump(jump, dt);
+    const stride = interior.active
+      ? (control.sprint ? 3.6 : 1.95)
+      : riding
+        ? (control.sprint ? 8.4 : 5.3)
+        : control.sprint ? 5.55 : 2.02;
     const push = Math.hypot(control.x, control.z) > 0.1 ? Math.atan2(control.x, control.z) : null;
     const turned = push !== null && (held === null || Math.cos(push - held) < 0.95);
     if (input.looking || turned) steer = yaw;
@@ -199,9 +382,12 @@ async function explore() {
     const x = vx * dt, z = vz * dt;
     const origin = point;
     const next = { x: point.x + x, z: point.z + z };
-    // Walls, water and vehicles block the way; a car that has pulled up against her never traps her.
-    const trapped = traffic.blocks(point);
-    const free = (p: typeof point) => walkable.canStand(p) && (trapped || !traffic.blocks(p));
+    const free = interior.active
+      ? (p: Point) => canStandInside(interior.active!, p)
+      : (() => {
+        const trapped = traffic.blocks(point);
+        return (p: Point) => walkable.canStand(p) && (trapped || !traffic.blocks(p));
+      })();
     if (free(next)) point = next;
     else {
       const slideX = { x: point.x + x, z: point.z };
@@ -211,7 +397,6 @@ async function explore() {
     }
     const moved = Math.hypot(point.x - origin.x, point.z - origin.z) / dt;
     if (moved > 0.04) player.heading = turn(player.heading, Math.atan2(point.x - origin.x, origin.z - point.z), riding ? 7 : 14, dt);
-    // The camera swings round behind her as she goes, so steering needs no mouse. Walking towards it leaves it be.
     const ahead = Math.cos(player.heading - input.yaw);
     if (moved > 0.4 && ahead > -0.35 && !input.looking) input.yaw = turn(input.yaw, player.heading, (riding ? 2.6 : 2) * Math.min(1, ahead + 0.6), dt);
     rolled += moved * dt;
@@ -224,27 +409,60 @@ async function explore() {
     pitch = damp(pitch, input.pitch, 16, dt);
     follow.x = damp(follow.x, point.x, 13, dt);
     follow.z = damp(follow.z, point.z, 13, dt);
-    // Trace the real footprint walls behind the character. Pull in immediately and ease out as space opens up.
-    anchor.set(follow.x, 1.32, follow.z);
+    const targetDist = interior.active ? 3.0 : drivenVehicle ? (drivenVehicle.kind.twoWheel ? 4.8 : 6.4) : 4.6;
+    const anchorY = (drivenVehicle ? 1.55 : 1.32) + jump.altitude * 0.45;
+    anchor.set(follow.x, anchorY, follow.z);
     desired.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-    let reach = 4.6, overVehicle = false;
-    for (let d = 0.25; d < 4.61; d += 0.19) {
-      eye.copy(anchor).addScaledVector(desired, d);
-      if (walkable.blockedByWall({ x: eye.x, z: eye.z }, 0.25, eye.y - 0.09)) {
-        reach = Math.max(0.24, d - 0.23);
-        break;
+    let reach = targetDist, overVehicle = false;
+    if (interior.active) {
+      const { bounds } = interior.active;
+      for (let d = 0.25; d < targetDist + 0.01; d += 0.15) {
+        eye.copy(anchor).addScaledVector(desired, d);
+        if (eye.x < bounds.minX + 0.15 || eye.x > bounds.maxX - 0.15 || eye.z < bounds.minZ + 0.15 || eye.z > bounds.maxZ - 0.15 || eye.y > 2.85) {
+          reach = Math.max(0.45, d - 0.18);
+          break;
+        }
       }
-      overVehicle ||= traffic.blocks({ x: eye.x, z: eye.z }, 0.35);
+    } else {
+      for (let d = 0.25; d < targetDist + 0.01; d += 0.19) {
+        eye.copy(anchor).addScaledVector(desired, d);
+        if (walkable.blockedByWall({ x: eye.x, z: eye.z }, 0.25, eye.y - 0.09)) {
+          reach = Math.max(0.24, d - 0.23);
+          break;
+        }
+        overVehicle ||= traffic.blocks({ x: eye.x, z: eye.z }, 0.35);
+      }
     }
-    cameraDistance = Math.min(reach, damp(cameraDistance, reach, 4, dt));
+    cameraDistance = Math.min(reach, damp(cameraDistance, reach, 5, dt));
     camera.position.copy(anchor).addScaledVector(desired, cameraDistance);
-    // Vehicles come and go behind her, so the camera rises to see over one anywhere between it and her
-    // instead of closing in on her.
-    cameraLift = damp(cameraLift, overVehicle ? Math.max(0, 4.2 - camera.position.y) : 0, overVehicle ? 9 : 4, dt);
+    cameraLift = damp(cameraLift, !interior.active && overVehicle ? Math.max(0, 4.2 - camera.position.y) : 0, overVehicle ? 9 : 4, dt);
     camera.position.y += cameraLift;
-    look.set(follow.x + Math.sin(yaw) * 3.6, 1.14 - pitch * 0.48, follow.z - Math.cos(yaw) * 3.6);
+    look.set(follow.x + Math.sin(yaw) * 3.6, (drivenVehicle ? 1.3 : 1.14) + jump.altitude * 0.3 - pitch * 0.48, follow.z - Math.cos(yaw) * 3.6);
     camera.lookAt(look);
     sky.position.copy(camera.position);
+  }
+
+  function updatePrompt() {
+    if (interior.active) {
+      const spotInside = nearestInteriorSpot(interior.active, point);
+      hud.setPrompt(spotInside ? spotInside.label : null);
+      return;
+    }
+    if (drivenVehicle) {
+      hud.setPrompt(`Xuống ${drivenVehicle.kind.label}`);
+      return;
+    }
+    const entrance = nearestEntrance(point, entrances);
+    if (entrance) {
+      hud.setPrompt(`Vào ${entrance.name}`);
+      return;
+    }
+    const near = traffic.nearestVehicle(point);
+    if (near) {
+      hud.setPrompt(`Lấy ${near.label}`);
+      return;
+    }
+    hud.setPrompt(null);
   }
 
   let last = performance.now(), lastMap = -1;
@@ -277,44 +495,59 @@ async function explore() {
       for (let step = 0; step < steps; step++) speed += move(dt / steps) / steps;
     }
     updateCamera(dt);
-    if (riding) bikeHeading = turn(bikeHeading, player.heading, 30, dt);
-    // The bicycle folds away where it is, then turns up wherever it belongs next.
-    const next = bikeSpot(point, riding);
-    shown = damp(shown, next === spot && spot !== 'stowed' ? 1 : 0, 11, dt);
-    if (next !== spot && shown < 0.05) spot = next;
-    const ahead = 0.1;
-    const sin = Math.sin(bikeHeading), cos = Math.cos(bikeHeading);
-    if (spot === 'ride') bicycle.place(point.x + sin * ahead, point.z - cos * ahead, bikeHeading, rolled, crank);
-    else if (spot !== 'stowed') {
-      const { point: rack, heading } = bikeStands[spot];
-      bicycle.place(rack.x, rack.z, heading, rolled, crank, 0.07);
+    updatePrompt();
+
+    if (!interior.active) {
+      if (riding) bikeHeading = turn(bikeHeading, player.heading, 30, dt);
+      const next = bikeSpot(point, riding);
+      shown = damp(shown, next === spot && spot !== 'stowed' ? 1 : 0, 11, dt);
+      if (next !== spot && shown < 0.05) spot = next;
+      const ahead = 0.1;
+      const sin = Math.sin(bikeHeading), cos = Math.cos(bikeHeading);
+      if (spot === 'ride') bicycle.place(point.x + sin * ahead, point.z - cos * ahead, bikeHeading, rolled, crank);
+      else if (spot !== 'stowed') {
+        const { point: rack, heading } = bikeStands[spot];
+        bicycle.place(rack.x, rack.z, heading, rolled, crank, 0.07);
+      }
+      bicycle.root.scale.setScalar(Math.max(0.001, shown));
+      bicycle.root.visible = shown > 0.03;
+      hud.bikeState.textContent = drivenVehicle
+        ? `Đang lái ${drivenVehicle.kind.label}`
+        : bikeLabels[next];
+
+      const body = 1 / player.root.scale.x;
+      const [gripX, gripY, gripZ] = bike.grip;
+      const hold = [-1, 1].map(hand => [hand * gripX * body, gripY * body, (ahead - gripZ) * body]);
+      const pedals = [Math.PI, 0].map(offset => [0, (bike.crank[0] + Math.cos(crank + offset) * bike.crankLength + 0.03) * body,
+        (ahead - bike.crank[1] + Math.sin(crank + offset) * bike.crankLength) * body]);
+      player.visible = !drivenVehicle && cameraDistance > 0.8;
+      if (player.visible) {
+        const stance = riding ? 'ride' : !jump.grounded ? 'jump' : 'walk';
+        player.pose(point, speed, elapsed, dt, stance, hold, pedals, jump.altitude);
+      }
+      const walkers = pedestrians.update(point, elapsed, dt);
+      people.update([...neighbours.update(point, elapsed, dt), ...walkers]);
+      traffic.update(point, walkers.map(({ root }) => ({ x: root.position.x, z: root.position.z })), elapsed, dt);
+      railway.update(elapsed);
+      sun.target.position.set(Math.round(point.x / 3) * 3, 0, Math.round(point.z / 3) * 3);
+      sun.position.copy(sun.target.position).add(lightDirection);
+      const before = navigation.route;
+      hud.guide(navigation.update(point, elapsed));
+      if (navigation.route !== before) minimap.setRoute(navigation.route);
+      worldMap.update(point, player.heading, navigation.route);
+      if (elapsed - lastMap > 0.065) {
+        minimap.draw(point, player.heading);
+        lastMap = elapsed;
+      }
+    } else {
+      hud.bikeState.textContent = interior.active.entrance.name;
+      player.visible = cameraDistance > 0.8;
+      if (player.visible) {
+        player.pose(point, speed, elapsed, dt, !jump.grounded ? 'jump' : 'walk', [], [], jump.altitude);
+      }
     }
-    bicycle.root.scale.setScalar(Math.max(0.001, shown));
-    bicycle.root.visible = shown > 0.03;
-    hud.bikeState.textContent = bikeLabels[next];
-    // Hand and foot targets in body-local metres: [right, up, forward].
-    const body = 1 / player.root.scale.x;
-    const [gripX, gripY, gripZ] = bike.grip;
-    const hold = [-1, 1].map(hand => [hand * gripX * body, gripY * body, (ahead - gripZ) * body]);
-    const pedals = [Math.PI, 0].map(offset => [0, (bike.crank[0] + Math.cos(crank + offset) * bike.crankLength + 0.03) * body,
-      (ahead - bike.crank[1] + Math.sin(crank + offset) * bike.crankLength) * body]);
-    player.pose(point, speed, elapsed, dt, riding ? 'ride' : 'walk', hold, pedals);
-    const walkers = pedestrians.update(point, elapsed, dt);
-    // Backed against a wall the camera ends up inside her, so she is left out of the picture.
-    people.update([...(cameraDistance > 0.8 ? [player] : []), ...neighbours.update(point, elapsed, dt), ...walkers]);
-    traffic.update(point, walkers.map(({ root }) => ({ x: root.position.x, z: root.position.z })), elapsed, dt);
-    railway.update(elapsed);
-    sun.target.position.set(Math.round(point.x / 3) * 3, 0, Math.round(point.z / 3) * 3);
-    sun.position.copy(sun.target.position).add(lightDirection);
+
     renderer.render(scene, camera);
-    const before = navigation.route;
-    hud.guide(navigation.update(point, elapsed));
-    if (navigation.route !== before) minimap.setRoute(navigation.route);
-    worldMap.update(point, player.heading, navigation.route);
-    if (elapsed - lastMap > 0.065) {
-      minimap.draw(point, player.heading);
-      lastMap = elapsed;
-    }
     hud.loading.hidden = true;
   });
 }

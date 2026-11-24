@@ -3,7 +3,7 @@ const back = ['KeyS', 'ArrowDown'];
 const left = ['KeyA', 'ArrowLeft'];
 const right = ['KeyD', 'ArrowRight'];
 const sprint = ['ShiftLeft', 'ShiftRight'];
-const movementKeys = [...forward, ...back, ...left, ...right, ...sprint];
+const movementKeys = [...forward, ...back, ...left, ...right, ...sprint, 'Space'];
 
 export class WalkInput {
   private keys = new Set<string>();
@@ -17,7 +17,15 @@ export class WalkInput {
   /** When the camera was last turned by hand, in milliseconds. */
   private looked = -Infinity;
 
-  constructor(view: HTMLElement, joystick: HTMLElement, sprintButton: HTMLButtonElement, dialogs: HTMLDialogElement[], reset: () => void) {
+  constructor(
+    view: HTMLElement,
+    joystick: HTMLElement,
+    sprintButton: HTMLButtonElement,
+    dialogs: HTMLDialogElement[],
+    reset: () => void,
+    onJump?: () => void,
+    onInteract?: () => void,
+  ) {
     const paused = () => dialogs.some(dialog => dialog.open);
     const touch = matchMedia('(pointer: coarse)');
     const syncTouch = () => {
@@ -32,6 +40,8 @@ export class WalkInput {
         event.preventDefault();
         this.keys.add(event.code);
       }
+      if (event.code === 'Space' && !event.repeat) onJump?.();
+      if (event.code === 'KeyF' && !event.repeat) onInteract?.();
       if (event.code === 'KeyR' && !event.repeat) reset();
     });
     window.addEventListener('keyup', event => this.keys.delete(event.code));
@@ -101,6 +111,11 @@ export class WalkInput {
     const x = this.stickX + Number(any(right)) - Number(any(left));
     const z = -this.stickY + Number(any(forward)) - Number(any(back));
     const length = Math.max(1, Math.hypot(x, z));
-    return { x: x / length, z: z / length, sprint: this.sprintPointer !== null || any(sprint) };
+    return {
+      x: x / length,
+      z: z / length,
+      sprint: this.sprintPointer !== null || any(sprint),
+      handbrake: this.keys.has('Space'),
+    };
   }
 }

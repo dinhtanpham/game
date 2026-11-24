@@ -16,7 +16,7 @@ export function roadClass(road: Road) {
 export function pavement(road: Road) {
   const kind = roadClass(road);
   if (kind === 'main') return 1.65;
-  return kind === 'local' && road.kind !== 'service' && road.width >= 3 ? 0.52 : 0;
+  return kind === 'local' && road.kind !== 'service' && !road.sharedLane ? 0.52 : 0;
 }
 
 export function pavedHalfWidth(road: Road) {

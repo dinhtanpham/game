@@ -21,7 +21,7 @@ export const district = {
   ],
 };
 
-export type Road = { line: Point[]; width: number; name: string; kind: string; bridge: boolean };
+export type Road = { line: Point[]; width: number; name: string; kind: string; bridge: boolean; sharedLane?: boolean };
 export type Footprint = { rings: Point[][]; height: number; variant: number };
 export type DistrictData = ReturnType<typeof parseDistrict>;
 
@@ -45,15 +45,18 @@ export function parseDistrict(data: WorldData) {
     if (geometry.type === 'LineString') {
       const line = geometry.coordinates.map(point => toWorld(point as LngLat));
       if (line.length < 2) continue;
-      if (properties?.kind === 'road') roads.push({
-        line,
+      if (properties?.kind === 'road') {
         // The mapped centreline passes 1.15 m from the front door on this shared alley.
-        width: properties.highway === 'residential' && nearestOnLine(HOME.door, line).distance < 1.5
-          ? 2.1 : Number(properties.width) || 4.5,
-        name: String(properties.name || ''),
-        kind: String(properties.highway || 'residential'),
-        bridge: properties.bridge === true,
-      });
+        const sharedLane = properties.highway === 'residential' && nearestOnLine(HOME.door, line).distance < 1.5;
+        roads.push({
+          line,
+          width: sharedLane ? 2.1 : Number(properties.width) || 4.5,
+          name: String(properties.name || ''),
+          kind: String(properties.highway || 'residential'),
+          bridge: properties.bridge === true,
+          sharedLane,
+        });
+      }
       if (properties?.kind === 'water') waterways.push(line);
       if (properties?.kind === 'rail') rails.push(line);
     }

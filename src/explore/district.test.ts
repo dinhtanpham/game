@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { gossipCorner, graves, homeFootprint, homePoint, homeRack, homeSpawn } from './home';
 import { Navigation } from './navigation';
 import { STORE, storeFootprint, storeSpawn } from './store';
-import { district, parseDistrict, roadClass, WalkableDistrict } from './district';
+import { district, parseDistrict, pavement, roadClass, WalkableDistrict } from './district';
 import { groundsPoint, planters } from './apartmentLayout';
 import { KANSAI_SUPER, OWADA_STATION, SEVEN_ELEVEN } from './owadaDistrict';
 import { hasSurveySign, overlapsShopFront, shops } from './shops';
@@ -96,6 +96,11 @@ test('the game starts on the lane outside her house, facing the front door', () 
   const walkable = new WalkableDistrict(snapshot);
   assert.ok(walkable.canStand(walkable.spawn, 1));
   assert.ok(homeFootprint(snapshot), 'her house is a mapped building');
+  const shared = snapshot.roads.filter(road => road.sharedLane);
+  assert.equal(shared.length, 1);
+  assert.equal(pavement(shared[0]), 0);
+  const narrowTrack = snapshot.roads.find(road => road.kind === 'track' && road.width < 3)!;
+  assert.ok(pavement(narrowTrack) > 0);
   assert.ok(!pavedSpace.overlaps([homePoint(-2.25, 0), homePoint(2.25, 0), homePoint(2.25, 0.062), homePoint(-2.25, 0.062)]));
   const along = (d: number) => ({
     x: walkable.spawn.x + Math.sin(walkable.facing) * d,

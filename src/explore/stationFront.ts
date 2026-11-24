@@ -46,7 +46,7 @@ export function addStationFront(scene: THREE.Scene, data: DistrictData) {
       [x - tx, y + height / 2, z - tz], white, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
   }
   /** Repeats pictures side by side along a wall between two heights. */
-  function clad(face: ReturnType<typeof wall>, from: number, to: number, y0: number, y1: number, tile: number, pick: (i: number) => Cell, out = 0.05) {
+  function clad(face: ReturnType<typeof wall>, from: number, to: number, y0: number, y1: number, tile: number, pick: (i: number) => Cell, out = 0.018) {
     const count = Math.max(1, Math.round((to - from) / tile)), step = (to - from) / count;
     for (let i = 0; i < count; i++) {
       const [u0, v0, u1, v1] = cells[pick(i)];
@@ -116,15 +116,15 @@ export function addStationFront(scene: THREE.Scene, data: DistrictData) {
   const split = SHOP_SPLIT, top = 3.7;
   clad(shop, 0.15, split, 0.04, 2.6, 2.56, i => i === 3 ? 'sugiDoor' : 'sugiWindow');
   clad(shop, split, shop.length - 0.1, 0.04, 2.6, 2.36, () => 'fmWindow');
-  solid.box([split, 1.15, 0.3], shop.at(split / 2, 3.15, -0.08), '#f4f3ec', [0, shop.yaw, 0]);
-  board('sugiFascia', shop.at(5, 3.15, 0.09), shop.yaw, 9.6, 1.1);
-  solid.box([3.7, 2.5, 0.7], shop.at(11.2, 4.05, 0.2), '#d3202c', [0, shop.yaw, 0]);
-  board('sugiKusuri', shop.at(11.2, 4.05, 0.57), shop.yaw, 3.6, 2.4);
-  solid.box([2.9, 2.1, 0.2], shop.at(14.0, 3.85, 0), '#fbfbf6', [0, shop.yaw, 0]);
-  board('sugiDrug', shop.at(14.0, 3.85, 0.12), shop.yaw, 2.8, 2.0);
-  solid.box([shop.length - split, 1.15, 0.3], shop.at((split + shop.length) / 2, 3.15, -0.08), '#f4f3ec', [0, shop.yaw, 0]);
-  clad(shop, split, shop.length, 2.6, top, 0.8, () => 'fmBand', 0.09);
-  board('fmLogo', shop.at(21.6, 3.15, 0.11), shop.yaw, 5.3, 1.0);
+  solid.box([split, 1.15, 0.3], shop.at(split / 2, 3.15, -0.148), '#f4f3ec', [0, shop.yaw, 0]);
+  board('sugiFascia', shop.at(5, 3.15, 0.025), shop.yaw, 9.6, 1.1);
+  solid.box([3.7, 2.5, 0.7], shop.at(11.2, 4.05, -0.335), '#d3202c', [0, shop.yaw, 0]);
+  board('sugiKusuri', shop.at(11.2, 4.05, 0.025), shop.yaw, 3.6, 2.4);
+  solid.box([2.9, 2.1, 0.2], shop.at(14.0, 3.85, -0.085), '#fbfbf6', [0, shop.yaw, 0]);
+  board('sugiDrug', shop.at(14.0, 3.85, 0.025), shop.yaw, 2.8, 2.0);
+  solid.box([shop.length - split, 1.15, 0.3], shop.at((split + shop.length) / 2, 3.15, -0.148), '#f4f3ec', [0, shop.yaw, 0]);
+  clad(shop, split, shop.length, 2.6, top, 0.8, () => 'fmBand');
+  board('fmLogo', shop.at(21.6, 3.15, 0.025), shop.yaw, 5.3, 1.0);
   for (const f of faces({ x: 366, z: 85 })) {
     if (f.mid.x < 377.5 || f.mid.z > 89.2) continue;
     clad(f.face, 0, f.length, 2.6, top, 0.8, () => 'fmBand', 0.07);

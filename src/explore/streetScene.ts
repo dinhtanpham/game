@@ -12,6 +12,7 @@ import { hasSurveySign, overlapsShopFront } from './shops';
 import { addApartmentGrounds, ApartmentBalconies } from './apartmentGrounds';
 import { isApartmentBlock } from './apartmentLayout';
 import { addOwadaDistrict, hasOwadaDistrict, SEVEN_ELEVEN } from './owadaDistrict';
+import { KERB_EDGE, StreetClearance } from './streetClearance';
 
 const colour = (hex: string) => new THREE.Color(hex);
 const material = (params: THREE.MeshLambertMaterialParameters = {}) =>
@@ -19,6 +20,7 @@ const material = (params: THREE.MeshLambertMaterialParameters = {}) =>
 const TILE = 64;
 
 export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {
+  const clearance = new StreetClearance(data.roads);
   const asphalt = photo('asphalt');
   asphalt.repeat.set(2.5, 2.5);
   const concrete = photo('concrete');
@@ -72,8 +74,9 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
         z: a.z + dz * along + dx * across,
       });
       if (curb) {
-        curbs.strip(a, b, width + curb * 2 + 0.25, 0.020, roadEdge);
-        curbs.disc(a, width / 2 + curb + 0.125, 0.020, roadEdge);
+        curbs.strip(a, b, width + (curb + KERB_EDGE) * 2, 0.020, roadEdge);
+        curbs.disc(a, width / 2 + curb + KERB_EDGE, 0.020, roadEdge);
+        if (i === road.line.length - 1) curbs.disc(b, width / 2 + curb + KERB_EDGE, 0.020, roadEdge);
         curbs.strip(a, b, width + curb * 2, 0.022, sidewalk);
         curbs.disc(a, width / 2 + curb, 0.022, sidewalk);
         if (i === road.line.length - 1) curbs.disc(b, width / 2 + curb, 0.022, sidewalk);
@@ -112,19 +115,19 @@ export function makeStreets(scene: THREE.Scene, data: DistrictData, walkable: Wa
   roads.addTo(scene, material({ map: asphalt }), false, TILE);
   marks.addTo(scene, material(), false, TILE);
 
-  makeBuildings(scene, data);
+  makeBuildings(scene, data, clearance);
   if (data.buildings.some(({ rings }) => isApartmentBlock(rings[0]))) addApartmentGrounds(scene, { grass, paving, asphalt });
   scene.add(makeStore());
   addStreetDetails(scene, data, walkable);
   addTownDetails(scene, data, walkable);
   if (hasOwadaDistrict(data)) addOwadaDistrict(scene, data, walkable);
   addViaductStreet(scene, data);
-  addShopSigns(scene, data, walkable);
-  addShopFronts(scene);
+  addShopSigns(scene, data, walkable, clearance);
+  addShopFronts(scene, clearance);
 }
 
 /** Name boards for the shops, clinics and restaurants OpenStreetMap records, hung on the wall facing their street. */
-function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict) {
+function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: WalkableDistrict, clearance: StreetClearance) {
   const streets = new StreetMap(data.roads.map(road => ({ line: road.line, halfWidth: road.width / 2 })), []);
   const columns = 8, rows = 40, cellWidth = 256, cellHeight = 64;
   const canvas = document.createElement('canvas');
@@ -165,7 +168,8 @@ function addShopSigns(scene: THREE.Scene, data: DistrictData, walkable: Walkable
     positions.push(left[0], bottom, left[1], right[0], bottom, right[1], right[0], top, right[1],
       left[0], bottom, left[1], right[0], top, right[1], left[0], top, left[1]);
     uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
-    if (reach > 2.2) {
+    const canopy = (along: number, out: number) => ({ x: x + dz * along + dx * out, z: z - dx * along + dz * out });
+    if (reach > 2.2 && !clearance.overlaps([canopy(-half, 0), canopy(half, 0), canopy(half, 0.81), canopy(-half, 0.81)])) {
       const yaw = Math.atan2(dx, dz);
       awnings.box([half * 1.9, 0.08, 0.85], [x + dx * 0.36, 2.52, z + dz * 0.36], awningColors[i % awningColors.length], [0.24, yaw, 0]);
     }
@@ -237,7 +241,7 @@ function addWall(surface: Surface, a: Point, b: Point, top: number, style: numbe
   }
 }
 
-function makeBuildings(scene: THREE.Scene, data: DistrictData) {
+function makeBuildings(scene: THREE.Scene, data: DistrictData, clearance: StreetClearance) {
   const walls = new Surface();
   const roofs = new Surface(), flats = new Surface();
   const balconies = new ApartmentBalconies();
@@ -249,16 +253,21 @@ function makeBuildings(scene: THREE.Scene, data: DistrictData) {
     const wallsColor = new THREE.Color(tint, tint * (0.985 + (variant % 3) * 0.01), tint * (0.96 + (variant % 4) * 0.015));
     const roofColor = colour(roofColors[(variant * 3 + Math.floor(variant / 11)) % roofColors.length]).multiplyScalar(2.1);
     const pitched = rings.length === 1 && height < 10 && size < 320 && (rings[0].length !== 4 || variant % 4 !== 0);
-    const wallHeight = pitched ? height - Math.min(1.2, height * 0.18) : height;
-    if (!pitched || !addRoof(roofs, rings[0], wallHeight, height + 0.4, roofColor)) {
+    const eave = height - Math.min(1.2, height * 0.18);
+    const hasPitchedRoof = pitched && addRoof(roofs, rings[0], eave, height + 0.4, roofColor, clearance);
+    if (!hasPitchedRoof) {
       flats.polygon(rings, height, pitched ? roofColor : colour('#d8d6d0'));
     }
     for (const ring of rings) {
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i], b = ring[(i + 1) % ring.length];
         if (distance(a, b) < 0.06) continue;
-        addWall(walls, a, b, pitched ? wallHeight : height, style, wallsColor.clone().multiplyScalar(0.94 + (i % 4) * 0.02));
-        if (hasBalcony && ring === rings[0]) balconies.add(a, b, height, Math.sign(signedArea));
+        addWall(walls, a, b, hasPitchedRoof ? eave : height, style, wallsColor.clone().multiplyScalar(0.94 + (i % 4) * 0.02));
+        if (hasBalcony && ring === rings[0]) {
+          const scale = 0.715 * Math.sign(signedArea) / distance(a, b);
+          const outer = (p: Point) => ({ x: p.x + (b.z - a.z) * scale, z: p.z - (b.x - a.x) * scale });
+          if (!clearance.overlaps([a, b, outer(b), outer(a)])) balconies.add(a, b, height, Math.sign(signedArea));
+        }
       }
     }
   }
@@ -312,7 +321,7 @@ const EAVE = 0.45, TILES = 2.4;
  * A tiled roof over a house: hipped over a four-cornered plan, otherwise sloping in from every wall to a flat crown.
  * The eaves overhang the walls. Returns false when the plan is too awkward to roof this way.
  */
-function addRoof(surface: Surface, ring: Point[], eave: number, peak: number, shade: THREE.Color) {
+function addRoof(surface: Surface, ring: Point[], eave: number, peak: number, shade: THREE.Color, clearance: StreetClearance) {
   const vertex = (p: Point, y: number): [number, number, number] => [p.x, y, p.z];
   const sign = area(ring) > 0 ? 1 : -1;
   const count = ring.length;
@@ -332,14 +341,16 @@ function addRoof(surface: Surface, ring: Point[], eave: number, peak: number, sh
     if (distance(highA, highB) < 0.01) surface.triangle(vertex(lowA, low), vertex(lowB, low), vertex(highA, high), shade, [[0, 0], [run, 0], [along(highA), rise]]);
     else surface.quad(vertex(lowA, low), vertex(lowB, low), vertex(highB, high), vertex(highA, high), shade, [[0, 0], [run, 0], [along(highB), rise], [along(highA), rise]]);
   };
+  const overhang = moved(EAVE);
+  const outer = clearance.overlaps(overhang) ? ring : overhang;
+  const extension = outer === ring ? 0 : EAVE;
   if (count === 4) {
-    const outer = moved(EAVE);
     const start = distance(ring[0], ring[1]) >= distance(ring[1], ring[2]) ? 0 : 1;
     const [a, b, c, d] = Array.from({ length: 4 }, (_, i) => outer[(start + i) % 4]);
     const length = Math.max(0.1, (distance(a, b) + distance(c, d)) / 2);
     const half = (distance(a, d) + distance(b, c)) / 4;
     const ends = Math.min(0.5, half / length);
-    const low = eave - EAVE * (peak - eave) / Math.max(1, half);
+    const low = eave - extension * (peak - eave) / Math.max(1, half);
     const ridge = (t: number) => ({ x: (a.x + d.x) * (1 - t) / 2 + (b.x + c.x) * t / 2, z: (a.z + d.z) * (1 - t) / 2 + (b.z + c.z) * t / 2 });
     const r1 = ridge(ends), r2 = ridge(1 - ends);
     slope(a, b, r2, r1, low, peak);
@@ -352,8 +363,12 @@ function addRoof(surface: Surface, ring: Point[], eave: number, peak: number, sh
   const crown = moved(-inset);
   // A crown that crosses itself or leaves the plan means the house is too thin or too crooked here.
   if (Math.sign(area(crown)) !== sign || Math.abs(area(crown)) < 4 || crown.some(p => !insidePolygon(p, ring))) return false;
-  const outer = moved(EAVE);
-  const high = Math.min(peak, eave + 1.25), low = eave - EAVE * (high - eave) / inset;
+  if (clearance.overlaps(crown) ||
+      outer.some((p, i) => {
+        const next = (i + 1) % count;
+        return clearance.overlaps([p, outer[next], crown[next], crown[i]]);
+      })) return false;
+  const high = Math.min(peak, eave + 1.25), low = eave - extension * (high - eave) / inset;
   for (let i = 0; i < count; i++) {
     const j = (i + 1) % count;
     if (sign > 0) slope(outer[i], outer[j], crown[j], crown[i], low, high);

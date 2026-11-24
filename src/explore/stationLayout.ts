@@ -1,7 +1,8 @@
 import type { Point } from '../engine/worldCoords';
 
 /** The street wall shared by Sugi Pharmacy (west) and FamilyMart Ōwada Ekimae (east), and a point just south of it. */
-export const SHOP_WALL = { a: { x: 352.3, z: 90.9 }, b: { x: 379.6, z: 89.3 }, outside: { x: 366, z: 96 } };
+// The south wall of Sugi and FamilyMart, after reserving the street beside the rotary.
+export const SHOP_WALL = { a: { x: 352.31, z: 90.523 }, b: { x: 380.22, z: 88.539 }, outside: { x: 366, z: 96 } };
 /** Where Sugi ends and FamilyMart begins, in metres from the west end of the wall. */
 export const SHOP_SPLIT = 15.5;
 /**

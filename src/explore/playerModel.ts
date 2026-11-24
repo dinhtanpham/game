@@ -1,283 +1,248 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Point } from '../engine/worldCoords';
 import { damp } from './people';
 
-const SHOULDER = 0.145;
+/** The base figure is 1.78 m; she is about 1.6 m. */
+const SCALE = 0.9;
+/** Metres covered by one full stride cycle of each gait at this height. */
+const STRIDE = { walk: 1.5, jog: 2.5, sprint: 3.6 };
+const SIDES = ['l', 'r'] as const;
 
-function faceTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  // Warm fair skin base.
-  ctx.fillStyle = '#ecc5a7';
-  ctx.fillRect(0, 0, 512, 256);
-  // Subtle forehead/cheek/chin shading.
-  const glow = ctx.createRadialGradient(256, 134, 18, 256, 134, 120);
-  glow.addColorStop(0, 'rgba(255, 232, 214, 0.35)');
-  glow.addColorStop(1, 'rgba(205, 152, 120, 0.18)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(120, 30, 272, 210);
-  // Soft rosy blush on cheeks.
-  for (const cx of [205, 307]) {
-    const blush = ctx.createRadialGradient(cx, 148, 3, cx, 148, 26);
-    blush.addColorStop(0, 'rgba(232, 142, 132, 0.28)');
-    blush.addColorStop(1, 'rgba(232, 142, 132, 0)');
-    ctx.fillStyle = blush;
-    ctx.beginPath(); ctx.arc(cx, 148, 26, 0, Math.PI * 2); ctx.fill();
+type Limb = { upper: THREE.Object3D; lower: THREE.Object3D; end: THREE.Object3D };
+type Rig = {
+  mixer: THREE.AnimationMixer;
+  actions: Record<'idle' | 'walk' | 'jog' | 'sprint' | 'jump' | 'sit', THREE.AnimationAction>;
+  pelvis: THREE.Object3D;
+  spine: THREE.Object3D;
+  legs: Limb[];
+  arms: Limb[];
+  /** Orientation of each foot and hand, relative to the figure, when flat on a pedal or closed on a grip. */
+  flatFeet: THREE.Quaternion[];
+  grips: THREE.Quaternion[];
+  ponytail: THREE.Object3D;
+};
+
+const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+const toTarget = new THREE.Vector3(), bend = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3();
+const swing = new THREE.Quaternion(), parentTurn = new THREE.Quaternion(), ownTurn = new THREE.Quaternion();
+
+/** Turns a bone by a rotation given in world space. */
+function turnInWorld(bone: THREE.Object3D, rotation: THREE.Quaternion) {
+  bone.parent!.getWorldQuaternion(parentTurn);
+  bone.getWorldQuaternion(ownTurn).premultiply(rotation);
+  bone.quaternion.copy(parentTurn.invert().multiply(ownTurn));
+  bone.updateWorldMatrix(false, true);
+}
+
+function faceInWorld(bone: THREE.Object3D, orientation: THREE.Quaternion) {
+  bone.parent!.getWorldQuaternion(parentTurn);
+  bone.quaternion.copy(parentTurn.invert().multiply(orientation));
+  bone.updateWorldMatrix(false, true);
+}
+
+/** Two-bone reach: puts the limb's end on the target with the middle joint bending towards the pole. */
+function reach({ upper, lower, end }: Limb, target: THREE.Vector3, pole: THREE.Vector3) {
+  upper.getWorldPosition(a);
+  lower.getWorldPosition(b);
+  end.getWorldPosition(c);
+  const first = a.distanceTo(b), second = b.distanceTo(c);
+  toTarget.subVectors(target, a);
+  const span = THREE.MathUtils.clamp(toTarget.length(), Math.abs(first - second) + 1e-3, (first + second) * 0.999);
+  toTarget.normalize();
+  const along = (first * first - second * second + span * span) / (2 * span);
+  const out = Math.sqrt(Math.max(0, first * first - along * along));
+  bend.copy(pole).addScaledVector(toTarget, -pole.dot(toTarget)).normalize();
+  to.copy(toTarget).multiplyScalar(along).addScaledVector(bend, out).normalize();
+  turnInWorld(upper, swing.setFromUnitVectors(from.subVectors(b, a).normalize(), to));
+  lower.getWorldPosition(b);
+  end.getWorldPosition(c);
+  to.copy(a).addScaledVector(toTarget, span).sub(b).normalize();
+  turnInWorld(lower, swing.setFromUnitVectors(from.subVectors(c, b).normalize(), to));
+}
+
+function tinted(geometry: THREE.BufferGeometry, color: string, matrix?: THREE.Matrix4) {
+  const part = geometry.index ? geometry.toNonIndexed() : geometry;
+  if (matrix) part.applyMatrix4(matrix);
+  const { r, g, b: blue } = new THREE.Color(color);
+  const colors = new Float32Array(part.getAttribute('position').count * 3);
+  for (let i = 0; i < colors.length; i += 3) colors.set([r, g, blue], i);
+  part.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  part.deleteAttribute('uv');
+  return part;
+}
+
+const placed = (position: [number, number, number], scale: [number, number, number], tilt = 0) =>
+  new THREE.Matrix4().compose(new THREE.Vector3(...position), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, 0)), new THREE.Vector3(...scale));
+
+/** Cream canvas sneaker with a gum sole, modelled around the rest-pose foot (toes towards +z). */
+function sneaker(side: number) {
+  const x = side * 0.124;
+  const ball = () => new THREE.SphereGeometry(0.5, 14, 10);
+  return mergeGeometries([
+    tinted(ball(), '#b07846', placed([x, 0.011, 0.002], [0.094, 0.034, 0.262])),
+    tinted(ball(), '#efe9dc', placed([x, 0.026, 0.002], [0.09, 0.026, 0.256])),
+    tinted(ball(), '#e4dccb', placed([x, 0.044, 0.05], [0.084, 0.06, 0.158], 0.2)),
+    tinted(ball(), '#e4dccb', placed([x, 0.062, -0.046], [0.082, 0.112, 0.142])),
+    tinted(ball(), '#f4efe4', placed([x, 0.07, 0.026], [0.042, 0.042, 0.1], 0.5)),
+  ]);
+}
+
+/** Thin round wire-frame glasses in front of the rest-pose eyes. */
+function glasses() {
+  const parts: THREE.BufferGeometry[] = [];
+  const rod = (start: [number, number, number], end: [number, number, number], radius: number) => {
+    const s = new THREE.Vector3(...start), e = new THREE.Vector3(...end);
+    const matrix = new THREE.Matrix4().compose(
+      s.clone().add(e).multiplyScalar(0.5),
+      new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), e.clone().sub(s).normalize()),
+      new THREE.Vector3(1, 1, 1),
+    );
+    parts.push(new THREE.CylinderGeometry(radius, radius, s.distanceTo(e), 5, 1).applyMatrix4(matrix));
+  };
+  for (const side of [-1, 1]) {
+    parts.push(new THREE.TorusGeometry(0.0285, 0.0019, 5, 26).translate(side * 0.0335, 1.655, 0.1));
+    rod([side * 0.062, 1.659, 0.099], [side * 0.081, 1.664, 0.0], 0.0015);
   }
-  // Natural arched dark eyebrows.
-  ctx.strokeStyle = '#2d2320';
-  ctx.lineWidth = 4.2;
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(198, 101); ctx.quadraticCurveTo(222, 92, 241, 100); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(314, 101); ctx.quadraticCurveTo(290, 92, 271, 100); ctx.stroke();
-  // Almond eyes with dark brown irises, lashes and specular highlight.
-  for (const [ex, dir] of [[221, 1], [291, -1]] as [number, number][]) {
-    ctx.fillStyle = '#faf7f4';
-    ctx.beginPath();
-    ctx.ellipse(ex, 118, 15, 8.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#36231a';
-    ctx.beginPath(); ctx.arc(ex, 118, 6.8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#140d0a';
-    ctx.beginPath(); ctx.arc(ex, 118, 3.6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(ex - 2.3, 115.5, 1.8, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#1f1816';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(ex - 16 * dir, 118);
-    ctx.quadraticCurveTo(ex, 106, ex + 15 * dir, 119);
-    ctx.stroke();
-  }
-  // Gentle nose shading.
-  ctx.strokeStyle = 'rgba(176, 126, 98, 0.45)';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath(); ctx.moveTo(256, 122); ctx.lineTo(253, 145); ctx.quadraticCurveTo(256, 150, 261, 146); ctx.stroke();
-  // Soft natural rose-pink lips with gentle smile.
-  ctx.fillStyle = '#c87778';
-  ctx.beginPath();
-  ctx.moveTo(234, 173);
-  ctx.quadraticCurveTo(248, 166, 256, 170);
-  ctx.quadraticCurveTo(264, 166, 278, 173);
-  ctx.quadraticCurveTo(256, 187, 234, 173);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(130, 58, 62, 0.55)';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(235, 173);
-  ctx.quadraticCurveTo(256, 178, 277, 173);
-  ctx.stroke();
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
+  parts.push(new THREE.TorusGeometry(0.0075, 0.0017, 5, 10, Math.PI).translate(0, 1.657, 0.1));
+  return mergeGeometries(parts.map(part => { part.deleteAttribute('uv'); return part.index ? part.toNonIndexed() : part; }));
 }
 
-function shirtTexture() {
+function shadowDisc() {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = canvas.height = 32;
   const ctx = canvas.getContext('2d')!;
-  // Deep petrol teal FamilyMart staff T-shirt.
-  ctx.fillStyle = '#13535b';
-  ctx.fillRect(0, 0, 512, 256);
-  // Subtle fabric fold shading.
-  const shade = ctx.createLinearGradient(0, 0, 0, 256);
-  shade.addColorStop(0, 'rgba(255,255,255,0.06)');
-  shade.addColorStop(0.5, 'rgba(0,0,0,0)');
-  shade.addColorStop(1, 'rgba(0,0,0,0.14)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, 512, 256);
-  // Front chest sits around u = 0.5 (x = 256). Right chest (viewer's left) has "FamilyMart Staff".
-  ctx.fillStyle = '#f2f5f4';
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 17px sans-serif';
-  ctx.fillText('FamilyMart', 216, 86);
-  ctx.font = 'italic 15px sans-serif';
-  ctx.fillText('Staff', 224, 104);
-  // Left chest (viewer's right) has the green-white-blue FamilyMart logo badge.
-  const bx = 282, by = 71, bw = 42, bh = 28;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
-  ctx.fillStyle = '#16a34a';
-  ctx.fillRect(bx, by, bw, 11);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(bx, by + 11, bw, 3);
-  ctx.fillStyle = '#1a88cf';
-  ctx.fillRect(bx, by + 14, bw, 14);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
+  const fade = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  fade.addColorStop(0, '#1b201ba0');
+  fade.addColorStop(0.58, '#1b201b55');
+  fade.addColorStop(1, '#1b201b00');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 32, 32);
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 0.75).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, opacity: 0.72 }),
+  );
+  shadow.renderOrder = 1;
+  return shadow;
 }
 
-function lathe(profile: [number, number][], segments = 16) {
-  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments);
-}
-
-/**
- * High-detail 3D protagonist matching the user's reference: dark teal FamilyMart Staff T-shirt tucked into
- * high-waisted wide black trousers, cream sneakers with gum-brown soles, low black ponytail with wispy bangs,
- * and thin metal round glasses.
- */
+/** The heroine: a rigged, animated figure (Quaternius, CC0) dressed as FamilyMart staff by scripts/build-player-assets.mjs. */
 export class PlayerModel {
   root = new THREE.Group();
   heading = 0;
-  private upper = new THREE.Group();
-  private legs: THREE.Group[] = [];
-  private knees: THREE.Group[] = [];
-  private arms: THREE.Group[] = [];
-  private elbows: THREE.Group[] = [];
-  private ponytail = new THREE.Group();
-  private shadow: THREE.Mesh;
-  private phase = 0;
-  private gait = 0;
-  private running = 0;
+  /** Resolves once the figure has been downloaded and dressed. */
+  ready: Promise<void>;
+  private rig: Rig | null = null;
+  private shadow = shadowDisc();
+  private stride = 0;
+  private weights = { idle: 1, walk: 0, jog: 0, sprint: 0 };
+  private airborne = 0;
   private riding = 0;
+  /** Bones adjusted after the animation mixer last ran, with the pose the mixer left them in. */
+  private adjusted: { bone: THREE.Object3D; turn: THREE.Quaternion; at: THREE.Vector3 }[] = [];
 
   constructor(scene: THREE.Scene) {
-    const skinMat = new THREE.MeshStandardMaterial({ color: '#ecc5a7', roughness: 0.68, metalness: 0.02 });
-    const faceMat = new THREE.MeshStandardMaterial({ map: faceTexture(), roughness: 0.65, metalness: 0.02 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: '#1a181a', roughness: 0.42, metalness: 0.08 });
-    const shirtMat = new THREE.MeshStandardMaterial({ map: shirtTexture(), roughness: 0.78, metalness: 0.02 });
-    const sleeveMat = new THREE.MeshStandardMaterial({ color: '#13535b', roughness: 0.78, metalness: 0.02 });
-    const pantMat = new THREE.MeshStandardMaterial({ color: '#1b1b1e', roughness: 0.82, metalness: 0.02 });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: '#e6dfd0', roughness: 0.72, metalness: 0.02 });
-    const soleMat = new THREE.MeshStandardMaterial({ color: '#a86d3b', roughness: 0.85, metalness: 0.02 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: '#3b3533', roughness: 0.35, metalness: 0.6 });
-    const lensMat = new THREE.MeshStandardMaterial({ color: '#e6f0f5', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.16 });
+    this.root.scale.setScalar(SCALE);
+    scene.add(this.root, this.shadow);
+    this.ready = this.load().catch(error => console.error('Heroine model failed to load', error));
+  }
 
-    const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, x = 0, y = 0, z = 0) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      parent.add(m);
-      return m;
+  private async load() {
+    const loader = new GLTFLoader();
+    const base = import.meta.env.BASE_URL + 'models/';
+    const [figure, motion] = await Promise.all([loader.loadAsync(base + 'heroine.glb'), loader.loadAsync(base + 'heroine-anims.glb')]);
+    const body = figure.scene;
+    // The figure faces +z; everything in the game faces -z.
+    body.rotation.y = Math.PI;
+    this.root.add(body);
+    body.traverse(part => {
+      if (!(part instanceof THREE.Mesh)) return;
+      part.castShadow = true;
+      part.frustumCulled = false;
+      (part.material as THREE.MeshStandardMaterial).envMapIntensity = 0.55;
+    });
+    const bone = (name: string) => {
+      const found = body.getObjectByName(name);
+      if (!found) throw new Error('Missing bone ' + name);
+      return found;
     };
 
-    this.root.add(this.upper);
-    this.root.scale.setScalar(0.97);
-
-    // High-waisted black trousers pelvis + waistband + button.
-    const pelvis = mesh(lathe([[0, 0.82], [0.135, 0.84], [0.155, 0.91], [0.145, 0.99], [0.125, 1.06], [0, 1.07]], 18), pantMat, this.upper);
-    pelvis.scale.set(1.06, 1, 0.72);
-    mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.008, 10), rimMat, this.upper, 0, 1.045, -0.092).rotation.x = Math.PI / 2;
-
-    // Sculpted tucked-in FamilyMart Staff T-shirt torso.
-    const torsoGeo = lathe([[0, 1.04], [0.122, 1.05], [0.134, 1.14], [0.156, 1.24], [0.162, 1.33], [0.142, 1.375], [0.052, 1.39], [0, 1.39]], 20);
-    const torso = mesh(torsoGeo, shirtMat, this.upper);
-    torso.scale.set(1.04, 1, 0.68);
-    // LatheGeometry places u = 0.5 (phi = PI) directly at -z (front).
-
-    // Neck.
-    mesh(new THREE.CylinderGeometry(0.041, 0.046, 0.12, 14), skinMat, this.upper, 0, 1.43, 0);
-
-    // Sculpted head with painted face texture facing -z.
-    const headGeo = lathe([[0, -0.095], [0.036, -0.088], [0.064, -0.058], [0.08, -0.01], [0.084, 0.04], [0.078, 0.085], [0.056, 0.11], [0, 0.118]], 22);
-    const head = mesh(headGeo, faceMat, this.upper, 0, 1.565, -0.008);
-    head.scale.set(0.95, 1, 1.04);
-    // LatheGeometry places u = 0.5 (phi = PI) directly at -z (front).
-
-    // Ears.
-    for (const side of [-1, 1]) {
-      const ear = mesh(new THREE.SphereGeometry(0.022, 10, 8), skinMat, this.upper, side * 0.08, 1.56, 0.002);
-      ear.scale.set(0.55, 1.15, 0.72);
-    }
-
-    // Hair cap, parted bangs, wispy face-framing strands, and low ponytail.
-    const crown = mesh(new THREE.SphereGeometry(0.095, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.64), hairMat, this.upper, 0, 1.585, 0.006);
-    crown.scale.set(0.97, 1.02, 1.06);
-    const backHair = mesh(new THREE.SphereGeometry(0.092, 16, 12), hairMat, this.upper, 0, 1.57, 0.024);
-    backHair.scale.set(0.95, 1.02, 0.96);
-    // Parted forehead bangs sweeping to each side.
-    for (const side of [-1, 1]) {
-      const bang = mesh(new THREE.SphereGeometry(0.058, 12, 10), hairMat, this.upper, side * 0.048, 1.64, -0.052);
-      bang.scale.set(1.05, 0.56, 0.85);
-      bang.rotation.z = side * -0.45;
-      // Wispy strands framing the cheeks.
-      const wisp = mesh(new THREE.ConeGeometry(0.011, 0.14, 8), hairMat, this.upper, side * 0.078, 1.535, -0.044);
-      wisp.rotation.z = side * 0.08;
-      wisp.rotation.x = Math.PI;
-    }
-    // Low ponytail gathered at nape.
-    this.ponytail.position.set(0, 1.515, 0.092);
-    this.upper.add(this.ponytail);
-    mesh(new THREE.TorusGeometry(0.024, 0.007, 6, 14), rimMat, this.ponytail, 0, 0, 0).rotation.x = Math.PI / 2;
-    const tail = mesh(lathe([[0, -0.22], [0.014, -0.17], [0.028, -0.09], [0.032, -0.02], [0.022, 0.01], [0, 0.02]], 12), hairMat, this.ponytail, 0, -0.01, 0.015);
-    tail.rotation.x = 0.22;
-
-    // Thin round/oval wire-frame glasses.
-    for (const side of [-1, 1]) {
-      const frame = mesh(new THREE.TorusGeometry(0.027, 0.0024, 6, 20), rimMat, this.upper, side * 0.036, 1.576, -0.096);
-      frame.scale.set(1.05, 0.96, 1);
-      mesh(new THREE.CircleGeometry(0.026, 16), lensMat, this.upper, side * 0.036, 1.576, -0.096);
-      mesh(new THREE.BoxGeometry(0.003, 0.003, 0.105), rimMat, this.upper, side * 0.068, 1.578, -0.045);
-    }
-    mesh(new THREE.BoxGeometry(0.02, 0.003, 0.003), rimMat, this.upper, 0, 1.582, -0.097);
-
-    // Arms & legs.
-    const sleeveGeo = lathe([[0.046, -0.15], [0.048, -0.06], [0.052, 0.02], [0, 0.05]], 14);
-    const upperArmGeo = new THREE.CylinderGeometry(0.033, 0.028, 0.23, 12);
-    const forearmGeo = new THREE.CylinderGeometry(0.027, 0.022, 0.23, 12);
-    const thighGeo = lathe([[0.084, -0.4], [0.088, -0.2], [0.092, 0.0], [0.06, 0.04], [0, 0.04]], 14);
-    const shinGeo = lathe([[0.096, -0.4], [0.088, -0.22], [0.084, -0.02], [0.072, 0.03], [0, 0.03]], 14);
-
-    for (const side of [-1, 1]) {
-      const arm = new THREE.Group();
-      arm.position.set(side * SHOULDER, 1.335, 0);
-      arm.rotation.z = side * 0.08;
-      this.upper.add(arm);
-      mesh(new THREE.SphereGeometry(0.054, 12, 10), sleeveMat, arm, 0, 0.005, 0);
-      mesh(sleeveGeo, sleeveMat, arm, side * 0.008, -0.01, 0);
-      mesh(upperArmGeo, skinMat, arm, side * 0.006, -0.16, 0);
-      const elbow = new THREE.Group();
-      elbow.position.set(side * 0.006, -0.273, 0);
-      arm.add(elbow);
-      mesh(forearmGeo, skinMat, elbow, 0, -0.115, 0);
-      const hand = mesh(new THREE.SphereGeometry(0.027, 10, 8), skinMat, elbow, 0, -0.25, -0.004);
-      hand.scale.set(0.85, 1.45, 0.95);
-
-      const thigh = new THREE.Group();
-      thigh.position.set(side * 0.082, 0.873, 0);
-      this.upper.add(thigh);
-      mesh(thighGeo, pantMat, thigh, 0, 0, 0);
-      const knee = new THREE.Group();
-      knee.position.set(0, -0.395, 0);
-      thigh.add(knee);
-      mesh(shinGeo, pantMat, knee, 0, 0, 0.004);
-      // Cream sneaker upper + chunky gum-brown outsole.
-      const shoe = mesh(new THREE.SphereGeometry(0.064, 12, 10), shoeMat, knee, 0, -0.415, -0.048);
-      shoe.scale.set(0.95, 0.82, 2.05);
-      const sole = mesh(new THREE.BoxGeometry(0.115, 0.032, 0.255), soleMat, knee, 0, -0.452, -0.048);
-      sole.castShadow = false;
-      const toe = mesh(new THREE.SphereGeometry(0.042, 10, 8), soleMat, knee, 0, -0.43, -0.158);
-      toe.scale.set(1.15, 0.65, 0.72);
-
-      this.arms.push(arm);
-      this.elbows.push(elbow);
-      this.legs.push(thigh);
-      this.knees.push(knee);
-    }
-
-    // Ground contact shadow disc.
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 32;
-    const ctx = canvas.getContext('2d')!;
-    const fade = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    fade.addColorStop(0, '#1b201ba0');
-    fade.addColorStop(0.58, '#1b201b55');
-    fade.addColorStop(1, '#1b201b00');
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, 32, 32);
-    this.shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.9, 0.75).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, opacity: 0.72 }),
+    // Accessories are modelled around the rest pose and then handed to the bone that carries them.
+    const worn = (mesh: THREE.Object3D, carrier: THREE.Object3D) => {
+      if (mesh instanceof THREE.Mesh) mesh.castShadow = true;
+      body.add(mesh);
+      carrier.attach(mesh);
+      return mesh;
+    };
+    this.root.updateWorldMatrix(true, true);
+    const head = bone('Head');
+    const hair = bone('Hair') as THREE.Mesh;
+    worn(hair, head);
+    // The head bone has its own axes, so the tail swings inside a holder that keeps the figure's.
+    const ponytail = new THREE.Group(), holder = new THREE.Group();
+    holder.position.set(0, 1.618, -0.118);
+    holder.add(ponytail);
+    const tail = new THREE.Mesh(
+      new THREE.LatheGeometry([[0.001, -0.225], [0.019, -0.19], [0.031, -0.13], [0.034, -0.07], [0.026, -0.02], [0.02, 0.004], [0.001, 0.012]].map(([x, y]) => new THREE.Vector2(x, y)), 10),
+      hair.material,
     );
-    this.shadow.renderOrder = 1;
-    scene.add(this.root, this.shadow);
+    tail.scale.set(1.15, 1, 0.8);
+    tail.castShadow = true;
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.006, 5, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a2a30', roughness: 0.8 }));
+    tie.position.y = -0.012;
+    ponytail.add(tail, tie);
+    worn(holder, head);
+    worn(new THREE.Mesh(glasses(), new THREE.MeshStandardMaterial({ color: '#2f2a28', roughness: 0.32, metalness: 0.7 })), head);
+    const shoeMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    // The base figure is eight heads tall; she is nearer seven.
+    head.scale.setScalar(1.09);
+    SIDES.forEach((side, i) => worn(new THREE.Mesh(sneaker(i ? -1 : 1), shoeMaterial), bone('foot_' + side)));
+
+    const limb = (upper: string, lower: string, end: string, side: string): Limb =>
+      ({ upper: bone(upper + side), lower: bone(lower + side), end: bone(end + side) });
+    const legs = SIDES.map(side => limb('thigh_', 'calf_', 'foot_', side));
+    const arms = SIDES.map(side => limb('upperarm_', 'lowerarm_', 'hand_', side));
+    const figureTurn = body.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const flatFeet = legs.map(leg => figureTurn.clone().multiply(leg.end.getWorldQuaternion(new THREE.Quaternion())));
+    // T-pose palms face down along the arm; on the handlebar the hands point forwards, palms down.
+    const grips = arms.map((arm, i) => figureTurn.clone()
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (i ? 1 : -1) * 1.25))
+      .multiply(body.getWorldQuaternion(new THREE.Quaternion()))
+      .multiply(figureTurn.clone().multiply(arm.end.getWorldQuaternion(new THREE.Quaternion()))));
+
+    // Standing still: the modelled pose with her arms hanging at her sides.
+    const axis = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(body.getWorldQuaternion(new THREE.Quaternion()));
+    arms.forEach((arm, i) => {
+      const side = i ? -1 : 1;
+      turnInWorld(arm.upper, new THREE.Quaternion().setFromAxisAngle(axis(0, 0, 1), -side * 1.41));
+      turnInWorld(arm.lower, new THREE.Quaternion().setFromAxisAngle(axis(0, 1, 0), -side * 1.15));
+      turnInWorld(arm.lower, new THREE.Quaternion().setFromAxisAngle(axis(1, 0, 0), -0.2));
+    });
+    const stand = new THREE.AnimationClip('Stand', 1, [...new Set(motion.animations.flatMap(clip => clip.tracks.map(track => track.name)))].map(name => {
+      const [part, property] = name.split('.');
+      return property === 'position'
+        ? new THREE.VectorKeyframeTrack(name, [0], bone(part).position.toArray())
+        : new THREE.QuaternionKeyframeTrack(name, [0], bone(part).quaternion.toArray());
+    }));
+
+    const mixer = new THREE.AnimationMixer(body);
+    const action = (name: string) => {
+      const clip = [stand, ...motion.animations].find(candidate => candidate.name === name);
+      if (!clip) throw new Error('Missing animation ' + name);
+      const made = mixer.clipAction(clip);
+      made.play();
+      made.setEffectiveWeight(0);
+      return made;
+    };
+    this.rig = {
+      mixer, legs, arms, flatFeet, grips, ponytail,
+      pelvis: bone('pelvis'), spine: bone('spine_02'),
+      actions: {
+        idle: action('Stand'), walk: action('Walk_Loop'), jog: action('Jog_Fwd_Loop'),
+        sprint: action('Sprint_Loop'), jump: action('Jump_Loop'), sit: action('Sitting_Idle_Loop'),
+      },
+    };
   }
 
   set visible(value: boolean) {
@@ -285,75 +250,114 @@ export class PlayerModel {
     this.shadow.visible = value;
   }
 
-  private reach(forward: number, down: number, upperLength: number, lowerLength: number) {
-    const length = Math.min(Math.hypot(forward, down), (upperLength + lowerLength) * 0.995);
-    const bend = Math.PI - Math.acos(THREE.MathUtils.clamp((upperLength ** 2 + lowerLength ** 2 - length ** 2) / (2 * upperLength * lowerLength), -1, 1));
-    const lead = Math.acos(THREE.MathUtils.clamp((upperLength ** 2 + length ** 2 - lowerLength ** 2) / (2 * upperLength * length), -1, 1));
-    return { aim: Math.atan2(forward, down), lead, bend };
+  get visible() {
+    return this.root.visible;
   }
 
+  /**
+   * hold and pedals are the handlebar grips and pedal tops as [right, up, forward] from her feet, in her own
+   * (unscaled) units; they are only used while riding.
+   */
   pose(
     point: Point, speed: number, elapsed: number, dt: number,
     stance: 'walk' | 'ride' | 'jump' = 'walk',
     hold: number[][] = [], pedals: number[][] = [], altitude = 0,
   ) {
-    this.riding = damp(this.riding, Number(stance === 'ride'), 9, dt);
-    if (stance === 'ride') speed = 0;
-    this.gait = damp(this.gait, stance === 'jump' ? 0 : Math.min(1, speed / 1.7), 11, dt);
-    this.running = damp(this.running, THREE.MathUtils.smoothstep(speed, 2.6, 5), 7, dt);
-    this.phase += dt * (4.6 + speed * 1.32);
     this.root.position.set(point.x, 0.053 + altitude, point.z);
     this.root.rotation.y = -this.heading;
-
     this.shadow.position.set(point.x, 0.052, point.z);
-    const shadowScale = Math.max(0.45, 1 - altitude * 0.32);
-    this.shadow.scale.setScalar(shadowScale);
+    this.shadow.scale.setScalar(Math.max(0.45, 1 - altitude * 0.32));
+    const rig = this.rig;
+    if (!rig) return;
 
-    const cycle = Math.sin(this.phase);
-    const stride = this.gait * (0.43 + 0.29 * this.running);
-    this.upper.position.y = 0.004 * Math.sin(elapsed * 2.1) + this.gait * (0.016 + this.running * 0.051) * (1 - Math.cos(this.phase * 2));
-    this.upper.rotation.set(-this.running * 0.105, cycle * stride * 0.08, cycle * stride * 0.045);
-    this.ponytail.rotation.x = 0.14 + this.running * 0.35 + (stance === 'jump' ? 0.3 : Math.abs(cycle) * this.gait * 0.15);
+    // The mixer skips bones whose animated value has not changed, so undo last frame's adjustments first.
+    for (const { bone, turn, at } of this.adjusted) {
+      bone.quaternion.copy(turn);
+      bone.position.copy(at);
+    }
+    this.adjusted.length = 0;
+    this.riding = damp(this.riding, Number(stance === 'ride'), 9, dt);
+    this.airborne = damp(this.airborne, Number(stance === 'jump'), 16, dt);
+    if (stance === 'ride') speed = 0;
+    const { smoothstep } = THREE.MathUtils;
+    const moving = smoothstep(speed, 0.12, 0.9), jogging = smoothstep(speed, 2.5, 3.5), sprinting = smoothstep(speed, 4.4, 5.4);
+    const goal = { idle: 1 - moving, walk: moving * (1 - jogging), jog: moving * jogging * (1 - sprinting), sprint: moving * jogging * sprinting };
+    const gaits = ['idle', 'walk', 'jog', 'sprint'] as const;
+    for (const gait of gaits) this.weights[gait] = damp(this.weights[gait], goal[gait], 10, dt);
+    const total = gaits.reduce((sum, gait) => sum + this.weights[gait], 0) || 1;
+    const paced = this.weights.walk + this.weights.jog + this.weights.sprint;
+    const length = paced > 0.001
+      ? (this.weights.walk * STRIDE.walk + this.weights.jog * STRIDE.jog + this.weights.sprint * STRIDE.sprint) / paced
+      : STRIDE.walk;
+    this.stride = (this.stride + dt * THREE.MathUtils.clamp(speed / length, 0.55, 2.4)) % 1;
 
-    for (let i = 0; i < 2; i++) {
-      const step = cycle * (i ? 1 : -1);
-      const lift = Math.max(0, Math.cos(this.phase) * (i ? 1 : -1));
-      if (stance === 'jump') {
-        this.legs[i].rotation.x = i ? 0.42 : -0.22;
-        this.knees[i].rotation.x = i ? -0.78 : -0.35;
-        this.arms[i].rotation.x = i ? -0.45 : 0.45;
-        this.arms[i].rotation.z = (i ? 1 : -1) * 0.28;
-        this.elbows[i].rotation.x = 0.65;
-      } else {
-        this.legs[i].rotation.x = step * stride;
-        this.knees[i].rotation.x = -Math.max(lift - 0.22, 0) * this.gait * (0.65 + this.running * 0.63);
-        this.arms[i].rotation.x = -step * stride * 0.79;
-        this.arms[i].rotation.z = (i ? 1 : -1) * 0.08;
-        this.elbows[i].rotation.x = 0.1 + this.gait * (0.26 + this.running * 0.85) * (0.8 - step * 0.22);
-      }
+    const grounded = (1 - this.airborne) * (1 - this.riding) / total;
+    for (const gait of gaits) {
+      const action = rig.actions[gait];
+      action.setEffectiveWeight(this.weights[gait] * grounded);
+      const duration = action.getClip().duration;
+      action.time = gait === 'idle' ? 0 : this.stride * duration;
     }
+    rig.actions.jump.setEffectiveWeight(this.airborne * (1 - this.riding));
+    rig.actions.jump.time = elapsed % rig.actions.jump.getClip().duration;
+    rig.actions.sit.setEffectiveWeight(this.riding);
+    rig.actions.sit.time = 0;
+    rig.mixer.update(0);
+    // Breathing while she stands.
+    const still = this.weights.idle * grounded;
+    if (still > 0.01) {
+      this.root.updateWorldMatrix(true, true);
+      this.adjust(rig.spine);
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(swing));
+      turnInWorld(rig.spine, new THREE.Quaternion().setFromAxisAngle(right, Math.sin(elapsed * 1.8) * 0.014 * still));
+    }
+    rig.ponytail.rotation.x = 0.22 + 0.1 * moving + 0.28 * jogging + 0.3 * this.airborne
+      + Math.sin(this.stride * Math.PI * 4) * 0.07 * moving;
+    rig.ponytail.rotation.z = Math.sin(this.stride * Math.PI * 2) * 0.12 * moving;
 
-    const mix = THREE.MathUtils.lerp;
-    if (this.riding > 0.001 && pedals.length === 2) {
-      const seat = this.riding;
-      this.upper.position.y = mix(this.upper.position.y, 0.035, seat);
-      this.upper.rotation.set(mix(this.upper.rotation.x, -0.07, seat), this.upper.rotation.y * (1 - seat), this.upper.rotation.z * (1 - seat));
-      for (let i = 0; i < 2; i++) {
-        const [, up, forward] = pedals[i];
-        const foot = this.reach(forward, 0.873 + this.upper.position.y - up, 0.395, 0.45);
-        this.legs[i].rotation.x = mix(this.legs[i].rotation.x, foot.aim + foot.lead, seat);
-        this.knees[i].rotation.x = mix(this.knees[i].rotation.x, -foot.bend, seat);
-      }
-    }
-    for (let i = 0; i < 2; i++) {
-      const weight = this.riding;
-      if (weight < 0.001 || !hold[i]) continue;
-      const [right, up, forward] = hold[i];
-      const hand = this.reach(forward, 1.335 + this.upper.position.y - up, 0.273, 0.24);
-      this.arms[i].rotation.x = mix(this.arms[i].rotation.x, hand.aim - hand.lead, weight);
-      this.arms[i].rotation.z = mix((i ? 1 : -1) * 0.08, (i ? 1 : -1) * 0.08 + Math.atan2(right - (i ? SHOULDER : -SHOULDER), 0.45), weight);
-      this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, hand.bend, weight);
-    }
+    if (this.riding > 0.001 && pedals.length === 2 && hold.length === 2) this.sitOnBicycle(rig, hold, pedals);
     this.root.updateMatrixWorld(true);
+  }
+
+  private adjust(bone: THREE.Object3D) {
+    if (!this.adjusted.some(entry => entry.bone === bone)) this.adjusted.push({ bone, turn: bone.quaternion.clone(), at: bone.position.clone() });
+  }
+
+  /** Seats her on the saddle with her feet following the pedals and her hands on the grips. */
+  private sitOnBicycle(rig: Rig, hold: number[][], pedals: number[][]) {
+    const weight = this.riding;
+    const bones = [rig.pelvis, rig.spine, ...[...rig.legs, ...rig.arms].flatMap(limb => [limb.upper, limb.lower, limb.end])];
+    const before = bones.map(part => part.quaternion.clone());
+    for (const part of bones) this.adjust(part);
+    this.root.updateWorldMatrix(true, true);
+    const world = (right: number, up: number, forward: number) => this.root.localToWorld(new THREE.Vector3(right, up, -forward));
+    const facing = this.root.getWorldQuaternion(new THREE.Quaternion());
+    const direction = (right: number, up: number, forward: number) => new THREE.Vector3(right, up, -forward).applyQuaternion(facing);
+
+    // Hips on the saddle, back leaning a little towards the handlebar.
+    const seat = rig.pelvis.parent!.worldToLocal(world(0, 0.93, -0.035));
+    rig.pelvis.position.lerp(seat, weight);
+    rig.pelvis.updateWorldMatrix(false, true);
+    const lean = new THREE.Quaternion().setFromAxisAngle(direction(1, 0, 0), -0.2);
+    turnInWorld(rig.pelvis, lean);
+    turnInWorld(rig.spine, lean);
+
+    const figure = rig.pelvis.parent!.parent!.getWorldQuaternion(new THREE.Quaternion());
+    rig.legs.forEach((leg, i) => {
+      const side = i ? 1 : -1;
+      const [, up, forward] = pedals[i];
+      // The ball of the foot rests on the pedal; the ankle bone is above and behind it.
+      reach(leg, world(side * 0.105, up + 0.085, forward - 0.1), direction(side * 0.12, 0.25, 1));
+      faceInWorld(leg.end, figure.clone().multiply(rig.flatFeet[i]));
+    });
+    rig.arms.forEach((arm, i) => {
+      const side = i ? 1 : -1;
+      const [right, up, forward] = hold[i];
+      reach(arm, world(right, up + 0.03, forward - 0.07), direction(side * 0.7, -1, -0.25));
+      faceInWorld(arm.end, figure.clone().multiply(rig.grips[i]));
+    });
+    bones.forEach((part, i) => {
+      if (weight < 0.999) part.quaternion.copy(before[i].slerp(part.quaternion, weight));
+    });
   }
 }

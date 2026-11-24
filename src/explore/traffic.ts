@@ -12,20 +12,20 @@ import { vehicleModels, wheelModel } from './vehicleModels';
 
 /** How far away a vehicle is still drawn, in metres: just past where the haze closes in. */
 const SIGHT = 275;
-type Kind = { length: number; width: number; pace: number; wheels: [radius: number, x: number, z: number][]; tyre: number; paint?: string[] };
+type Kind = { label: string; twoWheel?: boolean; length: number; width: number; pace: number; wheels: [radius: number, x: number, z: number][]; tyre: number; paint?: string[] };
 const axles = (radius: number, x: number, front: number, rear: number): Kind['wheels'] =>
   [[radius, -x, front], [radius, x, front], [radius, -x, rear], [radius, x, rear]];
 const paints = ['#f2f2ee', '#d9dcdd', '#b9bdc0', '#2b2d31', '#f2f2ee', '#8fa3b8', '#a03a34', '#d8cfb8', '#5a6b63', '#f1dbe0', '#e9e9e4'];
 /** Vehicles seen on Kadoma streets, in the order `vehicleModels` shapes them. Left-hand traffic. */
 const kinds: Kind[] = [
-  { length: 3.4, width: 1.48, pace: 1, tyre: 0.18, wheels: axles(0.28, 0.66, -1.15, 1.15) },
-  { length: 4.3, width: 1.7, pace: 1.05, tyre: 0.2, wheels: axles(0.31, 0.76, -1.4, 1.35) },
-  { length: 4.5, width: 1.7, pace: 1, tyre: 0.2, wheels: axles(0.31, 0.76, -1.465, 1.413), paint: ['#1d1f22', '#1d1f22', '#f2f2ee'] },
-  { length: 4.7, width: 1.7, pace: 0.95, tyre: 0.2, wheels: axles(0.32, 0.76, -1.6, 1.4), paint: ['#f2f2ee', '#f2f2ee', '#c9ccce', '#dfe1e2'] },
-  { length: 3.4, width: 1.46, pace: 0.9, tyre: 0.17, wheels: axles(0.27, 0.64, -1.15, 1.0), paint: ['#f2f2ee', '#f2f2ee', '#dfe3e6'] },
-  { length: 5.4, width: 2, pace: 0.85, tyre: 0.24, wheels: axles(0.38, 0.84, -1.9, 1.5), paint: ['#3d8b63', '#f2f2ee', '#3f6fa8', '#d9c78a'] },
-  { length: 1.7, width: 0.62, pace: 0.95, tyre: 0.11, wheels: [[0.24, 0, -0.6], [0.24, 0, 0.6]], paint: ['#3f6fa8', '#b3261e', '#e9e9e4', '#2b2d31'] },
-  { length: 1.75, width: 0.6, pace: 1, tyre: 0.035, wheels: [[0.33, 0, -0.56], [0.33, 0, 0.56]], paint: ['#7d8c94', '#b3261e', '#3f6fa8', '#d8cfb8', '#5a6b63'] },
+  { label: 'xe kei', length: 3.4, width: 1.48, pace: 1, tyre: 0.18, wheels: axles(0.28, 0.66, -1.15, 1.15) },
+  { label: 'ô tô', length: 4.3, width: 1.7, pace: 1.05, tyre: 0.2, wheels: axles(0.31, 0.76, -1.4, 1.35) },
+  { label: 'taxi', length: 4.5, width: 1.7, pace: 1, tyre: 0.2, wheels: axles(0.31, 0.76, -1.465, 1.413), paint: ['#1d1f22', '#1d1f22', '#f2f2ee'] },
+  { label: 'xe van', length: 4.7, width: 1.7, pace: 0.95, tyre: 0.2, wheels: axles(0.32, 0.76, -1.6, 1.4), paint: ['#f2f2ee', '#f2f2ee', '#c9ccce', '#dfe1e2'] },
+  { label: 'xe tải nhỏ', length: 3.4, width: 1.46, pace: 0.9, tyre: 0.17, wheels: axles(0.27, 0.64, -1.15, 1.0), paint: ['#f2f2ee', '#f2f2ee', '#dfe3e6'] },
+  { label: 'xe tải', length: 5.4, width: 2, pace: 0.85, tyre: 0.24, wheels: axles(0.38, 0.84, -1.9, 1.5), paint: ['#3d8b63', '#f2f2ee', '#3f6fa8', '#d9c78a'] },
+  { label: 'xe tay ga', twoWheel: true, length: 1.7, width: 0.62, pace: 0.95, tyre: 0.11, wheels: [[0.24, 0, -0.6], [0.24, 0, 0.6]], paint: ['#3f6fa8', '#b3261e', '#e9e9e4', '#2b2d31'] },
+  { label: 'xe đạp phố', twoWheel: true, length: 1.75, width: 0.6, pace: 1, tyre: 0.035, wheels: [[0.33, 0, -0.56], [0.33, 0, 0.56]], paint: ['#7d8c94', '#b3261e', '#3f6fa8', '#d8cfb8', '#5a6b63'] },
 ];
 const mix = [0, 0, 0, 0, 1, 1, 1, 3, 3, 4, 5, 2, 6, 6];
 const CYCLIST = kinds.length - 1;
@@ -34,13 +34,15 @@ export const LATE = 1.6;
 
 type Edge = { line: Point[]; lengths: number[]; length: number; nodes: [string, string]; road: Road; main: boolean };
 type Leg = { edge: Edge; forward: boolean };
-type Vehicle = {
+export type StreetVehicle = {
   kind: Kind; color: THREE.Color; leg?: Leg; next?: Leg; along: number; speed: number; cruise: number;
   point: Point; heading: number; direction: Point; stuck: number; ghost: number;
   /** Osaka manners. `wild` drivers speed, tailgate, straddle the centre line and run late ambers; `rogue` cyclists ride against the traffic and ignore the lights. */
   wild?: number; rogue?: boolean;
   /** How far a wrong-way cyclist has pulled in towards the kerb to let a car by, in metres. */
   dodge?: number;
+  /** True while the player is driving this vehicle. */
+  driven?: boolean;
 };
 const key = (p: Point) => `${Math.round(p.x * 10)},${Math.round(p.z * 10)}`;
 const CYCLE = 34;
@@ -55,7 +57,7 @@ export function signalStates(time: number) {
 }
 
 export class Traffic {
-  readonly vehicles: Vehicle[] = [];
+  readonly vehicles: StreetVehicle[] = [];
   readonly lanes: StreetMap;
   private exits = new Map<string, Leg[]>();
   private signalled = new Set<string>();
@@ -108,7 +110,7 @@ export class Traffic {
       while (index < edges.length - 1 && (pick -= weights[index]) > 0) index++;
       const kind = kinds[mix[Math.floor(this.random() * mix.length)]];
       const leg = { edge: edges[index], forward: this.random() < 0.5 };
-      const vehicle: Vehicle = {
+      const vehicle: StreetVehicle = {
         kind, color: new THREE.Color((kind.paint ?? paints)[Math.floor(this.random() * (kind.paint ?? paints).length)]),
         leg, along: this.random() * edges[index].length, speed: 0, cruise: 0.86 + this.random() * 0.3,
         point: { x: 0, z: 0 }, heading: 0, direction: { x: 0, z: -1 }, stuck: 0, ghost: 0,
@@ -196,7 +198,7 @@ export class Traffic {
     this.lamps = fixed(lenses, new THREE.MeshBasicMaterial());
   }
 
-  private enter(vehicle: Vehicle) {
+  private enter(vehicle: StreetVehicle) {
     vehicle.next = this.choose(vehicle);
     const lane = this.lane(vehicle);
     vehicle.point = lane.point;
@@ -205,7 +207,7 @@ export class Traffic {
     this.vehicles.push(vehicle);
   }
 
-  private choose({ leg }: Vehicle): Leg | undefined {
+  private choose({ leg }: StreetVehicle): Leg | undefined {
     if (!leg) return;
     const end = leg.edge.nodes[leg.forward ? 1 : 0];
     const out = this.heading(leg, leg.edge.length);
@@ -247,7 +249,7 @@ export class Traffic {
   }
 
   /** Keep left: offset the centre-line point into the nearside lane. */
-  private lane(vehicle: Vehicle) {
+  private lane(vehicle: StreetVehicle) {
     const { point, direction } = this.locate(vehicle.leg!, vehicle.along);
     const { road, main } = vehicle.leg!.edge;
     let offset = main ? road.width / 4 - 0.1 : Math.min(1.25, road.width / 4);
@@ -259,11 +261,73 @@ export class Traffic {
 
   /** True when a walker of `radius` at `point` would be inside a vehicle. */
   blocks(point: Point, radius = 0.3) {
-    return this.vehicles.some(({ kind, point: at, direction }) => {
+    return this.vehicles.some(({ kind, point: at, direction, driven }) => {
+      if (driven) return false;
       const x = point.x - at.x, z = point.z - at.z;
       return Math.abs(x * direction.x + z * direction.z) < kind.length / 2 + radius
         && Math.abs(x * direction.z - z * direction.x) < kind.width / 2 + radius;
     });
+  }
+
+  /** Closest non-driven street vehicle within `maxDistance` metres of `point`. */
+  nearestVehicle(point: Point, maxDistance = 3.8): { vehicle: StreetVehicle; distance: number; label: string } | null {
+    let best: StreetVehicle | null = null;
+    let bestDist = maxDistance;
+    for (const vehicle of this.vehicles) {
+      if (vehicle.driven) continue;
+      const edgeDist = Math.max(0, distance(point, vehicle.point) - Math.max(vehicle.kind.length, vehicle.kind.width) * 0.42);
+      if (edgeDist < bestDist) {
+        bestDist = edgeDist;
+        best = vehicle;
+      }
+    }
+    return best ? { vehicle: best, distance: bestDist, label: best.kind.label } : null;
+  }
+
+  /** Claim a street vehicle for player control (detaches it from AI traffic). */
+  enterVehicle(vehicle: StreetVehicle) {
+    vehicle.driven = true;
+    vehicle.leg = undefined;
+    vehicle.next = undefined;
+    vehicle.rogue = false;
+    vehicle.speed = 0;
+  }
+
+  /** Update a player-driven vehicle's pose. */
+  syncDriven(vehicle: StreetVehicle, point: Point, heading: number, speed: number) {
+    vehicle.point = { x: point.x, z: point.z };
+    vehicle.heading = heading;
+    vehicle.direction = { x: Math.sin(heading), z: -Math.cos(heading) };
+    vehicle.speed = speed;
+  }
+
+  /** Leave the vehicle parked at its current spot and return a safe dismount point beside it. */
+  exitVehicle(vehicle: StreetVehicle, canStand: (p: Point) => boolean): Point {
+    vehicle.driven = false;
+    vehicle.speed = 0;
+    const sin = Math.sin(vehicle.heading), cos = Math.cos(vehicle.heading);
+    const side = vehicle.kind.width / 2 + 0.72;
+    const end = vehicle.kind.length / 2 + 0.72;
+    const candidates: Point[] = [
+      { x: vehicle.point.x - cos * side, z: vehicle.point.z - sin * side },
+      { x: vehicle.point.x + cos * side, z: vehicle.point.z + sin * side },
+      { x: vehicle.point.x - sin * end, z: vehicle.point.z + cos * end },
+      { x: vehicle.point.x + sin * end, z: vehicle.point.z - cos * end },
+    ];
+    const clear = candidates.find(p => canStand(p) && !this.blocks(p));
+    if (clear) return clear;
+    // If boxed in against a wall or coin-park bay, search expanding rings for a standable spot.
+    for (let ring = 1.4; ring <= 4.6; ring += 0.8) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const p = { x: vehicle.point.x + Math.cos(a) * ring, z: vehicle.point.z + Math.sin(a) * ring };
+        if (canStand(p) && !this.blocks(p)) return p;
+      }
+    }
+    const standable = candidates.find(p => canStand(p));
+    if (standable) return standable;
+    if (canStand(vehicle.point)) return { ...vehicle.point };
+    return candidates[0];
   }
 
   update(player: Point, walkers: Point[], time: number, dt: number) {

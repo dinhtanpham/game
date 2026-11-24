@@ -108,6 +108,9 @@ export class WalkInput {
       if (!paused()) onJump?.();
     });
     jumpButton.addEventListener('lostpointercapture', () => { this.jumpPointer = null; });
+    jumpButton.addEventListener('click', event => {
+      if (event.detail === 0 && !paused()) onJump?.();
+    });
   }
 
   /** True while she is looking around by hand, and for a moment after, so the camera does not pull away from the view she chose. */

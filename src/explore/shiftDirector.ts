@@ -9,7 +9,7 @@ import type { StoreStaff } from './storeStaff';
 export type Raised = { situation: Situation; customer?: number; at: Point; age: number };
 export type DirectorEvent = { type: 'raised'; raised: Raised } | { type: 'ignored'; raised: Raised };
 
-const FIRST = 8, GAP = 25, GAP_SPREAD = 15, IGNORED = 40, REACH = 1.8;
+const FIRST = 8, GAP = 25, GAP_SPREAD = 15, IGNORED = 40, REACH = 1.8, ON_SPOT = 0.05;
 
 const spot = (p: Point): Point => ({ x: p.x, z: p.z });
 
@@ -32,6 +32,10 @@ export class ShiftDirector {
   update(dt: number, now: { minute: number; late: boolean }): DirectorEvent[] {
     const raised = this.current;
     if (raised) {
+      if (raised.customer !== undefined && !this.crowd.customers.some(c => c.id === raised.customer && c.state !== 'leaving')) {
+        this.rest();
+        return [];
+      }
       raised.age += dt;
       raised.at = this.where(raised);
       if (raised.age < IGNORED) return [];
@@ -95,12 +99,17 @@ export class ShiftDirector {
   }
 
   private character(s: Situation): { customer?: number; at: Point } | null {
-    const { clerk, manager } = this.staff, { registers } = this.layout;
+    const { clerk, manager } = this.staff, { registers, browse } = this.layout;
     if (s.who === 'clerk') return { at: spot(clerk) };
-    if (s.who === 'manager') return manager.state === 'backroom' && !s.when ? null : { at: spot(manager) };
-    if (s.who === 'fryer') return { at: spot(registers[1].staff) };
+    if (s.who === 'manager') {
+      const busy = manager.state === 'scolding' || manager.state === 'chasing' || (manager.state === 'backroom' && !s.when);
+      return busy ? null : { at: spot(manager) };
+    }
+    if (s.who === 'fryer') return registers.length > 1 ? { at: spot(registers[1].staff) } : null;
     const customer = this.crowd.customers.find(c => (!s.kind || c.kind === s.kind) && (
-      s.at === 'shelf' ? c.state === 'browsing' && c.speed === 0 : c.state === 'paying' && registers.some(r => distance(c, r.customer) === 0)
+      s.at === 'shelf'
+        ? c.state === 'browsing' && c.speed === 0 && browse.some(b => distance(c, b) <= ON_SPOT)
+        : c.state === 'paying' && registers.some(r => distance(c, r.customer) === 0)
     ));
     return customer ? { customer: customer.id, at: spot(customer) } : null;
   }

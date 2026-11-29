@@ -4,6 +4,7 @@ import { distance, type Point } from '../engine/worldCoords';
 import { FAMILYMART_FURUKAWA } from './familyMartLayout';
 import { ShiftDirector, type DirectorEvent, type Raised } from './shiftDirector';
 import { StoreCrowd, type CrowdEvent } from './storeCrowd';
+import { tinyLayout } from './storeLayoutFixture';
 import { StoreNav } from './storeNav';
 import { StoreStaff } from './storeStaff';
 import { seededRandom } from './surfaces';
@@ -193,6 +194,93 @@ test('a customer who raises something at a shelf stands there looking until it i
   s.director.settle();
   run(s, 120);
   assert.deepEqual(visitOf(s.visits, c.id), ['paid', 'left']);
+});
+
+test('a situation whose customer was sent out by something else just ends, with nothing ignored', () => {
+  const s = shop(), raised = raisedBy(s, 'till');
+  s.crowd.sendOut(raised.customer!);
+  assert.deepEqual(run(s, DT), []);
+  assert.equal(s.director.raised, null);
+  const ended = s.time, next = run(s, 60);
+  assert.deepEqual(next.map(e => e.type), ['raised']);
+  assert.ok(s.time - ended > 25 - SLACK - DT, `the next came after ${s.time - ended} s`);
+
+  s.director.settle();
+  const again = raisedBy(s, 'shelf'), gone = customer(s, again);
+  s.crowd.sendOut(gone.id);
+  for (let t = 0; t < 60 && s.crowd.customers.includes(gone); t += DT) s.crowd.update(DT, null, () => true);
+  assert.ok(!s.crowd.customers.includes(gone) && s.director.raised === again);
+  assert.deepEqual(run(s, DT), []);
+  assert.equal(s.director.raised, null);
+});
+
+test('while the shop stands frozen nobody caught between two shelves raises anything', () => {
+  const s = shop();
+  let shelves = 0;
+  for (let i = 0; i < 240; i++) {
+    s.crowd.freeze(3);
+    run(s, 5, CALM, ([e]) => {
+      if (e?.type !== 'raised') return false;
+      const c = customer(s, e.raised);
+      if (e.raised.situation.at === 'shelf') {
+        shelves++;
+        assert.ok(L.browse.some(b => distance(b, c) <= 0.05), `customer ${c.id} was stopped at ${c.x}, ${c.z}`);
+      }
+      s.director.settle();
+      return false;
+    });
+  }
+  assert.ok(shelves >= 5, `${shelves} situations at a shelf`);
+});
+
+test('the manager raises nothing while he is scolding or chasing her', () => {
+  const her = { x: -1.2, z: 2.6 };
+  for (const stars of [1, 3]) {
+    const s = shop(), states = new Set<string>();
+    let his = 0;
+    const pursued = (seconds: number, now: { minute: number; late: boolean }) => {
+      for (let t = 0; t < seconds; t += 1) {
+        s.staff.pursue(her, stars);
+        run(s, 1, now, ([e]) => {
+          if (e?.type !== 'raised') return false;
+          const state = s.staff.manager.state;
+          states.add(state);
+          if (e.raised.situation.who === 'manager') {
+            his++;
+            assert.ok(state !== 'scolding' && state !== 'chasing', `situation ${e.raised.situation.id} while he is ${state}`);
+          }
+          s.director.settle();
+          return false;
+        });
+      }
+    };
+    pursued(600, CALM);
+    assert.ok(states.has(stars === 1 ? 'scolding' : 'chasing'), `he was ${[...states]}`);
+    if (s.director.raised) s.director.settle();
+    pursued(120, { minute: 880, late: true });
+    assert.equal(his, 0);
+    s.staff.pursue(null, 0);
+    assert.equal(nextRaised(s, 60, { minute: 880, late: true }).situation.when, 'late');
+  }
+});
+
+test('in a shop with a single till the fryer never rings, and nothing breaks', () => {
+  const tiny = tinyLayout();
+  for (let seed = 1; seed <= 8; seed++) {
+    const nav = new StoreNav(tiny), crowd = new StoreCrowd(tiny, nav, seededRandom(seed)), staff = new StoreStaff(tiny, nav, seededRandom(seed + 1));
+    const director = new ShiftDirector(tiny, crowd, staff, seededRandom(seed + 2)), raised: string[] = [];
+    for (let t = 0; t < 120; t += DT) {
+      staff.update(DT, crowd.customers.filter(c => c.state === 'queueing' || c.state === 'paying').length);
+      crowd.update(DT, null, r => staff.staffed(r));
+      for (const e of director.update(DT, CALM)) {
+        if (e.type !== 'raised') continue;
+        raised.push(e.raised.situation.who);
+        director.settle();
+      }
+    }
+    assert.ok(raised.length >= 3, `${raised.length} situations with seed ${seed}`);
+    assert.ok(!raised.includes('fryer'), `the fryer rang with seed ${seed}`);
+  }
 });
 
 test('after one is settled the next comes no sooner than 25 s and no later than 90 s', () => {

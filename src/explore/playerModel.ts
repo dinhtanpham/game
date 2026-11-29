@@ -46,6 +46,7 @@ export class PlayerModel {
   private knees = this.skeleton.knees;
   private arms = this.skeleton.arms;
   private elbows = this.skeleton.elbows;
+  private sleeves: ((turned: THREE.Quaternion) => void)[] = [];
   private head: ReturnType<typeof buildHead>;
   private shadow: THREE.Mesh;
   private phase = 0;
@@ -85,7 +86,8 @@ export class PlayerModel {
     this.upper.add(body.hips, this.chest);
 
     ([-1, 1] as const).forEach((side, i) => {
-      const { upper, fore } = body.arm(side), { thigh, shin } = body.leg(side);
+      const { upper, fore, followShoulder } = body.arm(side), { thigh, shin } = body.leg(side);
+      this.sleeves.push(followShoulder);
       this.arms[i].add(upper);
       this.elbows[i].add(fore);
       this.legs[i].add(thigh);
@@ -213,6 +215,7 @@ export class PlayerModel {
     }
 
     seatOnBicycle(this.skeleton, this.riding, hold, pedals);
+    this.sleeves.forEach((followShoulder, i) => followShoulder(this.arms[i].quaternion));
     this.blinkAndSwingPonytail(pace, dt, altitude);
     this.root.updateMatrixWorld(true);
   }

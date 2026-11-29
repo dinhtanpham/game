@@ -258,17 +258,46 @@ function shoe(side: number) {
   return merge(parts).rotateY(-side * 0.07).translate(side * 0.009, -KNEE_TO_SOLE, 0);
 }
 
+const SLEEVE_COLUMNS = 16;
+const SLEEVE_RINGS: [tilt: number, outerX: number, outerY: number, radius: number, follow: number, shade: number][] = [
+  [74, -0.036, 0.043, 0, 0, 0], [74, -0.036, 0.043, 0.048, 0, 0], [66, -0.004, 0.043, 0.05, 0.14, 0], [58, 0.01, 0.0365, 0.05, 0.28, 0],
+  [50, 0.022, 0.0285, 0.05, 0.4, 0], [41, 0.033, 0.019, 0.05, 0.56, 0], [31, 0.043, 0.006, 0.05, 0.72, 0], [20, 0.05, -0.008, 0.05, 0.86, 0],
+  [9, 0.0545, -0.024, 0.0505, 0.96, 0], [0, 0.0562, -0.046, 0.0505, 1, 0], [0, 0.0565, -0.08, 0.0505, 1, 0], [0, 0.056, -0.12, 0.05, 1, 0],
+  [0, 0.056, -0.1295, 0.05, 1, 0.5], [0, 0.0576, -0.1305, 0.0516, 1, 0.15], [0, 0.0576, -0.145, 0.0516, 1, 0.1], [0, 0.055, -0.147, 0.049, 1, 0.6],
+  [0, 0.039, -0.145, 0.033, 1, 1],
+];
+
 function rightSleeve() {
-  const rows: [y: number, radius: number, centre: number, shade: number][] = [
-    [0.0498, 0, -0.0218, 0], [0.0467, 0.016, -0.0221, 0], [0.0409, 0.027, -0.0217, 0], [0.0331, 0.035, -0.0183, 0], [0.0246, 0.041, -0.0131, 0],
-    [0.0138, 0.046, -0.0072, 0], [-0.0002, 0.049, -0.0017, 0], [-0.0189, 0.051, 0.0012, 0], [-0.0461, 0.051, 0.0023, 0], [-0.08, 0.0505, 0.006, 0], [-0.12, 0.05, 0.006, 0], [-0.1295, 0.05, 0.006, 0.5],
-    [-0.1305, 0.0516, 0.006, 0.15], [-0.145, 0.0516, 0.006, 0.1], [-0.147, 0.049, 0.006, 0.6], [-0.145, 0.033, 0.006, 1],
-  ];
-  const dark = new THREE.Color('#0a2630'), tint = new THREE.Color(), last = rows.length - 1;
-  return surface(16, last, (u, v, out) => {
-    const [y, radius, centre] = rows[Math.round(v * last)];
-    out.set(centre + radius * Math.sin(turn(u)), y, -radius * 1.05 * Math.cos(turn(u)));
-  }, { color: (_, u, v) => tint.set(SHIRT).lerp(dark, rows[Math.round(v * last)][3]) });
+  const dark = new THREE.Color('#0a2630'), tint = new THREE.Color(), last = SLEEVE_RINGS.length - 1;
+  const geometry = surface(SLEEVE_COLUMNS, last, (u, v, out) => {
+    const row = Math.round(v * last), [tilt, outerX, outerY, radius] = SLEEVE_RINGS[row];
+    const lean = THREE.MathUtils.degToRad(tilt), reach = (SLEEVE_RINGS[row || 1][3] - radius * Math.sin(turn(u)));
+    out.set(outerX - reach * Math.cos(lean), outerY - reach * Math.sin(lean), -radius * 1.05 * Math.cos(turn(u)));
+  }, { color: (_, u, v) => tint.set(SHIRT).lerp(dark, SLEEVE_RINGS[Math.round(v * last)][5]) });
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -0.05, 0), 0.25);
+  return geometry;
+}
+
+function sleeveFollowing(geometry: THREE.BufferGeometry) {
+  const position = geometry.getAttribute('position'), normal = geometry.getAttribute('normal');
+  const atRest = [Float32Array.from(position.array), Float32Array.from(normal.array)];
+  const last = new THREE.Quaternion(), back = new THREE.Quaternion(), still = new THREE.Quaternion(), part = new THREE.Quaternion(), point = new THREE.Vector3();
+  return (turned: THREE.Quaternion) => {
+    if (turned.equals(last)) return;
+    back.copy(last.copy(turned)).invert();
+    SLEEVE_RINGS.forEach(([, , , , follow], row) => {
+      if (follow === 1) return;
+      part.copy(back).slerp(still, follow);
+      for (let k = row * (SLEEVE_COLUMNS + 1), end = k + SLEEVE_COLUMNS + 1; k < end; k++) {
+        [position, normal].forEach((attribute, which) => {
+          point.fromArray(atRest[which], k * 3).applyQuaternion(part);
+          attribute.setXYZ(k, point.x, point.y, point.z);
+        });
+      }
+    });
+    position.needsUpdate = normal.needsUpdate = true;
+    geometry.boundingBox = null;
+  };
 }
 
 function upperArm(side: number) {
@@ -348,7 +377,8 @@ export function printTextures() {
 /**
  * Her body below the head, as groups to hang on the joints: `torso` (shirt, neck and chest print, in model
  * coordinates) turns at the waist over `hips`; an arm hangs down from the shoulder and its forearm from the elbow,
- * a leg from the hip and its shin from the knee.
+ * a leg from the hip and its shin from the knee. `followShoulder`, given the turn of the arm at the shoulder, bends the
+ * top of the sleeve between the chest and the arm.
  */
 export function buildBody(materials: PlayerMaterials) {
   const torso = new THREE.Group(), hipGroup = new THREE.Group();
@@ -365,10 +395,14 @@ export function buildBody(materials: PlayerMaterials) {
   return {
     torso,
     hips: hipGroup,
-    arm: (side: -1 | 1) => ({
-      upper: limb([[side > 0 ? rightSleeve() : mirrored(rightSleeve()), materials.cloth], [upperArm(side), materials.skin]]),
-      fore: limb([[side > 0 ? rightForearmAndHand() : mirrored(rightForearmAndHand()), materials.skin]]),
-    }),
+    arm: (side: -1 | 1) => {
+      const sleeve = side > 0 ? rightSleeve() : mirrored(rightSleeve());
+      return {
+        upper: limb([[sleeve, materials.cloth], [upperArm(side), materials.skin]]),
+        fore: limb([[side > 0 ? rightForearmAndHand() : mirrored(rightForearmAndHand()), materials.skin]]),
+        followShoulder: sleeveFollowing(sleeve),
+      };
+    },
     leg: (side: -1 | 1) => ({
       thigh: limb([[thigh(side), materials.cloth]]),
       shin: limb([[merge([shin(side), shoe(side)]), materials.cloth]]),

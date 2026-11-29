@@ -144,7 +144,9 @@ test('from behind her shoulder runs down into the sleeve without a step or a not
     const joint = new THREE.Group();
     joint.position.set(side * RIG.shoulder[0], RIG.shoulder[1], 0);
     joint.rotation.z = side * ARM_HANG;
-    joint.add(fresh.arm(side).upper);
+    const arm = fresh.arm(side);
+    joint.add(arm.upper);
+    arm.followShoulder(joint.quaternion);
     const height = (x: number) => Math.max(...[-0.03, -0.02, -0.015, -0.01, -0.005, 0, 0.005, 0.01, 0.015, 0.02, 0.03, 0.04].map(z => firstFacingSurface([fresh.torso, joint], [side * x, 2, z], [0, -1, 0])?.point.y ?? 0));
     const step = 0.003, slopes: number[] = [];
     for (let x = 0.09; x < 0.195; x += step) slopes.push((height(x + step) - height(x)) / step);
@@ -153,5 +155,44 @@ test('from behind her shoulder runs down into the sleeve without a step or a not
       assert.ok(slope < 0.05, `the line rises at x = ${x} (slope ${slope})`);
       if (k) assert.ok(slope < slopes[k - 1] + 0.3, `the line flattens at x = ${x} (slope ${slopes[k - 1]} then ${slope})`);
     });
+  }
+});
+
+test('with the arm raised the top of the sleeve bends from the chest to the arm, ring by ring', () => {
+  const columns = 17, rings = 10;
+  const ring = (mesh: THREE.Mesh, row: number) => {
+    const position = mesh.geometry.getAttribute('position');
+    return Array.from({ length: columns - 1 }, (_, k) => mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(position, row * columns + k)));
+  };
+  const facing = (points: THREE.Vector3[]) => new THREE.Vector3().crossVectors(points[4].clone().sub(points[0]), points[8].clone().sub(points[0])).normalize();
+  for (const [swing, out] of [[2, ARM_HANG], [2.7, 0.51], [3.1, 0.2]]) {
+    for (const side of [-1, 1] as const) {
+      const fresh = buildBody(materials), arm = fresh.arm(side), sleeve = arm.upper.children[0] as THREE.Mesh;
+      const joint = new THREE.Group();
+      joint.position.set(side * RIG.shoulder[0], RIG.shoulder[1], 0);
+      joint.add(arm.upper);
+      joint.updateMatrixWorld(true);
+      const hanging = Array.from({ length: rings }, (_, row) => ring(sleeve, row));
+      joint.rotation.set(swing, 0, side * out);
+      joint.updateMatrixWorld(true);
+      const carried = Array.from({ length: rings }, (_, row) => ring(sleeve, row));
+      arm.followShoulder(joint.quaternion);
+      const raised = Array.from({ length: rings }, (_, row) => ring(sleeve, row));
+
+      const moved = (from: THREE.Vector3[], to: THREE.Vector3[]) => Math.max(...from.map((point, k) => point.distanceTo(to[k])));
+      assert.ok(moved(hanging[1], raised[1]) < 1e-6, `the ring at the chest moved by ${moved(hanging[1], raised[1])}`);
+      assert.ok(moved(carried[rings - 1], raised[rings - 1]) < 1e-6, `the ring at the arm lags by ${moved(carried[rings - 1], raised[rings - 1])}`);
+      for (const point of raised[1]) {
+        const shirt = firstFacingSurface(fresh.torso, [side, point.y, point.z], [-side, 0, 0]);
+        assert.ok(shirt && shirt.point.x * side > point.x * side, `the ring at the chest shows outside the shirt at ${point.toArray()}`);
+      }
+      let turned = 0;
+      for (let row = 2; row < rings; row++) {
+        const step = facing(raised[row - 1]).angleTo(facing(raised[row]));
+        assert.ok(step < 0.75, `the sleeve folds by ${step} rad between rings ${row - 1} and ${row} with the arm at ${swing}`);
+        turned += step;
+      }
+      assert.ok(turned > 1.2, `the rings turn by only ${turned} rad in all`);
+    }
   }
 });

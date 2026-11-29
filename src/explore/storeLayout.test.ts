@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canStandIn, validateLayout, type StoreLayout } from './storeLayout';
+import { beside, canStandIn, validateLayout, type StoreLayout } from './storeLayout';
 import { tinyLayout } from './storeLayoutFixture';
 
 test('a clean layout has no problems', () => assert.deepEqual(validateLayout(tinyLayout(), () => true), []));
@@ -30,4 +30,20 @@ test('each kind of mistake is reported', () => {
   assert.ok(validateLayout(tinyLayout(), () => false).length > 0, 'unreachable');
   const { door } = tinyLayout();
   assert.ok(validateLayout(tinyLayout(), from => from.x === door.x && from.z === door.z).length > 0, 'staff unreachable');
+});
+
+test('the place beside a pose is on the standable side farther from the head of the queue', () => {
+  const layout = tinyLayout(), { door, registers, timeClock } = layout;
+  assert.deepEqual(beside(layout, door, 0.8), { x: 0.8, z: 2.4 });
+  assert.deepEqual(beside(layout, registers[0].customer, 0.7), { x: -1.5 - 0.7, z: -1.7 });
+  const acrossZ = beside(layout, timeClock, 0.5);
+  assert.ok(Math.abs(acrossZ.x - 2.4) < 1e-9 && Math.abs(acrossZ.z - -1.1) < 1e-9, `beside the time clock is ${acrossZ.x}, ${acrossZ.z}`);
+});
+
+test('the place beside a pose avoids a blocked side, and is the pose itself when both are blocked', () => {
+  const layout = tinyLayout(), { door } = layout;
+  layout.fixtures.push({ kind: 'bins', x: 1.2, z: 2.4, w: 0.6, d: 0.6, h: 0.9 });
+  assert.deepEqual(beside(layout, door, 0.8), { x: -0.8, z: 2.4 });
+  layout.fixtures.push({ kind: 'bins', x: -1.2, z: 2.4, w: 0.6, d: 0.6, h: 0.9 });
+  assert.deepEqual(beside(layout, door, 0.8), { x: 0, z: 2.4 });
 });

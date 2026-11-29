@@ -64,6 +64,14 @@ export function canStandIn(layout: StoreLayout, p: Point, radius = BODY): boolea
   return clearOf(layoutBounds(layout), layoutObstacles(layout), p, radius);
 }
 
+/** A place to stand `by` metres beside `pose`, on the standable side farther from the head of the queue. */
+export function beside(layout: StoreLayout, pose: Pose, by: number): Point {
+  const acrossX = Math.cos(pose.heading) * by, acrossZ = Math.sin(pose.heading) * by, head = layout.queue[0];
+  const sides = [{ x: pose.x + acrossX, z: pose.z + acrossZ }, { x: pose.x - acrossX, z: pose.z - acrossZ }].filter(p => canStandIn(layout, p));
+  if (!sides.length) return { x: pose.x, z: pose.z };
+  return sides.reduce((far, p) => (distance(p, head) > distance(far, head) ? p : far));
+}
+
 type Spot = { name: string; at: Point };
 
 function spots(name: string, points: Point[]): Spot[] {

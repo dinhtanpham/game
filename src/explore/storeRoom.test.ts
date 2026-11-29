@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
+import { distance } from '../engine/worldCoords';
 import { FAMILYMART_FURUKAWA } from './familyMartLayout';
 import { buildEntrances, cameraReach, canStandInside, InteriorScene, nearestInteriorSpot, type ActiveInterior } from './interiors';
 import { buildRoom } from './storeFixtures';
-import { fixtureRect } from './storeLayout';
+import { beside, fixtureRect } from './storeLayout';
 import { makeSigns } from './storeSigns';
 
 test('the room geometry is coloured, fits the room and is not wasteful', () => {
@@ -21,7 +22,10 @@ test('the work FamilyMart opens on its own layout with a till to shop at', () =>
   const fm = buildEntrances().find(e => e.id === 'familymart-work')!;
   const room = interior.enter(fm);
   assert.equal(room.layout, FAMILYMART_FURUKAWA);
-  assert.deepEqual(room.spawn, { x: -2.9, z: 4.9 });
+  assert.deepEqual(room.spawn, beside(FAMILYMART_FURUKAWA, FAMILYMART_FURUKAWA.door, 0.8));
+  assert.ok(distance(room.spawn, FAMILYMART_FURUKAWA.door) >= 0.7, `she comes in ${distance(room.spawn, FAMILYMART_FURUKAWA.door)} m from the door pose`);
+  assert.equal(canStandInside(room, room.spawn), true);
+  assert.deepEqual(room.spots.map(s => s.point), [room.spawn, beside(FAMILYMART_FURUKAWA, FAMILYMART_FURUKAWA.registers[0].customer, 0.7)]);
   assert.equal(canStandInside(room, { x: -2.6, z: -1.3 }), false);   // giữa kệ 1
   assert.equal(nearestInteriorSpot(room, FAMILYMART_FURUKAWA.registers[0].customer)?.id, 'shop');
   assert.equal(nearestInteriorSpot(room, room.spawn)?.id, 'exit');

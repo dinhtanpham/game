@@ -6,7 +6,7 @@ import { KANSAI_SUPER, SEVEN_ELEVEN } from './owadaDistrict';
 import { Solid } from './solid';
 import { STORE, storeFacing, storePoint } from './store';
 import { buildRoom } from './storeFixtures';
-import { clearOf, fixtureRect, layoutBounds, layoutObstacles, type StoreLayout } from './storeLayout';
+import { beside, clearOf, fixtureRect, layoutBounds, layoutObstacles, type StoreLayout } from './storeLayout';
 import { StoreLife, type StoreLifeOptions } from './storeLife';
 import { disposeSigns, makeSigns } from './storeSigns';
 
@@ -284,10 +284,10 @@ export class InteriorScene {
     let active: ActiveInterior;
 
     if (layout) {
-      const { door } = layout, till = layout.registers[0].customer;
+      const entry = beside(layout, layout.door, 0.8), till = beside(layout, layout.registers[0].customer, 0.7);
       this.signs = makeSigns(layout);
       if (this.signs) this.root.add(this.signs);
-      addMarker(this.root, door.x, door.z, '#f59e0b');
+      addMarker(this.root, entry.x, entry.z, '#f59e0b');
       addMarker(this.root, till.x, till.z, '#22c55e');
       this.life = new StoreLife(this.root, layout, this.options);
 
@@ -296,11 +296,11 @@ export class InteriorScene {
         layout,
         bounds: layoutBounds(layout),
         obstacles: layoutObstacles(layout),
-        spawn: { x: door.x, z: door.z },
-        facing: door.heading,
+        spawn: { ...entry },
+        facing: layout.door.heading,
         spots: [
-          { id: 'exit', label: 'Ra ngoài phố', point: { x: door.x, z: door.z }, radius: 1.35 },
-          { id: 'shop', label: `Mua sắm tại ${entrance.name}`, point: { x: till.x, z: till.z }, radius: 1.6 },
+          { id: 'exit', label: 'Ra ngoài phố', point: entry, radius: 1.35 },
+          { id: 'shop', label: `Mua sắm tại ${entrance.name}`, point: till, radius: 1.6 },
         ],
       };
     } else if (entrance.kind === 'home') {

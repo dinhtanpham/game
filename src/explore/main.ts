@@ -346,6 +346,27 @@ async function explore() {
         }
       }));
     }
+    const pictured = query.get('look');
+    if (pictured) {
+      // A portrait of her: she stands still outside her house and turns the asked side to a camera on the lane.
+      document.getElementById('app')!.hidden = true;
+      const lane = walkable.facing + Math.PI, face = pictured === 'face';
+      player.heading = lane + ({ side: Math.PI / 2, back: Math.PI }[pictured] ?? 0);
+      if (query.has('ride')) setRiding(true);
+      const draw = renderer.render.bind(renderer);
+      renderer.render = (world, lens) => {
+        point = { ...walkable.spawn };
+        vx = vz = 0;
+        if (lens === camera) {
+          const [height, aim, distance] = face ? [1.56, 1.545, 0.7 + 0.085] : [1.25, 0.9, 2.6];
+          camera.position.set(point.x + Math.sin(lane) * distance, height, point.z - Math.cos(lane) * distance);
+          camera.lookAt(point.x, aim, point.z);
+          camera.fov = face ? 24 : 42;
+          camera.updateProjectionMatrix();
+        }
+        draw(world, lens);
+      };
+    }
   }
 
   let resolution = 1;

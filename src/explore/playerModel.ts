@@ -1,77 +1,33 @@
 import * as THREE from 'three';
 import type { Point } from '../engine/worldCoords';
 import { damp } from './people';
+import { buildHead, LID_SHUT } from './playerHead';
+import { RIG } from './playerProportions';
+import { HAIR, type PlayerMaterials } from './playerShapes';
+import { seededRandom } from './surfaces';
 
-const SHOULDER = 0.145;
+const SHOULDER = RIG.shoulder[0];
+// How her ponytail hangs at rest: each link's turn about x (negative swings it out behind her) and about z.
+const TAIL_REST = [[-0.4, -0.2], [0.22, -0.05], [0.15, 0]];
 
-function faceTexture() {
+/** Fine light and dark streaks that run along her hair. */
+function hairTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = 256;
+  canvas.height = 16;
   const ctx = canvas.getContext('2d')!;
-  // Warm fair skin base.
-  ctx.fillStyle = '#ecc5a7';
-  ctx.fillRect(0, 0, 512, 256);
-  // Subtle forehead/cheek/chin shading.
-  const glow = ctx.createRadialGradient(256, 134, 18, 256, 134, 120);
-  glow.addColorStop(0, 'rgba(255, 232, 214, 0.35)');
-  glow.addColorStop(1, 'rgba(205, 152, 120, 0.18)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(120, 30, 272, 210);
-  // Soft rosy blush on cheeks.
-  for (const cx of [205, 307]) {
-    const blush = ctx.createRadialGradient(cx, 148, 3, cx, 148, 26);
-    blush.addColorStop(0, 'rgba(232, 142, 132, 0.28)');
-    blush.addColorStop(1, 'rgba(232, 142, 132, 0)');
-    ctx.fillStyle = blush;
-    ctx.beginPath(); ctx.arc(cx, 148, 26, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#8c8c8c';
+  ctx.fillRect(0, 0, 256, 16);
+  const random = seededRandom(11);
+  for (let k = 0; k < 170; k++) {
+    const light = random() < 0.45;
+    ctx.fillStyle = `rgba(${light ? '250, 250, 250' : '20, 20, 20'}, ${0.15 + random() * 0.5})`;
+    ctx.fillRect(random() * 256, 0, 0.6 + random() * 2.6, 16);
   }
-  // Natural arched dark eyebrows.
-  ctx.strokeStyle = '#2d2320';
-  ctx.lineWidth = 4.2;
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(198, 101); ctx.quadraticCurveTo(222, 92, 241, 100); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(314, 101); ctx.quadraticCurveTo(290, 92, 271, 100); ctx.stroke();
-  // Almond eyes with dark brown irises, lashes and specular highlight.
-  for (const [ex, dir] of [[221, 1], [291, -1]] as [number, number][]) {
-    ctx.fillStyle = '#faf7f4';
-    ctx.beginPath();
-    ctx.ellipse(ex, 118, 15, 8.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#36231a';
-    ctx.beginPath(); ctx.arc(ex, 118, 6.8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#140d0a';
-    ctx.beginPath(); ctx.arc(ex, 118, 3.6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(ex - 2.3, 115.5, 1.8, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#1f1816';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(ex - 16 * dir, 118);
-    ctx.quadraticCurveTo(ex, 106, ex + 15 * dir, 119);
-    ctx.stroke();
-  }
-  // Gentle nose shading.
-  ctx.strokeStyle = 'rgba(176, 126, 98, 0.45)';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath(); ctx.moveTo(256, 122); ctx.lineTo(253, 145); ctx.quadraticCurveTo(256, 150, 261, 146); ctx.stroke();
-  // Soft natural rose-pink lips with gentle smile.
-  ctx.fillStyle = '#c87778';
-  ctx.beginPath();
-  ctx.moveTo(234, 173);
-  ctx.quadraticCurveTo(248, 166, 256, 170);
-  ctx.quadraticCurveTo(264, 166, 278, 173);
-  ctx.quadraticCurveTo(256, 187, 234, 173);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(130, 58, 62, 0.55)';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(235, 173);
-  ctx.quadraticCurveTo(256, 178, 277, 173);
-  ctx.stroke();
-
   const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
   return texture;
 }
 
@@ -130,24 +86,35 @@ export class PlayerModel {
   private knees: THREE.Group[] = [];
   private arms: THREE.Group[] = [];
   private elbows: THREE.Group[] = [];
-  private ponytail = new THREE.Group();
+  private head: ReturnType<typeof buildHead>;
   private shadow: THREE.Mesh;
   private phase = 0;
   private gait = 0;
   private running = 0;
   private riding = 0;
+  private random = seededRandom(7);
+  private blink = 3;
+  private tail = TAIL_REST.map(([x, z]) => ({ x, z, vx: 0, vz: 0 }));
+  private last = { heading: 0, lift: 0 };
 
   constructor(scene: THREE.Scene) {
     const skinMat = new THREE.MeshStandardMaterial({ color: '#ecc5a7', roughness: 0.68, metalness: 0.02 });
-    const faceMat = new THREE.MeshStandardMaterial({ map: faceTexture(), roughness: 0.65, metalness: 0.02 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: '#1a181a', roughness: 0.42, metalness: 0.08 });
     const shirtMat = new THREE.MeshStandardMaterial({ map: shirtTexture(), roughness: 0.78, metalness: 0.02 });
     const sleeveMat = new THREE.MeshStandardMaterial({ color: '#13535b', roughness: 0.78, metalness: 0.02 });
     const pantMat = new THREE.MeshStandardMaterial({ color: '#1b1b1e', roughness: 0.82, metalness: 0.02 });
     const shoeMat = new THREE.MeshStandardMaterial({ color: '#e6dfd0', roughness: 0.72, metalness: 0.02 });
     const soleMat = new THREE.MeshStandardMaterial({ color: '#a86d3b', roughness: 0.85, metalness: 0.02 });
     const rimMat = new THREE.MeshStandardMaterial({ color: '#3b3533', roughness: 0.35, metalness: 0.6 });
-    const lensMat = new THREE.MeshStandardMaterial({ color: '#e6f0f5', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.16 });
+    const streaks = hairTexture();
+    const materials: PlayerMaterials = {
+      skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),
+      cloth: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
+      hair: new THREE.MeshStandardMaterial({ color: HAIR, map: streaks, bumpMap: streaks, bumpScale: 1.2, roughness: 0.42 }),
+      metal: new THREE.MeshStandardMaterial({ color: '#5b5450', roughness: 0.32, metalness: 0.85 }),
+      lens: new THREE.MeshStandardMaterial({ color: '#e4f0f6', roughness: 0.06, transparent: true, opacity: 0.13, depthWrite: false }),
+      eye: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14 }),
+      print: new THREE.MeshStandardMaterial({ roughness: 0.85 }),
+    };
 
     const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, x = 0, y = 0, z = 0) => {
       const m = new THREE.Mesh(geo, mat);
@@ -175,48 +142,8 @@ export class PlayerModel {
     // Neck.
     mesh(new THREE.CylinderGeometry(0.041, 0.046, 0.12, 14), skinMat, this.upper, 0, 1.43, 0);
 
-    // Sculpted head with painted face texture facing -z.
-    const headGeo = lathe([[0, -0.095], [0.036, -0.088], [0.064, -0.058], [0.08, -0.01], [0.084, 0.04], [0.078, 0.085], [0.056, 0.11], [0, 0.118]], 22);
-    const head = mesh(headGeo, faceMat, this.upper, 0, 1.565, -0.008);
-    head.scale.set(0.95, 1, 1.04);
-    // LatheGeometry places u = 0.5 (phi = PI) directly at -z (front).
-
-    // Ears.
-    for (const side of [-1, 1]) {
-      const ear = mesh(new THREE.SphereGeometry(0.022, 10, 8), skinMat, this.upper, side * 0.08, 1.56, 0.002);
-      ear.scale.set(0.55, 1.15, 0.72);
-    }
-
-    // Hair cap, parted bangs, wispy face-framing strands, and low ponytail.
-    const crown = mesh(new THREE.SphereGeometry(0.095, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.64), hairMat, this.upper, 0, 1.585, 0.006);
-    crown.scale.set(0.97, 1.02, 1.06);
-    const backHair = mesh(new THREE.SphereGeometry(0.092, 16, 12), hairMat, this.upper, 0, 1.57, 0.024);
-    backHair.scale.set(0.95, 1.02, 0.96);
-    // Parted forehead bangs sweeping to each side.
-    for (const side of [-1, 1]) {
-      const bang = mesh(new THREE.SphereGeometry(0.058, 12, 10), hairMat, this.upper, side * 0.048, 1.64, -0.052);
-      bang.scale.set(1.05, 0.56, 0.85);
-      bang.rotation.z = side * -0.45;
-      // Wispy strands framing the cheeks.
-      const wisp = mesh(new THREE.ConeGeometry(0.011, 0.14, 8), hairMat, this.upper, side * 0.078, 1.535, -0.044);
-      wisp.rotation.z = side * 0.08;
-      wisp.rotation.x = Math.PI;
-    }
-    // Low ponytail gathered at nape.
-    this.ponytail.position.set(0, 1.515, 0.092);
-    this.upper.add(this.ponytail);
-    mesh(new THREE.TorusGeometry(0.024, 0.007, 6, 14), rimMat, this.ponytail, 0, 0, 0).rotation.x = Math.PI / 2;
-    const tail = mesh(lathe([[0, -0.22], [0.014, -0.17], [0.028, -0.09], [0.032, -0.02], [0.022, 0.01], [0, 0.02]], 12), hairMat, this.ponytail, 0, -0.01, 0.015);
-    tail.rotation.x = 0.22;
-
-    // Thin round/oval wire-frame glasses.
-    for (const side of [-1, 1]) {
-      const frame = mesh(new THREE.TorusGeometry(0.027, 0.0024, 6, 20), rimMat, this.upper, side * 0.036, 1.576, -0.096);
-      frame.scale.set(1.05, 0.96, 1);
-      mesh(new THREE.CircleGeometry(0.026, 16), lensMat, this.upper, side * 0.036, 1.576, -0.096);
-      mesh(new THREE.BoxGeometry(0.003, 0.003, 0.105), rimMat, this.upper, side * 0.068, 1.578, -0.045);
-    }
-    mesh(new THREE.BoxGeometry(0.02, 0.003, 0.003), rimMat, this.upper, 0, 1.582, -0.097);
+    this.head = buildHead(materials);
+    this.upper.add(this.head.group);
 
     // Arms & legs.
     const sleeveGeo = lathe([[0.046, -0.15], [0.048, -0.06], [0.052, 0.02], [0, 0.05]], 14);
@@ -301,6 +228,7 @@ export class PlayerModel {
     stance: 'walk' | 'ride' | 'jump' = 'walk',
     hold: number[][] = [], pedals: number[][] = [], altitude = 0,
   ) {
+    const pace = speed;
     this.riding = damp(this.riding, Number(stance === 'ride'), 9, dt);
     if (stance === 'ride') speed = 0;
     this.gait = damp(this.gait, stance === 'jump' ? 0 : Math.min(1, speed / 1.7), 11, dt);
@@ -317,7 +245,6 @@ export class PlayerModel {
     const stride = this.gait * (0.43 + 0.29 * this.running);
     this.upper.position.y = 0.004 * Math.sin(elapsed * 2.1) + this.gait * (0.016 + this.running * 0.051) * (1 - Math.cos(this.phase * 2));
     this.upper.rotation.set(-this.running * 0.105, cycle * stride * 0.08, cycle * stride * 0.045);
-    this.ponytail.rotation.x = 0.14 + this.running * 0.35 + (stance === 'jump' ? 0.3 : Math.abs(cycle) * this.gait * 0.15);
 
     for (let i = 0; i < 2; i++) {
       const step = cycle * (i ? 1 : -1);
@@ -358,6 +285,34 @@ export class PlayerModel {
       this.arms[i].rotation.z = mix((i ? 1 : -1) * 0.08, (i ? 1 : -1) * 0.08 + Math.atan2(right - (i ? SHOULDER : -SHOULDER), 0.45), weight);
       this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, hand.bend, weight);
     }
+    this.enliven(pace, dt, altitude);
     this.root.updateMatrixWorld(true);
+  }
+
+  /** Blinks, and lets the ponytail trail behind every movement of her head. */
+  private enliven(speed: number, dt: number, altitude: number) {
+    this.blink -= dt;
+    if (this.blink < -0.12) this.blink = 3 + this.random() * 3;
+    const shut = this.blink < 0 ? Math.sin(Math.PI * -this.blink / 0.12) : 0;
+    for (const lid of this.head.lids) lid.rotation.x = LID_SHUT * shut;
+
+    const lift = altitude + this.upper.position.y;
+    const climb = THREE.MathUtils.clamp((lift - this.last.lift) / dt, -6, 6);
+    const swerve = THREE.MathUtils.clamp(Math.atan2(Math.sin(this.heading - this.last.heading), Math.cos(this.heading - this.last.heading)) / dt, -6, 6);
+    this.last = { heading: this.heading, lift };
+    const streaming = Math.min(0.55, speed * 0.075), sway = Math.sin(this.phase) * this.gait * (0.1 + this.running * 0.16);
+    const steps = Math.ceil(dt / 0.012);
+    for (let step = 0; step < steps; step++) {
+      this.tail.forEach((link, i) => {
+        const stiff = 95 - i * 22, loose = 0.6 + i * 0.5;
+        const x = THREE.MathUtils.clamp(TAIL_REST[i][0] - streaming * (i ? 0.5 : 1) + climb * 0.11 * loose, i ? -1.1 : -1.5, i ? 0.7 : TAIL_REST[0][0] + 0.1);
+        const z = THREE.MathUtils.clamp(TAIL_REST[i][1] * (1 - this.gait * 0.6) + swerve * 0.09 * loose + sway * loose, -0.8, 0.8);
+        link.vx += ((x - link.x) * stiff - link.vx * 9) * dt / steps;
+        link.vz += ((z - link.z) * stiff - link.vz * 7) * dt / steps;
+        link.x += link.vx * dt / steps;
+        link.z += link.vz * dt / steps;
+      });
+    }
+    this.head.ponytail.forEach((link, i) => link.rotation.set(this.tail[i].x, 0, this.tail[i].z));
   }
 }

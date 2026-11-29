@@ -1,7 +1,7 @@
 import type { ClockState } from './gameClock';
 
 /** Minutes of the day of the phone call, the start, the manager's last request and the end; `wage` is yen per game hour. */
-export const SHIFT = { ping: 510, start: 540, closing: 890, end: 900, wage: 1200 };
+export const SHIFT = { ping: 510, start: 540, closing: 870, end: 900, wage: 1200 };
 
 /** `minutes` are the whole game minutes she was punched in; `pay` is never docked. */
 export type PaySlip = { day: number; minutes: number; pay: number; late: boolean; leftEarly: boolean };

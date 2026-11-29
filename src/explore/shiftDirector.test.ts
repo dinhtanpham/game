@@ -101,7 +101,7 @@ test('when she came late the manager says so first, and only once', () => {
   }
 });
 
-test('from 14:50 the next situation is the one for closing time, and it is raised only once', () => {
+test('from 14:30 the next situation is the one for closing time, and it is raised only once', () => {
   const s = shop(), closing = { minute: 895, late: false };
   assert.equal(nextRaised(s, 60).situation.when, undefined);
   s.director.settle();
@@ -116,6 +116,34 @@ test('from 14:50 the next situation is the one for closing time, and it is raise
   });
   assert.ok(raises > 20, `${raises} situations afterwards`);
   assert.equal(again, 0);
+});
+
+test('closing time begins at 14:30 and not a minute sooner', () => {
+  const s = shop();
+  let early = 0;
+  run(s, 300, { minute: 869, late: false }, ([e]) => {
+    if (e?.type !== 'raised') return false;
+    if (e.raised.situation.when) early++;
+    s.director.settle();
+    return false;
+  });
+  assert.equal(early, 0);
+  if (s.director.raised) s.director.settle();
+  assert.equal(nextRaised(s, 90, { minute: 870, late: false }).situation.when, 'closing');
+});
+
+test('the manager brings up a late arrival and closing time even from the back room', () => {
+  for (const [now, when] of [[{ minute: 560, late: true }, 'late'], [{ minute: 880, late: false }, 'closing']] as const) {
+    const s = shop();
+    for (let t = 0; t < 240 && (t < 30 || s.staff.manager.state !== 'backroom'); t += DT) s.staff.update(DT, 0);
+    assert.equal(s.staff.manager.state, 'backroom');
+    s.director = new ShiftDirector(L, s.crowd, s.staff, seededRandom(1));
+    const raised = nextRaised(s, 60, now);
+    assert.ok(s.time < 8 + DT + SLACK, `raised after ${s.time} s`);
+    assert.equal(raised.situation.when, when);
+    assert.equal(s.staff.manager.state, 'backroom');
+    assert.deepEqual(raised.at, { x: L.office.x, z: L.office.z });
+  }
 });
 
 test('late and near closing time at once, the late arrival is brought up first and closing time next', () => {

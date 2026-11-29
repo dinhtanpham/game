@@ -97,7 +97,7 @@ export class ShiftDirector {
   private character(s: Situation): { customer?: number; at: Point } | null {
     const { clerk, manager } = this.staff, { registers } = this.layout;
     if (s.who === 'clerk') return { at: spot(clerk) };
-    if (s.who === 'manager') return manager.state === 'backroom' ? null : { at: spot(manager) };
+    if (s.who === 'manager') return manager.state === 'backroom' && !s.when ? null : { at: spot(manager) };
     if (s.who === 'fryer') return { at: spot(registers[1].staff) };
     const customer = this.crowd.customers.find(c => (!s.kind || c.kind === s.kind) && (
       s.at === 'shelf' ? c.state === 'browsing' && c.speed === 0 : c.state === 'paying' && registers.some(r => distance(c, r.customer) === 0)

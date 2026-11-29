@@ -372,7 +372,7 @@ async function explore() {
           resize();
         }
         if (lens === camera) {
-          const [height, aim, distance] = face ? [1.56, 1.545, 0.7 + 0.085] : [1.25, 0.9, 2.6];
+          const [height, aim, distance] = face ? [1.53, 1.53, 0.7 + 0.085] : [1.25, 0.9, 2.6];
           camera.position.set(point.x + Math.sin(lane) * distance, height, point.z - Math.cos(lane) * distance);
           camera.lookAt(point.x, aim, point.z);
           camera.fov = face ? 24 : 42;

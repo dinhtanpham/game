@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RIG, SOLE } from './playerProportions';
 import {
-  bell, clamp01, merge, meshOf, mix, profile, SKIN, smooth, surface, tinted, tube,
+  bell, clamp01, merge, meshOf, mirrored, mix, profile, SKIN, smooth, surface, tinted, tube,
   type PlayerMaterials, type Vec,
 } from './playerShapes';
 
@@ -272,8 +272,8 @@ function upperArm(side: number) {
   return merge([limb, elbow]);
 }
 
-/** Her forearm and hand: the palm faces her thigh and the fingers curl a little towards it. */
-function forearm(side: number) {
+/** Her right forearm and hand: the palm faces her thigh and the fingers curl a little towards it. */
+function forearm() {
   const rows: [y: number, thick: number, wide: number, square: number][] = [
     [0.012, 0.01, 0.01, 2], [0, 0.0293, 0.0293, 2], [-0.05, 0.0305, 0.032, 2], [-0.12, 0.026, 0.028, 2], [-0.185, 0.0175, 0.0235, 2.2],
     [-0.205, 0.0165, 0.0235, 2.4], [-0.225, 0.0165, 0.029, 2.6], [-0.25, 0.0155, 0.0345, 2.8], [-0.275, 0.0135, 0.0355, 2.8],
@@ -293,13 +293,13 @@ function forearm(side: number) {
     let x = 0, y = -0.287, bend = 0;
     for (const [part, more] of [[0.4, 0.2], [0.33, 0.5], [0.27, 0.42]]) {
       bend += more * curl;
-      x -= side * Math.sin(bend) * part * length;
+      x -= Math.sin(bend) * part * length;
       y -= Math.cos(bend) * part * length;
       points.push([x, y, z * (1 + 0.035 * (points.length - 2))]);
     }
     parts.push(tube(points, t => girth * (1 - 0.2 * t), 5, { ref: [0, 0, 1], rows: 6, caps: [0, 0.14], color: SKIN }));
   }
-  parts.push(tube([[-side * 0.002, -0.213, -0.016], [-side * 0.008, -0.236, -0.033], [-side * 0.016, -0.262, -0.045], [-side * 0.024, -0.286, -0.05]],
+  parts.push(tube([[-0.002, -0.213, -0.016], [-0.008, -0.236, -0.033], [-0.016, -0.262, -0.045], [-0.024, -0.286, -0.05]],
     t => 0.0105 - 0.003 * t, 5, { ref: [1, 0, 0], rows: 6, caps: [0.12, 0.16], color: SKIN }));
   return merge(parts);
 }
@@ -359,7 +359,7 @@ export function buildBody(materials: PlayerMaterials) {
     hips: hipGroup,
     arm: (side: -1 | 1) => ({
       upper: limb([[sleeve(side), materials.cloth], [upperArm(side), materials.skin]]),
-      fore: limb([[forearm(side), materials.skin]]),
+      fore: limb([[side > 0 ? forearm() : mirrored(forearm()), materials.skin]]),
     }),
     leg: (side: -1 | 1) => ({
       thigh: limb([[thigh(side), materials.cloth]]),

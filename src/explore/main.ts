@@ -436,9 +436,9 @@ async function explore() {
     const anchorY = (drivenVehicle ? 1.55 : 1.32) + jump.altitude * 0.45;
     anchor.set(follow.x, anchorY, follow.z);
     desired.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-    let reach = targetDist, overVehicle = false;
+    let reach = targetDist, lift = 0, overVehicle = false;
     if (interior.active) {
-      reach = cameraReach(interior.active, anchor, desired, targetDist);
+      ({ reach, lift } = cameraReach(interior.active, anchor, desired, targetDist));
     } else {
       for (let d = 0.25; d < targetDist + 0.01; d += 0.19) {
         eye.copy(anchor).addScaledVector(desired, d);
@@ -451,7 +451,8 @@ async function explore() {
     }
     cameraDistance = Math.min(reach, damp(cameraDistance, reach, 5, dt));
     camera.position.copy(anchor).addScaledVector(desired, cameraDistance);
-    cameraLift = damp(cameraLift, !interior.active && overVehicle ? Math.max(0, 4.2 - camera.position.y) : 0, overVehicle ? 9 : 4, dt);
+    if (overVehicle) lift = Math.max(0, 4.2 - camera.position.y);
+    cameraLift = damp(cameraLift, lift, overVehicle || lift > 0 ? 9 : 4, dt);
     camera.position.y += cameraLift;
     look.set(follow.x + Math.sin(yaw) * 3.6, (drivenVehicle ? 1.3 : 1.14) + jump.altitude * 0.3 - pitch * 0.48, follow.z - Math.cos(yaw) * 3.6);
     camera.lookAt(look);

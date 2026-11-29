@@ -55,8 +55,8 @@ function behind(yaw: number, pitch = PITCH) {
 }
 
 function eyeAt(room: ActiveInterior, anchor: { x: number; y: number; z: number }, yaw: number) {
-  const direction = behind(yaw), reach = cameraReach(room, anchor, direction, CAMERA_DISTANCE);
-  return { x: anchor.x + direction.x * reach, y: anchor.y + direction.y * reach, z: anchor.z + direction.z * reach };
+  const direction = behind(yaw), { reach, lift } = cameraReach(room, anchor, direction, CAMERA_DISTANCE);
+  return { x: anchor.x + direction.x * reach, y: anchor.y + direction.y * reach + lift, z: anchor.z + direction.z * reach, reach, lift };
 }
 
 test('the camera stays on her side of the back-room partition', () => {
@@ -64,23 +64,34 @@ test('the camera stays on her side of the back-room partition', () => {
   assert.ok(eye.x > 3.95 && eye.x < 6.12, `eye at x ${eye.x}`);
 });
 
-test('the camera is never inside a fixture taller than the eye', () => {
+test('the camera stops before a tall fixture and lifts over a low one, which never brings it closer', () => {
   const room = enter('familymart-work'), solids = FAMILYMART_FURUKAWA.fixtures.filter(f => f.solid !== false);
-  let anchors = 0;
+  const top = (f: (typeof solids)[number]) => (f.y ?? 0) + f.h;
+  const tallOnly = { ...room, layout: { ...FAMILYMART_FURUKAWA, fixtures: solids.filter(f => top(f) > 1.7) } }, bare = { ...room, layout: undefined };
+  let cases = 0, close = 0, closeToWalls = 0, lifted = 0;
   for (let x = -8.5; x < 6.12; x += 0.5) {
     for (let z = -5; z <= 5; z += 0.5) {
       if (!canStandInside(room, { x, z })) continue;
-      anchors++;
       for (let i = 0; i < 16; i++) {
-        const yaw = i * Math.PI / 8, eye = eyeAt(room, { x, y: 1.32, z }, yaw);
+        const yaw = i * Math.PI / 8, anchor = { x, y: 1.32, z }, eye = eyeAt(room, anchor, yaw), from = `from ${x}, ${z} looking along ${yaw}`;
+        cases++;
+        if (eye.reach < 0.8) close++;
+        if (eyeAt(bare, anchor, yaw).reach < 0.8) closeToWalls++;
+        if (eye.lift > 0) lifted++;
+        assert.ok(eye.lift >= 0 && eye.y <= 2.85, `${from} the eye is lifted by ${eye.lift} to ${eye.y}`);
+        assert.equal(eye.reach, eyeAt(tallOnly, anchor, yaw).reach, `${from} a low fixture shortens the reach`);
         for (const f of solids) {
-          const r = fixtureRect(f), inside = eye.x > r.minX && eye.x < r.maxX && eye.z > r.minZ && eye.z < r.maxZ;
-          assert.ok(!inside || (f.y ?? 0) + f.h <= eye.y, `from ${x}, ${z} looking along ${yaw} the eye is inside a ${f.kind}`);
+          const r = fixtureRect(f);
+          const within = (margin: number) => eye.x > r.minX - margin && eye.x < r.maxX + margin && eye.z > r.minZ - margin && eye.z < r.maxZ + margin;
+          if (top(f) > 1.7) assert.ok(!within(0) || top(f) <= eye.y, `${from} the eye is inside a ${f.kind}`);
+          else assert.ok(!within(0.15) || eye.y >= top(f) + 0.25 - 1e-9, `${from} the eye is ${eye.y - top(f)} m over a ${f.kind}`);
         }
       }
     }
   }
-  assert.ok(anchors > 200, `${anchors} places to stand`);
+  assert.ok(cases > 3200 && lifted > 0, `${cases} cases, ${lifted} lifted`);
+  assert.ok(closeToWalls <= cases * 0.02, `the outer walls alone bring the camera closer than 0.8 m in ${closeToWalls} of ${cases} cases`);
+  assert.ok(close <= cases * 0.06, `the camera is closer than 0.8 m in ${close} of ${cases} cases`);
 });
 
 test('the camera of an old room reaches as far as it always did', () => {
@@ -96,8 +107,9 @@ test('the camera of an old room reaches as far as it always did', () => {
   for (const anchor of [{ x: 0, y: 1.32, z: 3.05 }, { x: 2.3, y: 1.32, z: -0.4 }, { x: -4.5, y: 1.32, z: -3 }, { x: 4.4, y: 1.6, z: 3.9 }]) {
     for (const pitch of [-0.12, PITCH, 0.66]) {
       for (let i = 0; i < 8; i++) {
-        const direction = behind(i * Math.PI / 4, pitch), reach = cameraReach(room, anchor, direction, CAMERA_DISTANCE);
+        const direction = behind(i * Math.PI / 4, pitch), { reach, lift } = cameraReach(room, anchor, direction, CAMERA_DISTANCE);
         assert.equal(reach, before(anchor, direction, CAMERA_DISTANCE));
+        assert.equal(lift, 0);
         reaches.add(reach);
       }
     }

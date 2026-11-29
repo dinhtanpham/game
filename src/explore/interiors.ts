@@ -204,23 +204,43 @@ export function nearestInteriorSpot(interior: ActiveInterior, point: Point): Int
 }
 
 const EYE_STEP = 0.15, EYE_MARGIN = 0.15, EYE_BACK = 0.18, EYE_CEILING = 2.85, EYE_NEAREST = 0.45, EYE_BY_FIXTURE = 0.24;
+const EYE_OVER = 1.7, EYE_CLEAR = 0.25;
 
-/** How far the camera may sit from `anchor` along `direction` (a unit vector) inside `interior`, up to `max`. */
-export function cameraReach(interior: ActiveInterior, anchor: { x: number; y: number; z: number }, direction: { x: number; y: number; z: number }, max: number): number {
+/**
+ * How far the camera may sit from `anchor` along `direction` (a unit vector) inside `interior`, up to `max`,
+ * and how much higher than that line the eye must then be to clear a fixture low enough to look over.
+ */
+export function cameraReach(interior: ActiveInterior, anchor: { x: number; y: number; z: number }, direction: { x: number; y: number; z: number }, max: number): { reach: number; lift: number } {
   const { bounds, layout } = interior;
   const solids = layout ? layout.fixtures.filter(f => f.solid !== false).map(f => ({ top: (f.y ?? 0) + f.h, rect: fixtureRect(f) })) : [];
-  for (let d = 0.25; d < max + 0.01; d += EYE_STEP) {
+  const eyeAt = (d: number) => {
     const x = anchor.x + direction.x * d, y = anchor.y + direction.y * d, z = anchor.z + direction.z * d;
-    const hidden = solids.some(({ top, rect }) =>
-      top > y && x > rect.minX - EYE_MARGIN && x < rect.maxX + EYE_MARGIN && z > rect.minZ - EYE_MARGIN && z < rect.maxZ + EYE_MARGIN
-    );
-    if (hidden) return Math.max(EYE_BY_FIXTURE, d - EYE_BACK);
+    const tops = solids.filter(({ rect }) =>
+      x > rect.minX - EYE_MARGIN && x < rect.maxX + EYE_MARGIN && z > rect.minZ - EYE_MARGIN && z < rect.maxZ + EYE_MARGIN
+    ).map(({ top }) => top);
+    return {
+      x, y, z,
+      walled: tops.some(top => top > EYE_OVER && top > y),
+      lifted: Math.max(y, ...tops.filter(top => top <= EYE_OVER).map(top => top + EYE_CLEAR)),
+    };
+  };
+  let reach = max;
+  for (let d = 0.25; d < max + 0.01; d += EYE_STEP) {
+    const { x, z, walled, lifted } = eyeAt(d);
+    if (walled) {
+      reach = Math.max(EYE_BY_FIXTURE, d - EYE_BACK);
+      break;
+    }
     if (
       x < bounds.minX + EYE_MARGIN || x > bounds.maxX - EYE_MARGIN ||
-      z < bounds.minZ + EYE_MARGIN || z > bounds.maxZ - EYE_MARGIN || y > EYE_CEILING
-    ) return Math.max(EYE_NEAREST, d - EYE_BACK);
+      z < bounds.minZ + EYE_MARGIN || z > bounds.maxZ - EYE_MARGIN || lifted > EYE_CEILING
+    ) {
+      reach = Math.max(EYE_NEAREST, d - EYE_BACK);
+      break;
+    }
   }
-  return max;
+  const { y, lifted } = eyeAt(reach);
+  return { reach, lift: lifted - y };
 }
 
 /** Builds glowing GTA-style ground entrance markers outside enterable doors. */

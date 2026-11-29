@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Point } from '../engine/worldCoords';
+import { distance, type Point } from '../engine/worldCoords';
 import { caption } from './home';
 import { Person, PeopleMeshes } from './people';
 import { StoreCrowd, type Customer, type CustomerKind } from './storeCrowd';
@@ -7,10 +7,10 @@ import type { StoreLayout } from './storeLayout';
 import { StoreNav } from './storeNav';
 import { StoreStaff } from './storeStaff';
 
-/** `software` halves the customers for a slow renderer; `chime` rings when one comes in; `random` makes a run repeatable. */
+/** `software` halves the customers for a slow renderer; `chime` rings when she or a customer comes in; `random` makes a run repeatable. */
 export type StoreLifeOptions = { software?: boolean; chime?: () => void; random?: () => number };
 
-const CHIME_GAP = 8, BUBBLE_TIME = 2, BUBBLE_HEIGHT = 2.1;
+const CHIME_GAP = 8, BUBBLE_TIME = 2, BUBBLE_HEIGHT = 2.1, AT_TILL = 1.6;
 const WELCOME = 'いらっしゃいませ！', THANKS = 'ありがとうございました！';
 
 /** Two outfits per kind of customer, as [top, trousers, shoes, unused, hair, build]. */
@@ -65,6 +65,8 @@ export class StoreLife {
   private silentAt = 0;
   private chimedAt = -Infinity;
   private chime?: () => void;
+  private till: Point;
+  private greeted = false;
 
   constructor(private root: THREE.Object3D, layout: StoreLayout, options: StoreLifeOptions = {}) {
     const random = options.random ?? Math.random;
@@ -73,6 +75,7 @@ export class StoreLife {
     this.crowd = new StoreCrowd(layout, nav, random, max);
     this.staff = new StoreStaff(layout, nav, random);
     this.chime = options.chime;
+    this.till = layout.registers[0].customer;
     this.meshes = new PeopleMeshes(root, max + 2);
     this.crowd.seed(Math.ceil(max / 2));
     for (const customer of this.crowd.customers) this.figures.set(customer.id, customerFigure(customer));
@@ -84,10 +87,16 @@ export class StoreLife {
     }
   }
 
-  /** Moves everyone on by `dt` seconds and draws them; customers step aside for `player`. */
+  /** Moves everyone on by `dt` seconds and draws them; customers step aside for `player`, and the clerk waits on her at the till. */
   update(player: Point, elapsed: number, dt: number): void {
     const { crowd, staff } = this, { clerk, manager } = staff;
-    staff.update(dt, crowd.customers.filter(c => c.state === 'queueing' || c.state === 'paying').length);
+    if (!this.greeted) {
+      this.greeted = true;
+      this.ring(elapsed);
+      this.say('welcome', elapsed);
+    }
+    const waiting = crowd.customers.filter(c => c.state === 'queueing' || c.state === 'paying').length;
+    staff.update(dt, waiting + (distance(player, this.till) <= AT_TILL ? 1 : 0));
     for (const { type, customer } of crowd.update(dt, player, register => staff.staffed(register))) {
       if (type === 'left') {
         this.figures.delete(customer.id);
@@ -95,10 +104,7 @@ export class StoreLife {
       }
       if (type === 'entered') {
         this.figures.set(customer.id, customerFigure(customer));
-        if (elapsed - this.chimedAt >= CHIME_GAP) {
-          this.chimedAt = elapsed;
-          this.chime?.();
-        }
+        this.ring(elapsed);
       }
       this.say(type === 'entered' ? 'welcome' : 'thanks', elapsed);
     }
@@ -128,6 +134,12 @@ export class StoreLife {
       bubble.material.map?.dispose();
       bubble.material.dispose();
     }
+  }
+
+  private ring(elapsed: number) {
+    if (elapsed - this.chimedAt < CHIME_GAP) return;
+    this.chimedAt = elapsed;
+    this.chime?.();
   }
 
   private say(line: 'welcome' | 'thanks', elapsed: number) {

@@ -69,6 +69,34 @@ test('whoever waits at the till gets the clerk back within 15 seconds, and the e
   assert.deepEqual(life.crowd.customers.filter(c => early.has(c.id)), []);
 });
 
+test('the chime rings once for her as she walks in', () => {
+  let rang = 0;
+  const life = new StoreLife(new THREE.Group(), FAMILYMART_FURUKAWA, { random: seededRandom(3), chime: () => rang++ });
+  assert.equal(rang, 0);
+  life.update(FAMILYMART_FURUKAWA.door, 0, 0.05);
+  assert.equal(rang, 1);
+  for (let t = 0.05; t < 7.9; t += 0.05) life.update(FAMILYMART_FURUKAWA.door, t, 0.05);
+  assert.equal(rang, 1);
+});
+
+test('the clerk stays at the till while she stands there, and goes to the shelves when she does not', () => {
+  const empty = { ...FAMILYMART_FURUKAWA, maxCustomers: 0 };
+  const postedFor = (player: { x: number; z: number }) => {
+    const life = new StoreLife(new THREE.Group(), empty, { random: seededRandom(3) });
+    assert.equal(life.crowd.customers.length, 0);
+    for (let t = 0; t < 60; t += 0.05) {
+      life.update(player, t, 0.05);
+      if (life.staff.clerk.state !== 'post') return t;
+    }
+    return 60;
+  };
+  const till = empty.registers[0].customer;
+  assert.equal(postedFor(till), 60);
+  assert.equal(postedFor({ x: till.x + 1.5, z: till.z }), 60);
+  assert.ok(postedFor({ x: till.x + 1.7, z: till.z }) < 20);
+  assert.ok(postedFor(empty.door) < 20);
+});
+
 // Review Focus 4
 test('going in and out leaves nothing behind', () => {
   const scene = new THREE.Scene(), interior = new InteriorScene(scene);

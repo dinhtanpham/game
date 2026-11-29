@@ -25,7 +25,7 @@ test('the work FamilyMart opens on its own layout with a till to shop at', () =>
   assert.deepEqual(room.spawn, beside(FAMILYMART_FURUKAWA, FAMILYMART_FURUKAWA.door, 0.8));
   assert.ok(distance(room.spawn, FAMILYMART_FURUKAWA.door) >= 0.7, `she comes in ${distance(room.spawn, FAMILYMART_FURUKAWA.door)} m from the door pose`);
   assert.equal(canStandInside(room, room.spawn), true);
-  assert.deepEqual(room.spots.map(s => s.point), [room.spawn, beside(FAMILYMART_FURUKAWA, FAMILYMART_FURUKAWA.registers[0].customer, 0.7)]);
+  assert.deepEqual(room.spots.map(s => s.point), [room.spawn, beside(FAMILYMART_FURUKAWA, FAMILYMART_FURUKAWA.registers[0].customer, 1.1)]);
   assert.equal(canStandInside(room, { x: -2.6, z: -1.3 }), false);   // giữa kệ 1
   assert.equal(nearestInteriorSpot(room, FAMILYMART_FURUKAWA.registers[0].customer)?.id, 'shop');
   assert.equal(nearestInteriorSpot(room, room.spawn)?.id, 'exit');

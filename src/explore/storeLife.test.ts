@@ -91,7 +91,9 @@ test('the clerk stays at the till while she stands there, and goes to the shelve
     return 60;
   };
   const till = empty.registers[0].customer;
+  const shopSpot = new InteriorScene(new THREE.Scene()).enter(buildEntrances().find(e => e.id === 'familymart-work')!).spots.find(s => s.id === 'shop')!;
   assert.equal(postedFor(till), 60);
+  assert.equal(postedFor(shopSpot.point), 60);
   assert.equal(postedFor({ x: till.x + 1.5, z: till.z }), 60);
   assert.ok(postedFor({ x: till.x + 1.7, z: till.z }) < 20);
   assert.ok(postedFor(empty.door) < 20);

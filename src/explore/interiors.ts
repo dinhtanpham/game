@@ -304,7 +304,7 @@ export class InteriorScene {
     let active: ActiveInterior;
 
     if (layout) {
-      const entry = beside(layout, layout.door, 0.8), till = beside(layout, layout.registers[0].customer, 0.7);
+      const entry = beside(layout, layout.door, 0.8), till = beside(layout, layout.registers[0].customer, 1.1);
       this.signs = makeSigns(layout);
       if (this.signs) this.root.add(this.signs);
       addMarker(this.root, entry.x, entry.z, '#f59e0b');

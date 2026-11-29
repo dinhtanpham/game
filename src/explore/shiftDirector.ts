@@ -26,12 +26,14 @@ export class ShiftDirector {
   private spent = new Set<number>();
   private told = new Set<number>();
   private called: { after: number; guest: number | null } | null = null;
+  private rows: Situation[];
 
   /** `used` are the ids of the situations of earlier shifts that are not to come again yet. */
   constructor(
     private layout: StoreLayout, private crowd: StoreCrowd, private staff: StoreStaff, private random: () => number,
     used: Iterable<number> = [],
   ) {
+    this.rows = ANYTIME.filter(s => s.who !== 'fryer' || layout.registers.length > 1);
     for (const id of used) if (ANYTIME.some(s => s.id === id)) this.spent.add(id);
   }
 
@@ -87,10 +89,12 @@ export class ShiftDirector {
 
   /**
    * The store was rebuilt while she was out: from now on the director works with its new `crowd` and `staff`.
-   * Anything raised ends without a word to the old ones; the rows used and the timer stay as they are.
+   * Anything raised ends without a word to an old crowd, and a customer held in a crowd that stays is released;
+   * the rows used and the timer stay as they are.
    */
   rebind(crowd: StoreCrowd, staff: StoreStaff): void {
-    if (this.current) this.rest();
+    if (crowd === this.crowd) this.settle();
+    else if (this.current) this.rest();
     this.crowd = crowd;
     this.staff = staff;
     this.called = null;
@@ -104,7 +108,8 @@ export class ShiftDirector {
   private choose(now: { minute: number; late: boolean }): Raised | null {
     const fresh = (when: Situation['when']) => SITUATIONS.find(s => s.when === when && !this.told.has(s.id));
     const due = (now.late ? fresh('late') : undefined) ?? (now.minute >= SHIFT.closing ? fresh('closing') : undefined);
-    if (due) return this.raise(due);
+    const first = due && this.raise(due);
+    if (first) return first;
     const unused = this.unused();
     for (const rows of [unused.filter(s => s.who === 'customer'), unused.filter(s => s.who !== 'customer')]) {
       while (rows.length) {
@@ -115,10 +120,10 @@ export class ShiftDirector {
     return null;
   }
 
-  /** The situations for any time that have not come up yet; all of them again once every one has. */
+  /** The situations for any time that this store can raise and that have not come up yet; all of them again once every one has. */
   private unused(): Situation[] {
-    if (ANYTIME.every(s => this.spent.has(s.id))) this.spent.clear();
-    return ANYTIME.filter(s => !this.spent.has(s.id));
+    if (this.rows.every(s => this.spent.has(s.id))) this.spent.clear();
+    return this.rows.filter(s => !this.spent.has(s.id));
   }
 
   /** Raises `s` when its character is there for it now. */

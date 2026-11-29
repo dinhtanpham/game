@@ -313,6 +313,51 @@ test('in a shop with a single till the fryer never rings, and nothing breaks', (
   }
 });
 
+test('in a shop with a single till a pass through the rows ends without the fryer, and the rows come again', () => {
+  const tiny = tinyLayout(), nav = new StoreNav(tiny), fryer = ANYTIME.find(row => row.who === 'fryer')!;
+  const crowd = new StoreCrowd(tiny, nav, seededRandom(3)), staff = new StoreStaff(tiny, nav, seededRandom(4));
+  const director = new ShiftDirector(tiny, crowd, staff, seededRandom(5), idsOf(ANYTIME.filter(row => row !== fryer)));
+  const raised: number[] = [];
+  for (let t = 0; t < 300; t += DT) {
+    staff.update(DT, crowd.customers.filter(c => c.state === 'queueing' || c.state === 'paying').length);
+    crowd.update(DT, null, r => staff.staffed(r));
+    for (const e of director.update(DT, CALM)) {
+      if (e.type !== 'raised') continue;
+      raised.push(e.raised.situation.id);
+      director.settle();
+    }
+  }
+  assert.ok(raised.length >= 3, `${raised.length} situations in 300 s`);
+  assert.ok(!raised.includes(fryer.id), `raised ${raised}`);
+});
+
+test('while the manager is busy with her a late arrival and closing time wait, and the others carry on', () => {
+  const her = { x: -1.2, z: 2.6 };
+  for (const stars of [1, 3]) {
+    for (const [now, when] of [[{ minute: 560, late: true }, 'late'], [{ minute: 880, late: false }, 'closing']] as const) {
+      const s = shop(), raised: Situation[] = [];
+      for (let t = 0; t < 20; t += 1) {
+        s.staff.pursue(her, stars);
+        run(s, 1);
+      }
+      assert.equal(s.staff.manager.state, stars === 1 ? 'scolding' : 'chasing');
+      for (let t = 0; t < 200; t += 1) {
+        s.staff.pursue(her, stars);
+        run(s, 1, now, ([e]) => {
+          if (e?.type !== 'raised') return false;
+          raised.push(e.raised.situation);
+          s.director.settle();
+          return false;
+        });
+      }
+      assert.ok(raised.length >= 3, `${raised.length} situations while he was ${s.staff.manager.state}`);
+      assert.deepEqual(raised.filter(row => row.when || row.who === 'manager'), []);
+      s.staff.pursue(null, 0);
+      assert.equal(nextRaised(s, 60, now).situation.when, when);
+    }
+  }
+});
+
 test('after one is settled the next comes no sooner than 25 s and no later than 90 s', () => {
   const s = shop();
   nextRaised(s, 60);
@@ -522,6 +567,16 @@ test('rebuilding the store while nothing is raised leaves the timer running, and
   assert.ok(distance(manager, old) > 1, 'the two managers stand apart');
   run(s, 3);
   assert.deepEqual(raised.at, { x: manager.x, z: manager.z });
+});
+
+test('rebinding the director to the very crowd it has lets a held customer go', () => {
+  const s = shop(), raised = raisedBy(s, 'till'), c = customer(s, raised);
+  s.visits.length = 0;
+  s.staff = new StoreStaff(L, NAV, seededRandom(42));
+  s.director.rebind(s.crowd, s.staff);
+  assert.equal(s.director.raised, null);
+  for (let t = 0; t < 60; t += DT) s.visits.push(...s.crowd.update(DT, null, () => true));
+  assert.deepEqual(visitOf(s.visits, c.id), ['paid', 'left']);
 });
 
 test('a customer called in before the store was rebuilt is called in again', () => {

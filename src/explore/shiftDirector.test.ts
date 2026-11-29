@@ -118,6 +118,15 @@ test('from 14:50 the next situation is the one for closing time, and it is raise
   assert.equal(again, 0);
 });
 
+test('late and near closing time at once, the late arrival is brought up first and closing time next', () => {
+  const s = shop(), both = { minute: 892, late: true };
+  assert.equal(nextRaised(s, 60, both).situation.when, 'late');
+  s.director.settle();
+  assert.equal(nextRaised(s, 90, both).situation.when, 'closing');
+  s.director.settle();
+  assert.equal(nextRaised(s, 90, both).situation.when, undefined);
+});
+
 test('a customer who raises something at the till stays paying until it is settled, then pays and leaves', () => {
   const s = shop(), raised = raisedBy(s, 'till'), c = customer(s, raised), at = { x: c.x, z: c.z };
   assert.equal(c.state, 'paying');

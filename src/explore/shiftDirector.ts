@@ -69,7 +69,8 @@ export class ShiftDirector {
   }
 
   private choose(now: { minute: number; late: boolean }): Raised | null {
-    const due = SITUATIONS.find(s => !this.used.has(s.id) && (s.when === 'late' ? now.late : s.when === 'closing' && now.minute >= SHIFT.closing));
+    const fresh = (when: Situation['when']) => SITUATIONS.find(s => s.when === when && !this.used.has(s.id));
+    const due = (now.late ? fresh('late') : undefined) ?? (now.minute >= SHIFT.closing ? fresh('closing') : undefined);
     if (due) return this.raise(due);
     const anytime = SITUATIONS.filter(s => !s.when);
     if (anytime.every(s => this.used.has(s.id))) for (const s of anytime) this.used.delete(s.id);

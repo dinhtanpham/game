@@ -17,7 +17,7 @@ export const WALK_SPEED: Record<CustomerKind, number> = { office: 1.5, student: 
 
 const SHARES: [CustomerKind, number][] = [['office', 30], ['student', 20], ['granny', 15], ['worker', 15], ['parent', 15], ['tipsy', 5]];
 const RUSH_HOURS = [8, 12, 17, 18];
-const STEP = 0.1, TURN = 10, LOOKS = 130, DOOR_CLEAR = 0.8, NEAR = 0.9, ASIDE = 0.28;
+const STEP = 0.1, TURN = 10, LOOKS = 130, DOOR_CLEAR = 0.8, NEAR = 0.9, ASIDE = 0.28, ASIDE_FOR_HER = 0.45, AHEAD = 0.05;
 
 export function arrivalsPerMinute(hour: number): number {
   const h = Math.floor(hour);
@@ -194,12 +194,20 @@ export class StoreCrowd {
   }
 
   private steppedAside(c: Customer, player: Point | null): Point {
-    let nearest = player ? distance(c, player) : Infinity;
-    for (const other of this.customers) if (other !== c) nearest = Math.min(nearest, distance(c, other));
-    if (nearest < NEAR) {
-      const shift = ASIDE * Math.min(1, 2 * (1 - nearest / NEAR));
-      const aside = { x: c.x - Math.cos(c.heading) * shift, z: c.z - Math.sin(c.heading) * shift };
-      if (canStandIn(this.layout, aside)) return aside;
+    let nearest = player;
+    for (const other of this.customers) {
+      if (other !== c && (!nearest || distance(c, other) < distance(c, nearest))) nearest = other;
+    }
+    const gap = nearest ? distance(c, nearest) : Infinity;
+    if (nearest && gap < NEAR) {
+      const shift = (nearest === player ? ASIDE_FOR_HER : ASIDE) * Math.min(1, 2 * (1 - gap / NEAR));
+      const rightX = Math.cos(c.heading), rightZ = Math.sin(c.heading);
+      const toRight = (nearest.x - c.x) * rightX + (nearest.z - c.z) * rightZ;
+      const away = toRight < -AHEAD ? 1 : -1;
+      for (const side of [away, -away]) {
+        const aside = { x: c.x + rightX * side * shift, z: c.z + rightZ * side * shift };
+        if (canStandIn(this.layout, aside)) return aside;
+      }
     }
     return { x: c.x, z: c.z };
   }

@@ -82,16 +82,27 @@ test('no two standing customers share a place', () => {
   }
 });
 
-test('a customer steps aside only when someone is near', () => {
-  const c = crowd(); c.seed(1);
-  const p = c.customers[0];
-  run(c, 0.05, 0.05, null, () => true);
-  assert.deepEqual(p.shown, { x: p.x, z: p.z });
-  run(c, 0.05, 0.05, { x: p.x + Math.cos(p.heading) * 0.3, z: p.z + Math.sin(p.heading) * 0.3 }, () => true);
-  assert.equal(p.speed, 0);
-  const aside = distance(p, p.shown);
-  assert.ok(aside >= 0.05 && aside <= 0.28 + 1e-9, `stepped ${aside} m aside`);
-  assert.ok(canStandIn(L, p.shown, 0.25));
+test('a customer steps aside only when someone is near, and then away from her', () => {
+  let away = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const c = new StoreCrowd(L, new StoreNav(L), seededRandom(seed)); c.seed(1);
+    const p = c.customers[0];
+    run(c, 0.05, 0.05, null, () => true);
+    assert.deepEqual(p.shown, { x: p.x, z: p.z });
+    for (const [side, name] of [[1, 'right'], [-1, 'left']] as const) {
+      const toThatSide = (by: number) => ({ x: p.x + Math.cos(p.heading) * side * by, z: p.z + Math.sin(p.heading) * side * by });
+      const her = toThatSide(0.3);
+      run(c, 0.05, 0.05, her, () => true);
+      assert.equal(p.speed, 0);
+      if (canStandIn(L, toThatSide(-0.45))) {
+        assert.ok(distance(p.shown, her) >= 0.5, `with her on the ${name} of customer at ${p.x}, ${p.z} the gap is ${distance(p.shown, her)} m`);
+        away++;
+      }
+      assert.ok(distance(p, p.shown) <= 0.45 + 1e-9, `stepped ${distance(p, p.shown)} m aside`);
+      assert.ok(canStandIn(L, p.shown, 0.25));
+    }
+  }
+  assert.ok(away >= 20, `${away} sidesteps had room`);
 });
 
 test('a smaller limit keeps the shop emptier', () => {

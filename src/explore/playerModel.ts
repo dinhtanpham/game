@@ -133,8 +133,9 @@ export class PlayerModel {
     this.shadow.visible = value;
   }
 
-  /** Starts a work gesture from its beginning; null lets the one being played fade out. One-shots end by themselves. */
+  /** Starts a work gesture from its beginning; null lets the one being played fade out, and a name that is no gesture is ignored. */
   play(action: PlayerAction | null) {
+    if (action !== null && !Object.hasOwn(ACTIONS, action)) return;
     this.stopping = !action;
     if (!action) return;
     this.action = action;

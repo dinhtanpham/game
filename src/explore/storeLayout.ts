@@ -4,7 +4,9 @@ export type Face = '+x' | '-x' | '+z' | '-z';
 export type FixtureKind =
   | 'counter' | 'register' | 'tobacco' | 'hotCase' | 'steamer' | 'oden' | 'coffee' | 'atm' | 'copier'
   | 'bins' | 'magazines' | 'gondola' | 'openChiller' | 'drinkCooler' | 'beerCooler' | 'iceCream'
-  | 'wall' | 'crates' | 'timeClock' | 'mat';
+  | 'wall' | 'crates' | 'timeClock' | 'mat'
+  | 'produce' | 'fishCase' | 'meatCase' | 'deliCase' | 'cartBay' | 'baskets'
+  | 'checkoutLane' | 'baggingTable' | 'cosmetics' | 'pharmacyCounter' | 'medicineShelf' | 'posterWall';
 /** Centre (x, z), w across along x, d deep along z, h tall; y is the height of its base (0 by default); solid by default. */
 export type Fixture = { kind: FixtureKind; x: number; z: number; w: number; d: number; h: number; face?: Face; solid?: boolean; y?: number };
 export type Pose = Point & { heading: number };
@@ -18,7 +20,7 @@ export type Sign = { text: string; x: number; y: number; z: number; width: numbe
 export type StoreLayout = {
   id: string; brand: 'familymart' | 'seven' | 'kansai' | 'sugi';
   width: number; depth: number; height: number;
-  palette: { floor: string; wall: string; ceiling: string; accent: string; secondary: string; counter: string };
+  palette: { floor: string; wall: string; ceiling: string; accent: string; secondary: string; counter: string; stripe?: string };
   fixtures: Fixture[]; signs: Sign[];
   door: Pose;
   browse: Pose[];
@@ -32,6 +34,7 @@ export type StoreLayout = {
 export const WALL_MARGIN = 0.18, BODY = 0.34;
 
 const MAX_OVERLAP = 0.01, MIN_APART = 0.6, MIN_QUEUE = 3, SLACK = 1e-6;
+const SIGN_GAP = 0.05, SIGN_INK = '#ffffff';
 
 export function fixtureRect(f: Fixture): Rect {
   return { minX: f.x - f.w / 2, maxX: f.x + f.w / 2, minZ: f.z - f.d / 2, maxZ: f.z + f.d / 2 };
@@ -70,6 +73,17 @@ export function beside(layout: StoreLayout, pose: Pose, by: number): Point {
   const sides = [{ x: pose.x + acrossX, z: pose.z + acrossZ }, { x: pose.x - acrossX, z: pose.z - acrossZ }].filter(p => canStandIn(layout, p));
   if (!sides.length) return { x: pose.x, z: pose.z };
   return sides.reduce((far, p) => (distance(p, head) > distance(far, head) ? p : far));
+}
+
+/** A sign in white letters on the `face` side of `on` taken together: just proud of them, centred along them, its top level with theirs. */
+export function signOn(on: Fixture[], face: Face, text: string, width: number, height: number, background: string): Sign {
+  const rects = on.map(fixtureRect);
+  const minX = Math.min(...rects.map(r => r.minX)), maxX = Math.max(...rects.map(r => r.maxX));
+  const minZ = Math.min(...rects.map(r => r.minZ)), maxZ = Math.max(...rects.map(r => r.maxZ));
+  const top = Math.max(...on.map(f => (f.y ?? 0) + f.h));
+  const x = face === '+x' ? maxX + SIGN_GAP : face === '-x' ? minX - SIGN_GAP : (minX + maxX) / 2;
+  const z = face === '+z' ? maxZ + SIGN_GAP : face === '-z' ? minZ - SIGN_GAP : (minZ + maxZ) / 2;
+  return { text, x, y: top - height / 2, z, width, height, face, background, ink: SIGN_INK };
 }
 
 type Spot = { name: string; at: Point };

@@ -1,8 +1,8 @@
-import { fixtureRect, type Face, type Fixture, type Sign, type StoreLayout } from './storeLayout';
+import { signOn, type Fixture, type Sign, type StoreLayout } from './storeLayout';
 
 const NORTH = 0, EAST = Math.PI / 2, SOUTH = Math.PI, WEST = -Math.PI / 2;
 const GREEN = '#16a34a', BLUE = '#1a88cf', WHITE = '#ffffff';
-const SIGN_GAP = 0.05, AISLE_SIGN_HEIGHT = 2.3;
+const AISLE_SIGN_HEIGHT = 2.3;
 
 const registers = [0.2, 2.4].map((z): Fixture => ({ kind: 'register', x: -7.2, z, w: 0.45, d: 0.4, h: 0.35, y: 0.96, solid: false, face: '+x' }));
 const oden: Fixture = { kind: 'oden', x: -7.2, z: 1.3, w: 0.5, d: 0.6, h: 0.3, y: 0.96, solid: false };
@@ -15,16 +15,6 @@ const openChillers = [-3.9, -2.5, -1.1, 0.3].map((z): Fixture => ({ kind: 'openC
 const iceCream: Fixture = { kind: 'iceCream', x: 5.6, z: 4.0, w: 0.9, d: 1.6, h: 0.9, face: '-x' };
 const copier: Fixture = { kind: 'copier', x: -0.9, z: 5.05, w: 0.9, d: 0.7, h: 1.1, face: '-z' };
 const atm: Fixture = { kind: 'atm', x: 0.2, z: 5.05, w: 0.8, d: 0.7, h: 1.6, face: '-z' };
-
-function signOn(on: Fixture[], face: Face, text: string, width: number, height: number, background: string): Sign {
-  const rects = on.map(fixtureRect);
-  const minX = Math.min(...rects.map(r => r.minX)), maxX = Math.max(...rects.map(r => r.maxX));
-  const minZ = Math.min(...rects.map(r => r.minZ)), maxZ = Math.max(...rects.map(r => r.maxZ));
-  const top = Math.max(...on.map(f => (f.y ?? 0) + f.h));
-  const x = face === '+x' ? maxX + SIGN_GAP : face === '-x' ? minX - SIGN_GAP : (minX + maxX) / 2;
-  const z = face === '+z' ? maxZ + SIGN_GAP : face === '-z' ? minZ - SIGN_GAP : (minZ + maxZ) / 2;
-  return { text, x, y: top - height / 2, z, width, height, face, background, ink: WHITE };
-}
 
 /**
  * The inside of the FamilyMart at Furukawachō: counter along the west wall, coolers along the back,

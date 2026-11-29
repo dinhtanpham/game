@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import type { Point } from '../engine/worldCoords';
 import { damp } from './people';
+import { ARM_HANG, buildBody, printTextures, WAIST } from './playerBody';
 import { buildHead, LID_SHUT } from './playerHead';
 import { RIG } from './playerProportions';
 import { HAIR, type PlayerMaterials } from './playerShapes';
 import { seededRandom } from './surfaces';
 
-const SHOULDER = RIG.shoulder[0];
 // How her ponytail hangs at rest: each link's turn about x (negative swings it out behind her) and about z.
-const TAIL_REST = [[-0.4, -0.2], [0.22, -0.05], [0.15, 0]];
+const TAIL_REST = [[-0.3, -0.2], [0.14, -0.05], [0.1, 0]];
 
 /** Fine light and dark streaks that run along her hair. */
 function hairTexture() {
@@ -31,57 +31,15 @@ function hairTexture() {
   return texture;
 }
 
-function shirtTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  // Deep petrol teal FamilyMart staff T-shirt.
-  ctx.fillStyle = '#13535b';
-  ctx.fillRect(0, 0, 512, 256);
-  // Subtle fabric fold shading.
-  const shade = ctx.createLinearGradient(0, 0, 0, 256);
-  shade.addColorStop(0, 'rgba(255,255,255,0.06)');
-  shade.addColorStop(0.5, 'rgba(0,0,0,0)');
-  shade.addColorStop(1, 'rgba(0,0,0,0.14)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, 512, 256);
-  // Front chest sits around u = 0.5 (x = 256). Right chest (viewer's left) has "FamilyMart Staff".
-  ctx.fillStyle = '#f2f5f4';
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 17px sans-serif';
-  ctx.fillText('FamilyMart', 216, 86);
-  ctx.font = 'italic 15px sans-serif';
-  ctx.fillText('Staff', 224, 104);
-  // Left chest (viewer's right) has the green-white-blue FamilyMart logo badge.
-  const bx = 282, by = 71, bw = 42, bh = 28;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
-  ctx.fillStyle = '#16a34a';
-  ctx.fillRect(bx, by, bw, 11);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(bx, by + 11, bw, 3);
-  ctx.fillStyle = '#1a88cf';
-  ctx.fillRect(bx, by + 14, bw, 14);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function lathe(profile: [number, number][], segments = 16) {
-  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments);
-}
-
 /**
- * High-detail 3D protagonist matching the user's reference: dark teal FamilyMart Staff T-shirt tucked into
- * high-waisted wide black trousers, cream sneakers with gum-brown soles, low black ponytail with wispy bangs,
- * and thin metal round glasses.
+ * The protagonist, as in the author's picture: a slim woman in round metal glasses with her black hair parted in the
+ * middle and tied low, in a petrol-teal FamilyMart Staff T-shirt tucked into wide black trousers, and cream trainers.
  */
 export class PlayerModel {
   root = new THREE.Group();
   heading = 0;
   private upper = new THREE.Group();
+  private chest = new THREE.Group();
   private legs: THREE.Group[] = [];
   private knees: THREE.Group[] = [];
   private arms: THREE.Group[] = [];
@@ -98,13 +56,6 @@ export class PlayerModel {
   private last = { heading: 0, lift: 0 };
 
   constructor(scene: THREE.Scene) {
-    const skinMat = new THREE.MeshStandardMaterial({ color: '#ecc5a7', roughness: 0.68, metalness: 0.02 });
-    const shirtMat = new THREE.MeshStandardMaterial({ map: shirtTexture(), roughness: 0.78, metalness: 0.02 });
-    const sleeveMat = new THREE.MeshStandardMaterial({ color: '#13535b', roughness: 0.78, metalness: 0.02 });
-    const pantMat = new THREE.MeshStandardMaterial({ color: '#1b1b1e', roughness: 0.82, metalness: 0.02 });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: '#e6dfd0', roughness: 0.72, metalness: 0.02 });
-    const soleMat = new THREE.MeshStandardMaterial({ color: '#a86d3b', roughness: 0.85, metalness: 0.02 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: '#3b3533', roughness: 0.35, metalness: 0.6 });
     const streaks = hairTexture();
     const materials: PlayerMaterials = {
       skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),
@@ -113,80 +64,37 @@ export class PlayerModel {
       metal: new THREE.MeshStandardMaterial({ color: '#5b5450', roughness: 0.32, metalness: 0.85 }),
       lens: new THREE.MeshStandardMaterial({ color: '#e4f0f6', roughness: 0.06, transparent: true, opacity: 0.13, depthWrite: false }),
       eye: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14 }),
-      print: new THREE.MeshStandardMaterial({ roughness: 0.85 }),
+      print: new THREE.MeshStandardMaterial({
+        ...printTextures(), transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      }),
     };
-
-    const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, x = 0, y = 0, z = 0) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      parent.add(m);
-      return m;
+    const joint = (parent: THREE.Object3D, x: number, y: number, ...parts: THREE.Object3D[]) => {
+      const group = new THREE.Group();
+      group.position.set(x, y, 0);
+      group.add(...parts);
+      parent.add(group);
+      return group;
     };
 
     this.root.add(this.upper);
-    this.root.scale.setScalar(0.97);
-
-    // High-waisted black trousers pelvis + waistband + button.
-    const pelvis = mesh(lathe([[0, 0.82], [0.135, 0.84], [0.155, 0.91], [0.145, 0.99], [0.125, 1.06], [0, 1.07]], 18), pantMat, this.upper);
-    pelvis.scale.set(1.06, 1, 0.72);
-    mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.008, 10), rimMat, this.upper, 0, 1.045, -0.092).rotation.x = Math.PI / 2;
-
-    // Sculpted tucked-in FamilyMart Staff T-shirt torso.
-    const torsoGeo = lathe([[0, 1.04], [0.122, 1.05], [0.134, 1.14], [0.156, 1.24], [0.162, 1.33], [0.142, 1.375], [0.052, 1.39], [0, 1.39]], 20);
-    const torso = mesh(torsoGeo, shirtMat, this.upper);
-    torso.scale.set(1.04, 1, 0.68);
-    // LatheGeometry places u = 0.5 (phi = PI) directly at -z (front).
-
-    // Neck.
-    mesh(new THREE.CylinderGeometry(0.041, 0.046, 0.12, 14), skinMat, this.upper, 0, 1.43, 0);
-
+    this.root.scale.setScalar(RIG.scale);
+    const body = buildBody(materials);
     this.head = buildHead(materials);
-    this.upper.add(this.head.group);
+    this.chest.position.y = WAIST;
+    body.torso.position.y = -WAIST;
+    this.head.group.position.y -= WAIST;
+    this.chest.add(body.torso, this.head.group);
+    this.upper.add(body.hips, this.chest);
 
-    // Arms & legs.
-    const sleeveGeo = lathe([[0.046, -0.15], [0.048, -0.06], [0.052, 0.02], [0, 0.05]], 14);
-    const upperArmGeo = new THREE.CylinderGeometry(0.033, 0.028, 0.23, 12);
-    const forearmGeo = new THREE.CylinderGeometry(0.027, 0.022, 0.23, 12);
-    const thighGeo = lathe([[0.084, -0.4], [0.088, -0.2], [0.092, 0.0], [0.06, 0.04], [0, 0.04]], 14);
-    const shinGeo = lathe([[0.096, -0.4], [0.088, -0.22], [0.084, -0.02], [0.072, 0.03], [0, 0.03]], 14);
-
-    for (const side of [-1, 1]) {
-      const arm = new THREE.Group();
-      arm.position.set(side * SHOULDER, 1.335, 0);
-      arm.rotation.z = side * 0.08;
-      this.upper.add(arm);
-      mesh(new THREE.SphereGeometry(0.054, 12, 10), sleeveMat, arm, 0, 0.005, 0);
-      mesh(sleeveGeo, sleeveMat, arm, side * 0.008, -0.01, 0);
-      mesh(upperArmGeo, skinMat, arm, side * 0.006, -0.16, 0);
-      const elbow = new THREE.Group();
-      elbow.position.set(side * 0.006, -0.273, 0);
-      arm.add(elbow);
-      mesh(forearmGeo, skinMat, elbow, 0, -0.115, 0);
-      const hand = mesh(new THREE.SphereGeometry(0.027, 10, 8), skinMat, elbow, 0, -0.25, -0.004);
-      hand.scale.set(0.85, 1.45, 0.95);
-
-      const thigh = new THREE.Group();
-      thigh.position.set(side * 0.082, 0.873, 0);
-      this.upper.add(thigh);
-      mesh(thighGeo, pantMat, thigh, 0, 0, 0);
-      const knee = new THREE.Group();
-      knee.position.set(0, -0.395, 0);
-      thigh.add(knee);
-      mesh(shinGeo, pantMat, knee, 0, 0, 0.004);
-      // Cream sneaker upper + chunky gum-brown outsole.
-      const shoe = mesh(new THREE.SphereGeometry(0.064, 12, 10), shoeMat, knee, 0, -0.415, -0.048);
-      shoe.scale.set(0.95, 0.82, 2.05);
-      const sole = mesh(new THREE.BoxGeometry(0.115, 0.032, 0.255), soleMat, knee, 0, -0.452, -0.048);
-      sole.castShadow = false;
-      const toe = mesh(new THREE.SphereGeometry(0.042, 10, 8), soleMat, knee, 0, -0.43, -0.158);
-      toe.scale.set(1.15, 0.65, 0.72);
-
+    for (const side of [-1, 1] as const) {
+      const { upper, fore } = body.arm(side), { thigh, shin } = body.leg(side);
+      const arm = joint(this.chest, side * RIG.shoulder[0], RIG.shoulder[1] - WAIST, upper);
+      arm.rotation.z = side * ARM_HANG;
       this.arms.push(arm);
-      this.elbows.push(elbow);
-      this.legs.push(thigh);
-      this.knees.push(knee);
+      this.elbows.push(joint(arm, side * 0.006, -RIG.upperArm, fore));
+      const leg = joint(this.upper, side * RIG.hip[0], RIG.hip[1], thigh);
+      this.legs.push(leg);
+      this.knees.push(joint(leg, 0, -RIG.thigh, shin));
     }
 
     // Ground contact shadow disc.
@@ -259,7 +167,7 @@ export class PlayerModel {
         this.legs[i].rotation.x = step * stride;
         this.knees[i].rotation.x = -Math.max(lift - 0.22, 0) * this.gait * (0.65 + this.running * 0.63);
         this.arms[i].rotation.x = -step * stride * 0.79;
-        this.arms[i].rotation.z = (i ? 1 : -1) * 0.08;
+        this.arms[i].rotation.z = (i ? 1 : -1) * ARM_HANG;
         this.elbows[i].rotation.x = 0.1 + this.gait * (0.26 + this.running * 0.85) * (0.8 - step * 0.22);
       }
     }
@@ -271,19 +179,21 @@ export class PlayerModel {
       this.upper.rotation.set(mix(this.upper.rotation.x, -0.07, seat), this.upper.rotation.y * (1 - seat), this.upper.rotation.z * (1 - seat));
       for (let i = 0; i < 2; i++) {
         const [, up, forward] = pedals[i];
-        const foot = this.reach(forward, 0.873 + this.upper.position.y - up, 0.395, 0.45);
+        const foot = this.reach(forward, RIG.hip[1] + this.upper.position.y - up, RIG.thigh, RIG.shin);
         this.legs[i].rotation.x = mix(this.legs[i].rotation.x, foot.aim + foot.lead, seat);
         this.knees[i].rotation.x = mix(this.knees[i].rotation.x, -foot.bend, seat);
       }
     }
     for (let i = 0; i < 2; i++) {
       const weight = this.riding;
+      this.elbows[i].rotation.y = 0;
       if (weight < 0.001 || !hold[i]) continue;
       const [right, up, forward] = hold[i];
-      const hand = this.reach(forward, 1.335 + this.upper.position.y - up, 0.273, 0.24);
+      const hand = this.reach(forward, RIG.shoulder[1] + this.upper.position.y - up, RIG.upperArm, RIG.forearm);
       this.arms[i].rotation.x = mix(this.arms[i].rotation.x, hand.aim - hand.lead, weight);
-      this.arms[i].rotation.z = mix((i ? 1 : -1) * 0.08, (i ? 1 : -1) * 0.08 + Math.atan2(right - (i ? SHOULDER : -SHOULDER), 0.45), weight);
+      this.arms[i].rotation.z = mix((i ? 1 : -1) * ARM_HANG, (i ? 1 : -1) * ARM_HANG + Math.atan2(right - (i ? 1 : -1) * RIG.shoulder[0], 0.45), weight);
       this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, hand.bend, weight);
+      this.elbows[i].rotation.y = (i ? 1 : -1) * 1.15 * weight;
     }
     this.enliven(pace, dt, altitude);
     this.root.updateMatrixWorld(true);

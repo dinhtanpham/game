@@ -124,9 +124,9 @@ function skinNormal(angle: number, y: number, out: THREE.Vector3) {
 function skullSkin() {
   const ys: number[] = [];
   for (let k = 0; k <= 5; k++) ys.push(CHIN + 0.012 * (1 - Math.cos(k * Math.PI / 10)));
-  for (let y = -0.0916; y < 0.0285; y += 0.0034) ys.push(y);
-  for (let k = 0; k <= 12; k++) ys.push(0.03 + (CROWN - 0.03) * Math.sin(k * Math.PI / 24));
-  return surface(60, ys.length - 1, (u, v, out) => {
+  for (let y = -0.0916; y < 0.028; y += 0.0038) ys.push(y);
+  for (let k = 0; k <= 7; k++) ys.push(0.03 + (CROWN - 0.03) * Math.sin(k * Math.PI / 14));
+  return surface(52, ys.length - 1, (u, v, out) => {
     const s = u * 2 - 1;
     skinPoint(Math.PI * (0.4 * s + 0.6 * s ** 3), ys[Math.round(v * (ys.length - 1))], out, true);
   }, { color: skinTint });
@@ -196,8 +196,8 @@ function eyeLid() {
     points.push([x, y, ballZ(x, y, SHELL) - 0.0003]);
   }
   points.push([EYE_HALF + 0.0028, edge(EYE_HALF) + 0.0016, ballZ(EYE_HALF, 0, SHELL) + 0.0012]);
-  const lashes = tube(points, t => [0.0003 + 0.001 * Math.sin(Math.PI * Math.min(1, t * 1.25)) ** 0.7 * (1 - smooth(0.8, 1, t)), 0.0005], 5, {
-    ref: [0, 0, 1], color: LASH, rows: 18,
+  const lashes = tube(points, t => [0.0003 + 0.001 * Math.sin(Math.PI * Math.min(1, t * 1.25)) ** 0.7 * (1 - smooth(0.8, 1, t)), 0.0005], 4, {
+    ref: [0, 0, 1], color: LASH, rows: 12,
   });
   return merge([skin, lashes]);
 }
@@ -214,7 +214,7 @@ function eyeBall(side: number) {
   });
   const radii = [0, 0.0023, 0.0028, 0.0032, 0.0048, 0.0064, 0.0071, 0.0075];
   const shades = ['#0a0706', '#0a0706', '#0c0807', '#3a2417', '#4a2e1c', '#372114', '#190f0a', '#190f0a'].map(c => new THREE.Color(c));
-  const iris = surface(24, radii.length - 1, (u, v, out) => {
+  const iris = surface(18, radii.length - 1, (u, v, out) => {
     const r = radii[Math.round(v * (radii.length - 1))], x = r * Math.cos(u * 2 * Math.PI), y = r * Math.sin(u * 2 * Math.PI);
     out.set(x, y, ballZ(x, y) - 0.00018);
   }, { facing: [0, 0, -1], color: (_, u, v) => shades[Math.round(v * (radii.length - 1))] });
@@ -242,7 +242,7 @@ const mouthLine = (x: number) => MOUTH_Y + 0.0026 * (x / MOUTH_WIDTH) ** 2 - 0.0
 /** A lip rolls in at the mouth and lies flush with the skin at its outer edge. */
 function lip(upper: boolean) {
   const base = new THREE.Color(upper ? '#b9736d' : LIP), line = new THREE.Color('#84504c'), light = new THREE.Color('#d99b91'), tint = new THREE.Color();
-  return surface(28, 6, (u, v, out) => {
+  return surface(24, 5, (u, v, out) => {
     const s = u * 2 - 1, x = s * MOUTH_WIDTH, full = (1 - s * s) ** 0.6;
     const height = upper
       ? 0.0072 * (1 - Math.abs(s) ** 1.7) ** 0.9 * (1 - 0.2 * bell(s, 0.11))
@@ -279,7 +279,7 @@ function chin() {
     const y = mix(MOUTH_Y - 0.0006, CHIN + 2e-4, v ** 0.9);
     return [(u * 2 - 1) * mix(1.45, 1.9, smooth(-0.078, -0.105, y)), y];
   };
-  return surface(30, 12, (u, v, out) => {
+  return surface(26, 10, (u, v, out) => {
     const s = u * 2 - 1, [angle, y] = place(u, v);
     skinPoint(angle, y, out);
     const buried = smooth(0.3, 0.75, Math.abs(s)) * smooth(-0.105, -0.092, y), under = smooth(0.024, 0.031, Math.abs(out.x)) * smooth(0.25, 0.05, v);
@@ -294,7 +294,7 @@ function ear() {
   const out = new THREE.Vector3(Math.sin(0.7), 0, Math.cos(0.7)), up = new THREE.Vector3(0, Math.cos(0.17), Math.sin(0.17));
   const face = new THREE.Vector3().crossVectors(up, out).normalize();
   const inner = new THREE.Color('#d39f88'), tint = new THREE.Color();
-  return surface(18, 10, (u, v, point) => {
+  return surface(14, 10, (u, v, point) => {
     const turn = u * Math.PI * 2, s = Math.sin(turn), lobe = smooth(-0.45, -0.9, s);
     const r = radius(v), across = 0.012 * (1 + Math.cos(turn) * r * (1 - 0.3 * lobe)), high = 0.026 * s * r;
     const lifted = v < 0.55 ? mix(rise(v), 0.0036, lobe) : rise(v);
@@ -316,12 +316,12 @@ function lensRim(turn: number, scale = 1): Vec {
 function glasses() {
   const rimPoints: Vec[] = [];
   for (let k = 0; k < 40; k++) rimPoints.push(lensRim(k / 40 * Math.PI * 2));
-  const rim = tube(rimPoints, 0.00085, 5, { loop: true, rows: 44, color: '#ffffff' });
+  const rim = tube(rimPoints, 0.00085, 4, { loop: true, rows: 40, color: '#ffffff' });
   const arm = tube([
     [0.0638, 0.0035, glassZ(0.0638, 0.0035)], [0.0715, 0.0045, -0.0825], [0.0768, 0.005, -0.045], [0.0792, 0.0048, 0.004],
     [0.0786, -0.004, 0.02], [0.077, -0.016, 0.026],
-  ], t => [0.00062, t < 0.2 ? 0.0012 : 0.001], 5, { ref: [1, 0, 0], rows: 16, caps: [0, 0.05], color: '#ffffff' });
-  const pad = tinted(new THREE.SphereGeometry(1, 8, 6), '#ffffff').scale(0.0016, 0.0032, 0.0012).rotateY(-0.5).translate(0.0082, -0.0135, -0.0872);
+  ], t => [0.00062, t < 0.2 ? 0.0012 : 0.001], 4, { ref: [1, 0, 0], rows: 12, caps: [0, 0.05], color: '#ffffff' });
+  const pad = tinted(new THREE.SphereGeometry(1, 6, 4), '#ffffff').scale(0.0016, 0.0032, 0.0012).rotateY(-0.5).translate(0.0082, -0.0135, -0.0872);
   const stalk = tube([lensRim(Math.PI * 1.07), [0.0098, -0.0125, -0.0885], [0.0084, -0.0135, -0.0874]], 0.0004, 4, { color: '#ffffff', rows: 4 });
   const half = merge([rim, arm, pad, stalk]);
   const bridge = tube([lensRim(Math.PI * 0.86), [0, 0.0058, -0.0912], lensRim(Math.PI * 0.86).map((p, i) => (i ? p : -p)) as Vec], 0.0008, 5, {
@@ -366,7 +366,7 @@ function hairPoint(along: number, lean: number, depth: number, out: THREE.Vector
 }
 
 function hairCap() {
-  return surface(72, 30, (u, v, out) => {
+  return surface(64, 26, (u, v, out) => {
     const g = u * 2 - 1, spread = Math.abs(g) - 0.1 * Math.sin(2 * Math.PI * Math.abs(g));
     const along = v ** 1.15, reach = g > 0 ? edgeRight(along) : edgeLeft(along), lean = Math.sign(g) * reach * spread;
     const girth = 0.012 + 0.07 * Math.sin(along * Math.PI);
@@ -385,8 +385,8 @@ function wisp(from: number, to: number, z: number, bow: number, wide: number) {
     const x = w * (1 - Math.min(1, Math.abs(depth - cz) / d) ** n) ** (1 / n);
     points.push([x - 0.003 + (0.0045 + bow) * Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.6, y, depth]);
   }
-  return tube(points, t => [wide * (1 - 0.9 * t ** 1.3), wide * 0.45 * (1 - 0.8 * t)], 5, {
-    ref: [1, 0, 0], rows: 14, caps: [0.05, 0.03], uv: (u, v) => [u * 0.4, v * 0.8],
+  return tube(points, t => [wide * (1 - 0.9 * t ** 1.3), wide * 0.45 * (1 - 0.8 * t)], 4, {
+    ref: [1, 0, 0], rows: 10, caps: [0.05, 0.03], uv: (u, v) => [u * 0.4, v * 0.8],
   });
 }
 

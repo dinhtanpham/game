@@ -15,6 +15,6 @@ export const RIG = {
 /** Height of the underside of her soles above the model's origin. */
 export const SOLE = 0.01;
 /** From her chin to the top of her hair. */
-export const HEAD_HEIGHT = 0.229;
+export const HEAD_HEIGHT = 0.227;
 /** From her soles to the top of her hair. */
-export const HEIGHT = 1.665;
+export const HEIGHT = 1.642;

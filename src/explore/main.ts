@@ -357,6 +357,10 @@ async function explore() {
       renderer.render = (world, lens) => {
         point = { ...walkable.spawn };
         vx = vz = 0;
+        if (resolution < 1) {
+          resolution = 1;
+          resize();
+        }
         if (lens === camera) {
           const [height, aim, distance] = face ? [1.56, 1.545, 0.7 + 0.085] : [1.25, 0.9, 2.6];
           camera.position.set(point.x + Math.sin(lane) * distance, height, point.z - Math.cos(lane) * distance);

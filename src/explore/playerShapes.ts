@@ -149,12 +149,20 @@ export type TubeOptions = SurfaceOptions & {
  * A tube of `sides` faces along a smooth path through `points`. `radius(t)` gives its half width, or
  * [half width, half depth], at t from 0 to 1 along the path.
  */
-export function tube(points: Vec[], radius: number | ((t: number) => number | [number, number]), sides: number, options: TubeOptions = {}) {
+export function tube(
+  points: Vec[], radius: number | [number, number] | ((t: number) => number | [number, number]), sides: number, options: TubeOptions = {},
+) {
   const path = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)), options.loop ?? false, 'centripetal');
   const ref = new THREE.Vector3(...(options.ref ?? [0, 0, 1]));
   const [capStart, capEnd] = options.caps ?? [0, 0];
+  // Rows along the path: even in between, and a quarter circle's worth on each rounded end.
+  const stops: number[] = [], body = options.rows ?? points.length * 4;
+  if (capStart) for (let k = 0; k < 3; k++) stops.push(capStart * (1 - Math.cos(k * Math.PI / 6)));
+  for (let k = 0; k <= body; k++) stops.push(mix(capStart, 1 - capEnd, k / body));
+  if (capEnd) for (let k = 2; k >= 0; k--) stops.push(1 - capEnd * (1 - Math.cos(k * Math.PI / 6)));
   const centre = new THREE.Vector3(), tangent = new THREE.Vector3(), across = new THREE.Vector3(), along = new THREE.Vector3();
-  return surface(sides, options.rows ?? points.length * 4, (u, v, out) => {
+  return surface(sides, stops.length - 1, (u, row, out) => {
+    const v = stops[Math.round(row * (stops.length - 1))];
     path.getPoint(v, centre);
     path.getTangent(v, tangent);
     across.crossVectors(tangent, ref).normalize();

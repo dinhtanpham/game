@@ -471,6 +471,69 @@ test('closing lets a held customer go and leaves nothing raised, whenever and ho
   assert.equal(s.director.raised, null);
 });
 
+test('when the store is rebuilt the director carries on with its new people, and holds none of them', () => {
+  const s = shop(), late = { minute: 560, late: true };
+  assert.equal(nextRaised(s, 60, late).situation.when, 'late');
+  s.director.settle();
+  const raised = raisedBy(s, 'till'), left = customer(s, raised), old = s.crowd, used = s.director.used;
+  assert.ok(used.includes(raised.situation.id));
+
+  s.crowd = new StoreCrowd(L, NAV, seededRandom(41));
+  s.staff = new StoreStaff(L, NAV, seededRandom(42));
+  s.crowd.seed(4);
+  s.director.rebind(s.crowd, s.staff);
+  assert.equal(s.director.raised, null);
+  assert.deepEqual(s.director.used, used);
+  for (let t = 0; t < 20; t += DT) old.update(DT, null, () => true);
+  assert.equal(left.state, 'paying', 'the customer of the old store was left as it was');
+
+  const rebuilt = s.time, inside = [...s.crowd.customers], seen = [...used];
+  s.visits.length = 0;
+  for (let i = used.length; i < ANYTIME.length; i++) {
+    const settled = i === used.length ? rebuilt : s.time, next = nextRaised(s, 150, late);
+    assert.ok(s.time - settled > 25 - SLACK, `the next came ${s.time - settled} s later`);
+    if (i === used.length) assert.ok(s.time - rebuilt < 40 + DT + SLACK, `the first came ${s.time - rebuilt} s after the store was rebuilt`);
+    assert.equal(next.situation.when, undefined);
+    assert.ok(!seen.includes(next.situation.id), `situation ${next.situation.id} came again after ${seen}`);
+    if (next.customer !== undefined) assert.ok(s.crowd.customers.some(c => c.id === next.customer));
+    seen.push(next.situation.id);
+    s.director.settle();
+  }
+  for (let t = 0; t < 180; t += DT) s.visits.push(...s.crowd.update(DT, null, () => true));
+  for (const p of inside) assert.ok(visitOf(s.visits, p.id).includes('left'), `customer ${p.id} is still ${p.state}`);
+});
+
+test('rebuilding the store while nothing is raised leaves the timer running, and the new manager is the one who speaks', () => {
+  const s = shop(11, BY_CUSTOMERS), old = s.staff.manager;
+  run(s, 5);
+  s.crowd = new StoreCrowd(L, NAV, seededRandom(41));
+  s.staff = new StoreStaff(L, NAV, seededRandom(42));
+  for (let t = 0; t < 12; t += DT) s.staff.update(DT, 0);
+  s.director.rebind(s.crowd, s.staff);
+  s.director.rebind(s.crowd, s.staff);
+  let raised = nextRaised(s, 60);
+  assert.ok(s.time > 8 - SLACK && s.time < 8 + DT + SLACK, `raised at ${s.time} s`);
+  for (let i = 0; i < 4 && raised.situation.who !== 'manager'; i++) {
+    s.director.settle();
+    raised = nextRaised(s, 90);
+  }
+  const { manager } = s.staff;
+  assert.equal(raised.situation.who, 'manager');
+  assert.ok(distance(manager, old) > 1, 'the two managers stand apart');
+  run(s, 3);
+  assert.deepEqual(raised.at, { x: manager.x, z: manager.z });
+});
+
+test('a customer called in before the store was rebuilt is called in again', () => {
+  const s = shop(11, idsOf(NEEDING_A_KIND.filter(row => row.kind !== 'kid')));
+  run(s, DT);
+  s.crowd = new StoreCrowd(L, NAV, seededRandom(41));
+  s.staff = new StoreStaff(L, NAV, seededRandom(42));
+  s.director.rebind(s.crowd, s.staff);
+  run(s, 120, CALM, () => s.visits.length > 0);
+  assert.deepEqual(s.visits.map(e => `${e.type} ${e.customer.kind}`), ['entered kid']);
+});
+
 test('the same seeds give the same shift', () => {
   const shifts = [shop(5), shop(5)].map(s => run(s, 600, CALM, ([e]) => {
     if (e?.type === 'raised' && e.raised.situation.id % 2) s.director.settle();

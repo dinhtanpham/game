@@ -85,6 +85,17 @@ export class ShiftDirector {
     this.settle();
   }
 
+  /**
+   * The store was rebuilt while she was out: from now on the director works with its new `crowd` and `staff`.
+   * Anything raised ends without a word to the old ones; the rows used and the timer stay as they are.
+   */
+  rebind(crowd: StoreCrowd, staff: StoreStaff): void {
+    if (this.current) this.rest();
+    this.crowd = crowd;
+    this.staff = staff;
+    this.called = null;
+  }
+
   private rest() {
     this.current = null;
     this.wait = GAP + this.random() * GAP_SPREAD;

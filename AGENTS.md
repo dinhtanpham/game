@@ -49,7 +49,8 @@ Open every picture and look at it. Do not commit screenshots.
 
 `look=front|side|back|face` (development builds only) stands her still outside her house, hides the HUD and puts the
 camera 2.6 m from that side of her at chest height (`face`: 0.7 m from her head, through a long lens).
-Add `ride=1` to seat her on her bicycle.
+Add `ride=1` to seat her on her bicycle, or `act=scan|carry|shoo|eat|shout|flee` to have her play that work gesture
+every three seconds; with `t=<seconds>` as well she holds the gesture that far in (`act=eat&t=0.7` is the bite).
 Headless Chrome renders in software, which the game takes for a slow machine, so add `quality=high` to get the picture
 a player with a graphics card sees:
 

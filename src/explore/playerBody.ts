@@ -143,12 +143,17 @@ function hips() {
   const button = tinted(new THREE.CylinderGeometry(0.0092, 0.0098, 0.0036, 14), '#242428').rotateX(Math.PI / 2)
     .translate(0, 1.026, hipZ(0, 1.026, BAND_THICK) - 0.0016);
   const stud = tinted(new THREE.SphereGeometry(0.0034, 8, 6), '#3a3a40').scale(1, 1, 0.5).translate(0, 1.026, hipZ(0, 1.026, BAND_THICK) - 0.0034);
-  const line = (points: [number, number][]) => tube(points.map(([x, y]) => [x, y, hipZ(x, y) - 0.0007] as Vec), 0.0012, 4, { color: SEAM, rows: points.length * 3 });
+  const line = (points: [number, number][], behind = false) => tube(points.map(([x, y]) => {
+    const z = hipZ(x, y);
+    return [x, y, behind ? hipBack(y) - hipFront(y) - z + 0.0007 : z - 0.0007] as Vec;
+  }), 0.0012, 4, { color: SEAM, rows: points.length * 3 });
   parts.push(button, stud,
     line([[0, 1.004], [0, 0.95], [0, 0.9], [0, 0.85], [0, 0.82]]),
     line([[-0.027, 1.004], [-0.027, 0.95], [-0.026, 0.905], [-0.018, 0.876], [-0.002, 0.862]]));
+  parts.push(line([[0, 1.004], [0, 0.96], [0, 0.92], [0, 0.88]], true));
   for (const side of [-1, 1]) {
     parts.push(
+      line([[side * 0.04, 0.952], [side * 0.07, 0.95], [side * 0.1, 0.946]], true),
       line([[side * 0.09, 1.004], [side * 0.104, 0.985], [side * 0.122, 0.957], [side * 0.137, 0.928]]),
       line([[side * 0.064, 1.004], [side * 0.068, 0.97], [side * 0.074, 0.93], [side * 0.08, 0.89]]));
   }

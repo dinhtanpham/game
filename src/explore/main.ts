@@ -353,10 +353,20 @@ async function explore() {
       const lane = walkable.facing + Math.PI, face = pictured === 'face';
       player.heading = lane + ({ side: Math.PI / 2, back: Math.PI }[pictured] ?? 0);
       if (query.has('ride')) setRiding(true);
+      // `act` plays a work gesture over and over; with `t` she holds it that many seconds in.
+      const act = query.get('act') as Parameters<typeof player.play>[0], held = Number(query.get('t'));
+      let played = -Infinity;
       const draw = renderer.render.bind(renderer);
       renderer.render = (world, lens) => {
         point = { ...walkable.spawn };
         vx = vz = 0;
+        if (act && held > 0) {
+          player.play(act);
+          player.pose(point, 0, elapsed, held);
+        } else if (act && elapsed - played > 3) {
+          player.play(act);
+          played = elapsed;
+        }
         if (resolution < 1) {
           resolution = 1;
           resize();

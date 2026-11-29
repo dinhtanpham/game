@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { Point } from '../engine/worldCoords';
 import { damp } from './people';
 import { ARM_HANG, buildBody, printTextures, WAIST } from './playerBody';
-import { buildHead, LID_SHUT } from './playerHead';
+import { ACTIONS, actionPose, type PlayerAction } from './playerActions';
+import { buildHead, JAW_OPEN, LID_SHUT } from './playerHead';
 import { RIG } from './playerProportions';
 import { HAIR, type PlayerMaterials } from './playerShapes';
 import { seededRandom } from './surfaces';
@@ -40,6 +41,7 @@ export class PlayerModel {
   heading = 0;
   private upper = new THREE.Group();
   private chest = new THREE.Group();
+  private torso: THREE.Group;
   private legs: THREE.Group[] = [];
   private knees: THREE.Group[] = [];
   private arms: THREE.Group[] = [];
@@ -54,6 +56,10 @@ export class PlayerModel {
   private blink = 3;
   private tail = TAIL_REST.map(([x, z]) => ({ x, z, vx: 0, vz: 0 }));
   private last = { heading: 0, lift: 0 };
+  private action: PlayerAction | null = null;
+  private actionTime = 0;
+  private stopping = false;
+  private acting = 0;
 
   constructor(scene: THREE.Scene) {
     const streaks = hairTexture();
@@ -80,6 +86,7 @@ export class PlayerModel {
     this.root.scale.setScalar(RIG.scale);
     const body = buildBody(materials);
     this.head = buildHead(materials);
+    this.torso = body.torso;
     this.chest.position.y = WAIST;
     body.torso.position.y = -WAIST;
     this.head.group.position.y -= WAIST;
@@ -124,6 +131,14 @@ export class PlayerModel {
     this.shadow.visible = value;
   }
 
+  /** Starts a work gesture from its beginning; null lets the one being played fade out. One-shots end by themselves. */
+  play(action: PlayerAction | null) {
+    this.stopping = !action;
+    if (!action) return;
+    this.action = action;
+    this.actionTime = 0;
+  }
+
   private reach(forward: number, down: number, upperLength: number, lowerLength: number) {
     const length = Math.min(Math.hypot(forward, down), (upperLength + lowerLength) * 0.995);
     const bend = Math.PI - Math.acos(THREE.MathUtils.clamp((upperLength ** 2 + lowerLength ** 2 - length ** 2) / (2 * upperLength * lowerLength), -1, 1));
@@ -151,7 +166,8 @@ export class PlayerModel {
 
     const cycle = Math.sin(this.phase);
     const stride = this.gait * (0.43 + 0.29 * this.running);
-    this.upper.position.y = 0.004 * Math.sin(elapsed * 2.1) + this.gait * (0.016 + this.running * 0.051) * (1 - Math.cos(this.phase * 2));
+    const fleeing = this.action === 'flee' ? this.acting : 0;
+    this.upper.position.y = this.gait * (0.016 + this.running * 0.051) * (1 - Math.cos(this.phase * 2));
     this.upper.rotation.set(-this.running * 0.105, cycle * stride * 0.08, cycle * stride * 0.045);
 
     for (let i = 0; i < 2; i++) {
@@ -166,13 +182,56 @@ export class PlayerModel {
       } else {
         this.legs[i].rotation.x = step * stride;
         this.knees[i].rotation.x = -Math.max(lift - 0.22, 0) * this.gait * (0.65 + this.running * 0.63);
-        this.arms[i].rotation.x = -step * stride * 0.79;
+        this.arms[i].rotation.x = -step * stride * (0.79 + 1.4 * fleeing);
         this.arms[i].rotation.z = (i ? 1 : -1) * ARM_HANG;
         this.elbows[i].rotation.x = 0.1 + this.gait * (0.26 + this.running * 0.85) * (0.8 - step * 0.22);
       }
     }
 
     const mix = THREE.MathUtils.lerp;
+    // Standing still she breathes, settles her weight on one leg and then the other, and looks about a little.
+    const calm = stance === 'walk' ? (1 - this.gait) * (1 - this.riding) : 0;
+    const breath = Math.sin(elapsed * Math.PI * 0.5) * (1 + this.running);
+    const settle = Math.tanh(2.2 * Math.sin(elapsed * 0.8 + 0.9 * Math.sin(elapsed * 0.23))) * calm;
+    const free = settle > 0 ? 1 : 0;
+    this.upper.rotation.z += settle * 0.026;
+    this.legs[free].rotation.x += Math.abs(settle) * 0.09;
+    this.knees[free].rotation.x -= Math.abs(settle) * 0.2;
+    this.chest.position.y = WAIST + 0.003 * breath * (1 - this.riding);
+    this.chest.rotation.set(0, 0, -settle * 0.046);
+    this.torso.scale.set(1 + 0.006 * breath, 1, 1 + 0.018 * breath);
+    this.head.group.rotation.set(
+      this.running * 0.07 + calm * 0.03 * Math.sin(elapsed * 0.47),
+      -this.upper.rotation.y * 0.7 + calm * 0.16 * Math.sin(elapsed * 0.31 + 1.7 * Math.sin(elapsed * 0.13)),
+      settle * 0.016,
+    );
+    this.head.jaw.rotation.x = 0;
+    for (const arm of this.arms) arm.rotation.y = 0;
+
+    // A work gesture takes over her arms, chest, head and mouth while she walks or stands; riding and jumping ignore it.
+    if (this.action) {
+      this.actionTime += dt;
+      const { duration, loop } = ACTIONS[this.action];
+      if (this.stopping ? this.acting < 0.01 : !loop && this.actionTime >= duration) this.action = null;
+    }
+    this.acting = stance === 'walk' ? damp(this.acting, Number(this.action && !this.stopping), 12, dt) : 0;
+    if (this.action && this.acting > 0) {
+      const now = actionPose(this.action, ACTIONS[this.action].loop ? this.actionTime % ACTIONS[this.action].duration : this.actionTime);
+      const weight = now.weight * this.acting * (1 - this.riding);
+      for (let i = 0; i < 2; i++) {
+        const side = i ? 1 : -1, out = now.armsOut[i];
+        this.arms[i].rotation.x = mix(this.arms[i].rotation.x, -now.arms[i], weight);
+        this.arms[i].rotation.y = side * Math.max(0, -out) * weight;
+        this.arms[i].rotation.z = mix(this.arms[i].rotation.z, side * (ARM_HANG + Math.max(0, out)), weight);
+        this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, now.elbows[i], weight);
+      }
+      this.chest.rotation.x = -now.torso[0] * weight;
+      this.chest.rotation.y = -now.torso[1] * weight;
+      this.head.group.rotation.x = mix(this.head.group.rotation.x, -now.head[0], weight);
+      this.head.group.rotation.y = mix(this.head.group.rotation.y, -now.head[1], weight);
+      this.head.jaw.rotation.x = JAW_OPEN * now.mouth * weight;
+    }
+
     if (this.riding > 0.001 && pedals.length === 2) {
       const seat = this.riding;
       this.upper.position.y = mix(this.upper.position.y, 0.035, seat);
@@ -199,11 +258,11 @@ export class PlayerModel {
     this.root.updateMatrixWorld(true);
   }
 
-  /** Blinks, and lets the ponytail trail behind every movement of her head. */
+  /** Blinks every three to six seconds, and lets the ponytail trail behind every movement of her head. */
   private enliven(speed: number, dt: number, altitude: number) {
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 3 + this.random() * 3;
-    const shut = this.blink < 0 ? Math.sin(Math.PI * -this.blink / 0.12) : 0;
+    const shut = this.blink < 0 && this.blink > -0.12 ? Math.sin(Math.PI * -this.blink / 0.12) : 0;
     for (const lid of this.head.lids) lid.rotation.x = LID_SHUT * shut;
 
     const lift = altitude + this.upper.position.y;

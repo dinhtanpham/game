@@ -43,10 +43,10 @@ const poses: Record<PlayerAction, (t: number) => ActionPose> = {
   scan: t => {
     const poke = hold(0.3, 0.55, 0.65, 0.95, t);
     return {
-      arms: [-0.3, -0.55 - 0.3 * poke],
+      arms: [-0.15, -0.35 - 0.3 * poke],
       armsOut: [-0.3, -0.25],
-      elbows: [1.3, 1.45 - 0.45 * poke],
-      head: [0.32, 0.1],
+      elbows: [1.25, 1.25 - 0.35 * poke],
+      head: [0.36, 0.1],
       torso: [0.08 + 0.04 * poke, -0.06],
       mouth: 0,
       weight: hold(0, 0.25, 0.9, 1.2, t),
@@ -81,9 +81,9 @@ const poses: Record<PlayerAction, (t: number) => ActionPose> = {
     const bite = hold(0.35, 0.6, 0.75, 0.95, t);
     const chew = hold(0.95, 1.15, 1.9, 2.3, t);
     return {
-      arms: [-0.1, -0.5 - raise],
-      armsOut: [0, -0.25 - 0.55 * raise],
-      elbows: [0.4, 1.3 + 0.9 * raise],
+      arms: [-0.1, -0.4 - 0.7 * raise],
+      armsOut: [0, -0.2 - 0.5 * raise],
+      elbows: [0.4, 1.3 + 1.1 * raise],
       head: [0.14 * raise, 0],
       torso: [0.03, 0],
       mouth: 0.75 * bite + chew * (0.1 + 0.12 * (1 + Math.sin(TURN * 3 * t))),
@@ -94,9 +94,9 @@ const poses: Record<PlayerAction, (t: number) => ActionPose> = {
   shout: t => {
     const cup = hold(0.05, 0.4, 1.3, 1.75, t);
     return {
-      arms: [-0.4 - 1.05 * cup, -0.4 - 1.05 * cup],
-      armsOut: [-0.2 - 0.25 * cup, -0.2 - 0.25 * cup],
-      elbows: [1.2 + 0.95 * cup, 1.2 + 0.95 * cup],
+      arms: [-0.4 - 0.62 * cup, -0.4 - 0.62 * cup],
+      armsOut: [-0.2 - 0.15 * cup, -0.2 - 0.15 * cup],
+      elbows: [1.2 + 1.1 * cup, 1.2 + 1.1 * cup],
       head: [-0.12 * cup, 0],
       torso: [-0.08 * smooth(0.05, 0.3, t) + 0.2 * smooth(0.3, 0.55, t) - 0.12 * smooth(1.3, 1.7, t), 0],
       mouth: 0.95 * hold(0.3, 0.5, 1.2, 1.5, t),
@@ -107,13 +107,13 @@ const poses: Record<PlayerAction, (t: number) => ActionPose> = {
   flee: t => {
     const a = TURN * t;
     return {
-      arms: [-2.2 + 0.35 * Math.sin(2 * a), -2.2 - 0.35 * Math.sin(2 * a)],
+      arms: [-2.7 + 0.3 * Math.sin(2 * a), -2.7 - 0.3 * Math.sin(2 * a)],
       armsOut: [0.4 + 0.15 * Math.cos(2 * a), 0.4 - 0.15 * Math.cos(2 * a)],
       elbows: [0.7 + 0.3 * Math.sin(2 * a + 1), 0.7 - 0.3 * Math.sin(2 * a + 1)],
       head: [-0.1, 0.35 * Math.sin(a)],
       torso: [0.16, 0.06 * Math.sin(a)],
       mouth: 0.6 + 0.25 * Math.sin(2 * a),
-      weight: 0.8,
+      weight: 0.9,
     };
   },
 };

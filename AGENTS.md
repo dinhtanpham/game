@@ -16,9 +16,11 @@ A three.js walking game in strict TypeScript, built with Vite. Requires Node.js 
 
 ## Screenshots of a room
 
-The dev server reads two extra query parameters (development builds only):
+The dev server reads three extra query parameters (development builds only):
 
 - `enter=<entrance id>` walks straight into that building after the first frame, for example `enter=familymart-work`.
+- `room=<stem>` walks instead into a room built from the `StoreLayout` that `src/explore/<stem>Layout.ts` exports, whether or not
+  an entrance uses that layout yet, for example `room=familyMart`.
 - `at=<x>,<z>,<heading>` then stands at that point of the room and looks along that heading (radians; 0 looks to `-z`, `1.57` to `+x`).
 
 Start the dev server, take the picture with headless Chrome, then stop the server:

@@ -4,7 +4,9 @@ export type Face = '+x' | '-x' | '+z' | '-z';
 export type FixtureKind =
   | 'counter' | 'register' | 'tobacco' | 'hotCase' | 'steamer' | 'oden' | 'coffee' | 'atm' | 'copier'
   | 'bins' | 'magazines' | 'gondola' | 'openChiller' | 'drinkCooler' | 'beerCooler' | 'iceCream'
-  | 'wall' | 'crates' | 'timeClock' | 'mat';
+  | 'wall' | 'crates' | 'timeClock' | 'mat'
+  | 'produce' | 'fishCase' | 'meatCase' | 'deliCase' | 'cartBay' | 'baskets'
+  | 'checkoutLane' | 'baggingTable' | 'cosmetics' | 'pharmacyCounter' | 'medicineShelf' | 'posterWall';
 /** Centre (x, z), w across along x, d deep along z, h tall; y is the height of its base (0 by default); solid by default. */
 export type Fixture = { kind: FixtureKind; x: number; z: number; w: number; d: number; h: number; face?: Face; solid?: boolean; y?: number };
 export type Pose = Point & { heading: number };
@@ -18,7 +20,7 @@ export type Sign = { text: string; x: number; y: number; z: number; width: numbe
 export type StoreLayout = {
   id: string; brand: 'familymart' | 'seven' | 'kansai' | 'sugi';
   width: number; depth: number; height: number;
-  palette: { floor: string; wall: string; ceiling: string; accent: string; secondary: string; counter: string };
+  palette: { floor: string; wall: string; ceiling: string; accent: string; secondary: string; counter: string; stripe?: string };
   fixtures: Fixture[]; signs: Sign[];
   door: Pose;
   browse: Pose[];

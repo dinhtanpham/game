@@ -346,6 +346,22 @@ async function explore() {
         }
       }));
     }
+    const room = query.get('room');
+    const load = room ? import.meta.glob<Record<string, unknown>>('./*Layout.ts')[`./${room}Layout.ts`] : undefined;
+    if (load) {
+      requestAnimationFrame(() => requestAnimationFrame(async () => {
+        const layout = Object.values(await load()).find((value): value is import('./storeLayout').StoreLayout =>
+          Array.isArray((value as { fixtures?: unknown } | null)?.fixtures));
+        const work = entrances.find(e => e.id === 'familymart-work');
+        if (!layout || !work) return;
+        enterInterior({ ...work, id: `room-${room}`, name: layout.id, layout });
+        const at = query.get('at')?.split(',').map(Number);
+        if (at?.length === 3 && at.every(Number.isFinite)) {
+          point = { x: at[0], z: at[1] };
+          player.heading = input.yaw = at[2];
+        }
+      }));
+    }
   }
 
   let resolution = 1;

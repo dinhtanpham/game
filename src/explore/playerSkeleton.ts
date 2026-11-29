@@ -79,7 +79,7 @@ export function seatOnBicycle({ upper, chest, arms, elbows, legs, knees }: Skele
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1, [right, up, forward] = pedals[i];
       target.set(right + side * PEDAL_OUT / RIG.scale, up - (KNEE_TO_SOLE - RIG.shin), -forward).applyMatrix4(toJointFrame).sub(legs[i].position);
-      const foot = limbReach(target, knees[i].position, end.set(side * BALL_OF_FOOT.out, -KNEE_TO_SOLE, -BALL_OF_FOOT.ahead), false, 'ZXY');
+      const foot = limbReach(target, knees[i].position, end.set(side * BALL_OF_FOOT.out, -BALL_OF_FOOT.below, -BALL_OF_FOOT.ahead), false, 'ZXY');
       legs[i].rotation.x = mix(legs[i].rotation.x, foot.swing, weight);
       legs[i].rotation.z = foot.out * weight;
       knees[i].rotation.x = mix(knees[i].rotation.x, foot.bend, weight);

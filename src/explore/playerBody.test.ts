@@ -94,7 +94,7 @@ test('the ball of her foot lies on the sole, between the middle of the shoe and 
   legs.forEach((leg, i) => {
     const side = i ? 1 : -1, { min, max } = new THREE.Box3().setFromObject(leg.shin.children[0]);
     const sole = firstFacingSurface(leg.shin, [side * BALL_OF_FOOT.out, -1, -BALL_OF_FOOT.ahead], [0, 1, 0]);
-    assert.ok(sole && Math.abs(sole.point.y + KNEE_TO_SOLE) < 0.003, `her sole is at ${sole?.point.y} under the ball`);
+    assert.ok(sole && Math.abs(sole.point.y + BALL_OF_FOOT.below) < 0.001, `her sole is at ${sole?.point.y} under the ball`);
     const fromToe = (-BALL_OF_FOOT.ahead - min.z) / 0.26;
     assert.ok(Math.abs(min.y + KNEE_TO_SOLE) < 0.001 && max.z < 0.1 && fromToe > 0.25 && fromToe < 0.38, `the ball lies ${fromToe} of a 26 cm shoe from its toe`);
   });

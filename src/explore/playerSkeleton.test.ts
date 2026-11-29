@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { bike, Bicycle } from './bicycle';
-import { ARM_HANG, BALL_OF_FOOT, HAND, KNEE_TO_SOLE } from './playerBody';
+import { ARM_HANG, BALL_OF_FOOT, HAND } from './playerBody';
 import { RIG } from './playerProportions';
 import { buildSkeleton, PEDAL_OUT, seatOnBicycle, type Skeleton } from './playerSkeleton';
 
@@ -76,7 +76,7 @@ test('at four turns of the crank the ball of each foot rests on the middle of it
     const { skeleton, bicycle } = riding(crank);
     skeleton.knees.forEach((knee, i) => {
       const side = i ? 1 : -1;
-      const sole = knee.localToWorld(new THREE.Vector3(side * BALL_OF_FOOT.out, -KNEE_TO_SOLE, -BALL_OF_FOOT.ahead));
+      const sole = knee.localToWorld(new THREE.Vector3(side * BALL_OF_FOOT.out, -BALL_OF_FOOT.below, -BALL_OF_FOOT.ahead));
       const top = pedalMiddle(bicycle, side);
       top.y += HALF_PEDAL_THICKNESS;
       const [ahead, outside, above] = aheadOutsideAbove(sole, top, side);
@@ -92,7 +92,7 @@ test('through a full turn of the crank her soles stay on the middle of the pedal
     const crank = step * Math.PI / 12, { skeleton, bicycle } = riding(crank);
     skeleton.knees.forEach((knee, i) => {
       const side = i ? 1 : -1;
-      const sole = knee.localToWorld(new THREE.Vector3(side * BALL_OF_FOOT.out, -KNEE_TO_SOLE, -BALL_OF_FOOT.ahead));
+      const sole = knee.localToWorld(new THREE.Vector3(side * BALL_OF_FOOT.out, -BALL_OF_FOOT.below, -BALL_OF_FOOT.ahead));
       const pedal = pedalMiddle(bicycle, side), away = sole.distanceTo(pedal);
       if (away > worst) {
         const [ahead, outside, above] = aheadOutsideAbove(sole, pedal, side);

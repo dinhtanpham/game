@@ -14,8 +14,8 @@ export const WAIST = 1.04, ARM_HANG = 0.11;
 export const HAND = { wrist: -RIG.forearm + 0.0455, knuckles: -RIG.forearm - 0.0455, palm: 0.0155 };
 /** How far below the knee the underside of her sole lies; the foot inside the shoe ends RIG.shin below the knee. */
 export const KNEE_TO_SOLE = RIG.hip[1] - RIG.thigh - SOLE;
-/** Where the ball of her foot lies from the shin's axis: `ahead` of it and `out` from it. */
-export const BALL_OF_FOOT = { ahead: 0.115, out: 0.017 };
+/** Where the sole under the ball of her foot lies from the knee: `ahead` of the shin's axis, `out` from it and `below` the knee. */
+export const BALL_OF_FOOT = { ahead: 0.115, out: 0.017, below: KNEE_TO_SOLE - 0.0032 };
 
 const SHIRT = '#1a4856', SHIRT_DARK = '#0f3441', TROUSERS = '#1a1a1d', SEAM = '#27272b', CREAM = '#d9ceb9', SUEDE = '#c6b698', GUM = '#b06f3b';
 

@@ -19,7 +19,7 @@ export type SurfaceOptions = {
   facing?: Vec;
 };
 
-export const SKIN = '#dcad8e', HAIR = '#19171a';
+export const SKIN = '#e0ac8f', HAIR = '#19171a';
 
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;

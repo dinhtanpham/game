@@ -6,7 +6,7 @@ import {
 } from './playerShapes';
 
 /** The height at which her chest turns on her hips, and the turn about z that lets an arm hang clear of her side. */
-export const WAIST = 1.04, ARM_HANG = 0.08;
+export const WAIST = 1.04, ARM_HANG = 0.11;
 
 const SHIRT = '#1a4856', SHIRT_DARK = '#0f3441', TROUSERS = '#1a1a1d', SEAM = '#27272b', CREAM = '#d9ceb9', SUEDE = '#c6b698', GUM = '#b06f3b';
 /** How far below the knee the underside of her sole lies. */
@@ -74,7 +74,7 @@ function shirt() {
   }, { color: shirtTint });
   const points: Vec[] = [];
   for (let k = 0; k < 20; k++) points.push(collarPoint(turn(k / 20), ring, 1, -0.0015).toArray());
-  const collar = tube(points, [0.0075, 0.0034], 6, { loop: true, rows: 28, ref: [0, 1, 0], color: '#133f4d' });
+  const collar = tube(points, [0.0066, 0.003], 6, { loop: true, rows: 28, ref: [0, 1, 0], color: '#143f4c' });
   return [body, collar];
 }
 

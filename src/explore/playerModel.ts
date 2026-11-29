@@ -8,6 +8,8 @@ import { RIG } from './playerProportions';
 import { HAIR, type PlayerMaterials } from './playerShapes';
 import { seededRandom } from './surfaces';
 
+// The turn about z that her arms had when the reach for the bicycle's grips was fitted.
+const GRIP_HANG = 0.08;
 // How her ponytail hangs at rest: each link's turn about x (negative swings it out behind her) and about z.
 const TAIL_REST = [[-0.3, -0.2], [0.14, -0.05], [0.1, 0]];
 
@@ -67,7 +69,7 @@ export class PlayerModel {
       skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),
       cloth: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
       hair: new THREE.MeshStandardMaterial({ color: HAIR, map: streaks, bumpMap: streaks, bumpScale: 1.2, roughness: 0.42 }),
-      metal: new THREE.MeshStandardMaterial({ color: '#5b5450', roughness: 0.32, metalness: 0.85 }),
+      metal: new THREE.MeshStandardMaterial({ color: '#7b706a', roughness: 0.38, metalness: 0.7 }),
       lens: new THREE.MeshStandardMaterial({ color: '#e4f0f6', roughness: 0.06, transparent: true, opacity: 0.13, depthWrite: false }),
       eye: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14 }),
       print: new THREE.MeshStandardMaterial({
@@ -250,7 +252,7 @@ export class PlayerModel {
       const [right, up, forward] = hold[i];
       const hand = this.reach(forward, RIG.shoulder[1] + this.upper.position.y - up, RIG.upperArm, RIG.forearm);
       this.arms[i].rotation.x = mix(this.arms[i].rotation.x, hand.aim - hand.lead, weight);
-      this.arms[i].rotation.z = mix((i ? 1 : -1) * ARM_HANG, (i ? 1 : -1) * ARM_HANG + Math.atan2(right - (i ? 1 : -1) * RIG.shoulder[0], 0.45), weight);
+      this.arms[i].rotation.z = mix(this.arms[i].rotation.z, (i ? 1 : -1) * GRIP_HANG + Math.atan2(right - (i ? 1 : -1) * RIG.shoulder[0], 0.45), weight);
       this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, hand.bend, weight);
       this.elbows[i].rotation.y = (i ? 1 : -1) * 1.15 * weight;
     }

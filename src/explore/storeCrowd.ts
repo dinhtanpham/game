@@ -183,8 +183,8 @@ export class StoreCrowd {
       const shift = (nearest === player ? ASIDE_FOR_HER : ASIDE) * Math.min(1, 2 * (1 - gap / NEAR));
       const rightX = Math.cos(c.heading), rightZ = Math.sin(c.heading);
       const toRight = (nearest.x - c.x) * rightX + (nearest.z - c.z) * rightZ;
-      const away = toRight < -AHEAD ? 1 : -1;
-      for (const side of [away, -away]) {
+      const sides = Math.abs(toRight) < AHEAD ? [-1, 1] : [toRight < 0 ? 1 : -1];
+      for (const side of sides) {
         const aside = { x: c.x + rightX * side * shift, z: c.z + rightZ * side * shift };
         if (canStandIn(this.layout, aside)) return aside;
       }

@@ -29,7 +29,7 @@ const turn = (u: number) => (u * 2 - 1) * Math.PI;
 // Her shirt, in level rings from where it is tucked in up to the collar.
 const chestWide = profile([
   [0.97, 0.1], [1.02, 0.113], [1.04, 0.121], [1.058, 0.127], [1.1, 0.125], [1.16, 0.129], [1.22, 0.138], [1.27, 0.147],
-  [1.31, 0.152], [1.335, 0.153], [1.356, 0.153], [1.369, 0.149], [1.379, 0.138], [1.389, 0.114], [1.397, 0.086], [1.404, 0.064],
+  [1.31, 0.152], [1.335, 0.153], [1.356, 0.153], [1.369, 0.1525], [1.379, 0.143], [1.389, 0.114], [1.397, 0.086], [1.404, 0.064],
 ]);
 const chestFront = profile([
   [0.97, 0.066], [1.04, 0.08], [1.058, 0.087], [1.1, 0.087], [1.16, 0.09], [1.22, 0.094], [1.25, 0.095], [1.29, 0.092],
@@ -175,20 +175,25 @@ function thigh(side: number) {
     const r = legRing(turn(u), mix(LEG_WIDE, 0.088, down) * cap, mix(LEG_DEEP, 0.094, down) * cap, 0.0038 * smooth(0.02, 0.3, down));
     out.set(side * mix(0.004, 0.006, down) + r * Math.sin(turn(u)), y, -r * Math.cos(turn(u)));
   }, { color: TROUSERS });
-  const knee = tinted(new THREE.SphereGeometry(1, 12, 8), TROUSERS).scale(0.0875, 0.085, 0.0935).translate(side * 0.006, -RIG.thigh, 0);
+  const knee = surface(20, 8, (u, v, out) => {
+    const rise = (v - 0.5) * Math.PI, r = legRing(turn(u), 0.0875, 0.0935, 0.0038) * Math.cos(rise);
+    out.set(side * 0.006 + r * Math.sin(turn(u)), -RIG.thigh + 0.085 * Math.sin(rise), -r * Math.cos(turn(u)));
+  }, { color: TROUSERS });
   return merge([leg, knee]);
 }
 
 function shin(side: number) {
   const hem = FOOT - 0.1;
-  const ys = [0.03, 0, -0.1, -0.2, -0.3, -hem + 0.014, -hem + 0.012, -hem, -hem];
-  const dark = new THREE.Color('#09090a'), seam = new THREE.Color(SEAM), tint = new THREE.Color();
-  return surface(20, ys.length - 1, (u, v, out) => {
-    const row = Math.round(v * (ys.length - 1)), y = ys[row], down = clamp01(-y / hem);
-    const cap = row === 0 ? 0.5 : row === 8 ? 0.6 : 1;
-    const r = legRing(turn(u), mix(0.088, 0.083, down) * cap, mix(0.094, 0.091, down) * cap, row === 8 ? 0 : 0.0038);
+  const rows: [y: number, scale: number, seam: number][] = [
+    [0.03, 0.5, 0], [0.0012, 0.994, 0], [0, 1, 0], [-0.1, 1, 0], [-0.2, 1, 0], [-0.3, 1, 0],
+    [-hem + 0.014, 1, 0.7], [-hem + 0.012, 1, 0.7], [-hem, 1, 0], [-hem, 0.6, 0],
+  ];
+  const last = rows.length - 1, dark = new THREE.Color('#09090a'), seam = new THREE.Color(SEAM), tint = new THREE.Color();
+  return surface(20, last, (u, v, out) => {
+    const row = Math.round(v * last), [y, scale] = rows[row], down = clamp01(-y / hem);
+    const r = legRing(turn(u), mix(0.088, 0.083, down) * scale, mix(0.094, 0.091, down) * scale, row === last ? 0 : 0.0038);
     out.set(side * mix(0.006, 0.009, down) + r * Math.sin(turn(u)), y, -r * Math.cos(turn(u)));
-  }, { color: (_, u, v) => tint.set(TROUSERS).lerp(Math.round(v * 8) === 8 ? dark : seam, [0, 0, 0, 0, 0, 0.7, 0.7, 0, 1][Math.round(v * 8)]) });
+  }, { color: (_, u, v) => (Math.round(v * last) === last ? tint.set(dark) : tint.set(TROUSERS).lerp(seam, rows[Math.round(v * last)][2])) });
 }
 
 // Her trainer, built with its sole on the ground under the ankle and its toe towards -z.
@@ -265,14 +270,17 @@ function shoe(side: number) {
   return merge(parts).rotateY(-side * 0.07).translate(side * 0.009, -FOOT, 0);
 }
 
-function sleeve(side: number) {
-  const ys = [0.036, 0.034, 0.027, 0.015, 0, -0.03, -0.08, -0.12, -0.1295, -0.1305, -0.145, -0.147, -0.145];
-  const rs = [0, 0.018, 0.033, 0.044, 0.049, 0.051, 0.0505, 0.05, 0.05, 0.0516, 0.0516, 0.049, 0.033];
-  const dark = new THREE.Color('#0a2630'), tint = new THREE.Color(), rows = ys.length - 1;
-  return surface(16, rows, (u, v, out) => {
-    const row = Math.round(v * rows), r = rs[row];
-    out.set(side * 0.006 + r * Math.sin(turn(u)), ys[row], -r * 1.05 * Math.cos(turn(u)));
-  }, { color: (_, u, v) => tint.set(SHIRT).lerp(dark, [0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.15, 0.1, 0.6, 1][Math.round(v * rows)]) });
+function rightSleeve() {
+  const rows: [y: number, radius: number, centre: number, shade: number][] = [
+    [0.0498, 0, -0.0218, 0], [0.0467, 0.016, -0.0221, 0], [0.0409, 0.027, -0.0217, 0], [0.0331, 0.035, -0.0183, 0], [0.0246, 0.041, -0.0131, 0],
+    [0.0138, 0.046, -0.0072, 0], [-0.0002, 0.049, -0.0017, 0], [-0.0189, 0.051, 0.0012, 0], [-0.0461, 0.051, 0.0023, 0], [-0.08, 0.0505, 0.006, 0], [-0.12, 0.05, 0.006, 0], [-0.1295, 0.05, 0.006, 0.5],
+    [-0.1305, 0.0516, 0.006, 0.15], [-0.145, 0.0516, 0.006, 0.1], [-0.147, 0.049, 0.006, 0.6], [-0.145, 0.033, 0.006, 1],
+  ];
+  const dark = new THREE.Color('#0a2630'), tint = new THREE.Color(), last = rows.length - 1;
+  return surface(16, last, (u, v, out) => {
+    const [y, radius, centre] = rows[Math.round(v * last)];
+    out.set(centre + radius * Math.sin(turn(u)), y, -radius * 1.05 * Math.cos(turn(u)));
+  }, { color: (_, u, v) => tint.set(SHIRT).lerp(dark, rows[Math.round(v * last)][3]) });
 }
 
 function upperArm(side: number) {
@@ -370,7 +378,7 @@ export function buildBody(materials: PlayerMaterials) {
     torso,
     hips: hipGroup,
     arm: (side: -1 | 1) => ({
-      upper: limb([[sleeve(side), materials.cloth], [upperArm(side), materials.skin]]),
+      upper: limb([[side > 0 ? rightSleeve() : mirrored(rightSleeve()), materials.cloth], [upperArm(side), materials.skin]]),
       fore: limb([[side > 0 ? forearm() : mirrored(forearm()), materials.skin]]),
     }),
     leg: (side: -1 | 1) => ({

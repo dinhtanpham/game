@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { buildBody } from './playerBody';
+import { ARM_HANG, buildBody } from './playerBody';
 import { buildHead } from './playerHead';
 import { HEAD_HEIGHT, HEIGHT, RIG, SOLE } from './playerProportions';
 import type { PlayerMaterials } from './playerShapes';
@@ -103,4 +103,35 @@ test('nothing shows through the back of her heels', () => {
       }
     }
   });
+});
+
+test('thigh and shin are lit alike where they meet at the knee', () => {
+  const level = (part: THREE.Object3D, y: number) => meshes(part).flatMap(mesh => {
+    const { position, normal } = mesh.geometry.attributes, found: number[] = [];
+    for (let k = 0; k < position.count; k++) if (Math.abs(position.getY(k) - y) < 1e-5) found.push(normal.getY(k));
+    return found;
+  });
+  for (const leg of legs) {
+    const above = level(leg.thigh, -RIG.thigh), below = level(leg.shin, 0);
+    assert.ok(above.length >= 20 && below.length >= 20);
+    for (const tilt of [...above, ...below]) assert.ok(Math.abs(tilt) < 0.06, `a normal at the knee tilts by ${tilt}`);
+  }
+});
+
+test('from behind her shoulder runs down into the sleeve without a step or a notch', () => {
+  const fresh = buildBody(materials);
+  for (const side of [-1, 1] as const) {
+    const joint = new THREE.Group();
+    joint.position.set(side * RIG.shoulder[0], RIG.shoulder[1], 0);
+    joint.rotation.z = side * ARM_HANG;
+    joint.add(fresh.arm(side).upper);
+    const height = (x: number) => Math.max(...[-0.03, -0.02, -0.015, -0.01, -0.005, 0, 0.005, 0.01, 0.015, 0.02, 0.03, 0.04].map(z => firstFacingSurface([fresh.torso, joint], [side * x, 2, z], [0, -1, 0])?.point.y ?? 0));
+    const step = 0.003, slopes: number[] = [];
+    for (let x = 0.09; x < 0.195; x += step) slopes.push((height(x + step) - height(x)) / step);
+    slopes.forEach((slope, k) => {
+      const x = (0.09 + k * step).toFixed(3);
+      assert.ok(slope < 0.05, `the line rises at x = ${x} (slope ${slope})`);
+      if (k) assert.ok(slope < slopes[k - 1] + 0.3, `the line flattens at x = ${x} (slope ${slopes[k - 1]} then ${slope})`);
+    });
+  }
 });

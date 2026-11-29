@@ -49,18 +49,18 @@ export class Shift {
     return this.now.phase === 'before' && clock.minute >= SHIFT.ping && clock.minute < SHIFT.end;
   }
 
-  /** Starts her shift, late after 09:00; does nothing when she cannot punch in. */
+  /** Starts her shift, late once the clock shows 09:01; does nothing when she cannot punch in. */
   punchIn(clock: ClockState): void {
     if (!this.canPunchIn(clock)) return;
     this.now.phase = 'working';
     this.now.inAt = clock.minute;
-    this.now.late = clock.minute > SHIFT.start;
+    this.now.late = Math.floor(clock.minute) > SHIFT.start;
   }
 
-  /** She leaves early and is paid for what she worked; an empty slip when she is not working. */
-  punchOut(clock: ClockState): PaySlip {
+  /** She leaves early and is paid for what she worked, or to 15:00 when `inFull`; an empty slip when she is not working. */
+  punchOut(clock: ClockState, inFull = false): PaySlip {
     if (this.now.phase !== 'working') return { day: this.now.day, minutes: 0, pay: 0, late: this.now.late, leftEarly: true };
-    const slip = this.slip(clock.day === this.now.day ? Math.min(clock.minute, SHIFT.end) : SHIFT.end, true);
+    const slip = this.slip(!inFull && clock.day === this.now.day ? Math.min(clock.minute, SHIFT.end) : SHIFT.end, true);
     this.now.phase = 'done';
     return slip;
   }

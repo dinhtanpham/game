@@ -72,12 +72,14 @@ export class Wanted {
     this.set(this.stars + by);
   }
 
+  /** Sets the stars, and starts the 20 s again. */
   set(to: number): void {
     this.stars = clamp(to, MAX_STARS);
+    this.unseen = 0;
   }
 
   clear(): void {
-    this.stars = 0;
+    this.set(0);
   }
 
   /** `dt` seconds pass: every 20 s in a row out of the manager's sight take one star; being seen starts the 20 s again. */

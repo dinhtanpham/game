@@ -100,6 +100,14 @@ test('punching in at 09:00 sharp is on time, at 09:30 it is late', () => {
   assert.equal(shift.late, true);
   assert.deepEqual(slips(run(shift, clock, SHIFT.end)), [{ day: 1, minutes: 330, pay: 6600, late: true, leftEarly: false }]);
 });
+test('while the clock still shows 09:00 she is on time, and from 09:01 she is late', () => {
+  const showing = new Shift();
+  showing.punchIn({ day: 1, minute: 540.9 });
+  assert.equal(showing.late, false);
+  const after = new Shift();
+  after.punchIn({ day: 1, minute: 541 });
+  assert.equal(after.late, true);
+});
 test('punching out at 11:00 pays what she worked and the shift does not end again', () => {
   const shift = new Shift(), clock = new GameClock();
   run(shift, clock, SHIFT.start);
@@ -110,6 +118,19 @@ test('punching out at 11:00 pays what she worked and the shift does not end agai
   assert.equal(shift.canPunchIn(clock), false);
   assert.equal(shift.remaining(clock), 0);
   assert.deepEqual(run(shift, clock, DAY - 1), []);
+});
+test('a punch-out paid in full pays to 15:00 whenever it comes, and still says she left early', () => {
+  for (const out of [at(11), at(14, 40), at(15, 30), at(9, 0, 2)]) {
+    const shift = new Shift();
+    shift.punchIn(at(8, 50));
+    assert.deepEqual(shift.punchOut(out, true), { day: 1, minutes: 370, pay: 7400, late: false, leftEarly: true });
+    assert.equal(shift.phase, 'done');
+    assert.deepEqual(shift.update(at(15)), []);
+  }
+  const late = new Shift();
+  late.punchIn(at(9, 30));
+  assert.deepEqual(late.punchOut(at(10), true), { day: 1, minutes: 330, pay: 6600, late: true, leftEarly: true });
+  assert.deepEqual(new Shift().punchOut(at(10), true), { day: 1, minutes: 0, pay: 0, late: false, leftEarly: true });
 });
 test('punching out when she is not working pays nothing and changes nothing', () => {
   const shift = new Shift();

@@ -4,8 +4,8 @@ import type { ShiftState } from './shift';
 
 export const SAVE_KEY = 'kadoma-life-v1';
 
-/** What is remembered between visits: the clock, the shift, the mood and the wallet. */
-export type Save = { v: 1; clock: ClockState; shift: ShiftState; mood: MoodState; yen: number; items: Record<string, number> };
+/** What is remembered between visits: the clock, the shift, the mood, the wallet and, in `used`, the ids of the situations not to come again yet. */
+export type Save = { v: 1; clock: ClockState; shift: ShiftState; mood: MoodState; yen: number; items: Record<string, number>; used?: number[] };
 /** The part of `localStorage` the save needs. */
 export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -48,6 +48,9 @@ function itemsOf(value: unknown): Record<string, number> | null {
   }
   return items;
 }
+function usedOf(value: unknown): number[] | null {
+  return Array.isArray(value) && value.every(id => Number.isInteger(id)) ? [...value] : null;
+}
 
 /** The save in `store`, or null when there is none, it cannot be read, it is of another version, or any field is of the wrong type or out of range. Never throws. */
 export function loadSave(store: Store): Save | null {
@@ -56,7 +59,9 @@ export function loadSave(store: Store): Save | null {
     if (!fields(data) || data.v !== 1 || !count(data.yen)) return null;
     const clock = clockOf(data.clock), mood = moodOf(data.mood), items = itemsOf(data.items);
     const shift = clock && shiftOf(data.shift, clock.day);
-    return clock && shift && mood && items ? { v: 1, clock, shift, mood, yen: data.yen, items } : null;
+    const used = data.used === undefined ? undefined : usedOf(data.used);
+    if (!clock || !shift || !mood || !items || used === null) return null;
+    return { v: 1, clock, shift, mood, yen: data.yen, items, ...(used && { used }) };
   } catch {
     return null;
   }

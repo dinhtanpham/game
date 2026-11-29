@@ -164,6 +164,26 @@ test('stars never go below 0, and a new star gets its full 20 seconds', () => {
   unseen(wanted, 1);
   assert.equal(wanted.stars, 0);
 });
+test('setting or clearing the stars starts the 20 seconds again', () => {
+  const wanted = new Wanted();
+  wanted.set(3);
+  unseen(wanted, 19);
+  wanted.set(2);
+  unseen(wanted, 19);
+  assert.equal(wanted.stars, 2);
+  unseen(wanted, 1);
+  assert.equal(wanted.stars, 1);
+  unseen(wanted, 19);
+  wanted.add(1);
+  unseen(wanted, 19);
+  assert.equal(wanted.stars, 2);
+  wanted.clear();
+  wanted.stars = 1;
+  unseen(wanted, 19);
+  assert.equal(wanted.stars, 1);
+  unseen(wanted, 1);
+  assert.equal(wanted.stars, 0);
+});
 
 test('a save comes back as it was written', () => {
   const store = memory();
@@ -244,6 +264,27 @@ test('a save with a missing field is no save', () => {
 test('a save keeps only what the game knows', () => {
   const loaded = spoilt((s) => { s.extra = 1; s.clock.extra = 2; s.items.famichiki = 0; });
   assert.deepEqual(loaded, { ...sample(), items: { onigiri: 2, matcha: 1, famichiki: 0 } });
+});
+test('a save keeps the rows used when it has them, and loads without them', () => {
+  assert.equal(sample().used, undefined);
+  assert.equal('used' in spoilt(() => {})!, false);
+  assert.deepEqual(spoilt((s) => { s.used = [3, 12, 9]; }), { ...sample(), used: [3, 12, 9] });
+  assert.deepEqual(spoilt((s) => { s.used = []; }), { ...sample(), used: [] });
+  const store = memory();
+  writeSave(store, { ...sample(), used: [1, 4] });
+  assert.deepEqual(loadSave(store)?.used, [1, 4]);
+});
+test('a save whose rows used are not a list of whole numbers is no save', () => {
+  const spoils: Record<string, (s: any) => void> = {
+    'used as number': (s) => { s.used = 3; },
+    'used as text': (s) => { s.used = '3,4'; },
+    'used as fields': (s) => { s.used = { 0: 3 }; },
+    'used null': (s) => { s.used = null; },
+    'fractional id': (s) => { s.used = [3, 4.5]; },
+    'id as text': (s) => { s.used = [3, '4']; },
+    'id null': (s) => { s.used = [null]; },
+  };
+  for (const [name, spoil] of Object.entries(spoils)) assert.equal(spoilt(spoil), null, name);
 });
 test('a save from the day before the clock loads: the shift is closed on the next update', () => {
   assert.notEqual(spoilt((s) => { s.shift.day = 2; }), null);

@@ -54,6 +54,21 @@ test('everyone in the shop is drawn, and disposing gives the root back as it was
   assert.deepEqual(root.children, [lamp]);
 });
 
+test('whoever waits at the till gets the clerk back within 15 seconds, and the early customers are all gone in the end', () => {
+  const life = new StoreLife(new THREE.Group(), FAMILYMART_FURUKAWA, { random: seededRandom(3) });
+  const early = new Set<number>();
+  let unserved = 0;
+  for (let t = 0; t < 300; t += 0.05) {
+    life.update(FAMILYMART_FURUKAWA.door, t, 0.05);
+    if (t < 60) for (const customer of life.crowd.customers) early.add(customer.id);
+    const waiting = life.crowd.customers.some(c => c.state === 'queueing' || c.state === 'paying');
+    unserved = waiting && !life.staff.staffed(0) ? unserved + 0.05 : 0;
+    assert.ok(unserved <= 15, `at ${t} s customers have waited ${unserved} s at a till with nobody behind it`);
+  }
+  assert.ok(early.size >= 4, `${early.size} early customers`);
+  assert.deepEqual(life.crowd.customers.filter(c => early.has(c.id)), []);
+});
+
 // Review Focus 4
 test('going in and out leaves nothing behind', () => {
   const scene = new THREE.Scene(), interior = new InteriorScene(scene);

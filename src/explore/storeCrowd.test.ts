@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Point } from '../engine/worldCoords';
+import { distance, type Point } from '../engine/worldCoords';
 import { FAMILYMART_FURUKAWA } from './familyMartLayout';
 import { arrivalsPerMinute, StoreCrowd, type CrowdEvent } from './storeCrowd';
 import { canStandIn } from './storeLayout';
@@ -69,4 +69,55 @@ test('a five-second step neither overfills the shop nor moves anyone through a s
 
 test('the rush hours bring twice the customers of a quiet hour', () => {
   assert.equal(arrivalsPerMinute(12), 6); assert.equal(arrivalsPerMinute(10), 3); assert.equal(arrivalsPerMinute(3), 1);
+});
+
+test('no two standing customers share a place', () => {
+  const c = crowd(); c.hour = 12; c.seed(8);
+  for (let i = 0; i < 6000; i++) {
+    run(c, 0.05, 0.05, null, register => register === 0);
+    const standing = c.customers.filter(p => p.speed === 0);
+    standing.forEach((a, n) => {
+      for (const b of standing.slice(n + 1)) assert.ok(distance(a, b) >= 0.6, `customers ${a.id} and ${b.id} are ${distance(a, b)} m apart`);
+    });
+  }
+});
+
+test('a customer steps aside only when someone is near', () => {
+  const c = crowd(); c.seed(1);
+  const p = c.customers[0];
+  run(c, 0.05, 0.05, null, () => true);
+  assert.deepEqual(p.shown, { x: p.x, z: p.z });
+  run(c, 0.05, 0.05, { x: p.x + Math.cos(p.heading) * 0.3, z: p.z + Math.sin(p.heading) * 0.3 }, () => true);
+  assert.equal(p.speed, 0);
+  const aside = distance(p, p.shown);
+  assert.ok(aside >= 0.05 && aside <= 0.28 + 1e-9, `stepped ${aside} m aside`);
+  assert.ok(canStandIn(L, p.shown, 0.25));
+});
+
+test('a smaller limit keeps the shop emptier', () => {
+  const c = new StoreCrowd(L, new StoreNav(L), seededRandom(7), 3);
+  c.hour = 12;
+  let most = 0;
+  for (let i = 0; i < 6000; i++) {
+    c.update(0.05, null, () => true);
+    most = Math.max(most, c.customers.length);
+  }
+  assert.equal(most, 3);
+});
+
+test('people in the queue face the one ahead, and the first faces the till', () => {
+  const c = crowd(); c.seed(6);
+  const standingIn = (slot: number) => c.customers.find(p => p.state === 'queueing' && p.speed === 0 && distance(p, L.queue[slot]) === 0);
+  const faces = (slot: number, at: Point) => {
+    const heading = standingIn(slot)!.heading, wanted = Math.atan2(at.x - L.queue[slot].x, L.queue[slot].z - at.z);
+    assert.ok(Math.cos(heading - wanted) > Math.cos(0.2), `slot ${slot} faces ${heading}, not ${wanted}`);
+  };
+  run(c, 60, 0.05, null, () => false);
+  const second = standingIn(1);
+  assert.ok(standingIn(0) && second, 'two customers stand in the queue');
+  run(c, 0.05, 0.05, null, () => true);
+  run(c, 10, 0.05, null, () => false);
+  assert.equal(standingIn(0), second, 'the second customer has moved up');
+  faces(0, L.registers[0].customer);
+  faces(1, L.queue[0]);
 });

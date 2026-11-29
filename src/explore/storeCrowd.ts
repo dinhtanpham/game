@@ -25,6 +25,10 @@ export function arrivalsPerMinute(hour: number): number {
   return h >= 7 && h <= 21 ? 3 : 1;
 }
 
+function headingTo(from: Point, to: Point): number {
+  return Math.atan2(to.x - from.x, from.z - to.z);
+}
+
 type Shopper = { customer: Customer; path: Point[]; timer: number; shelvesLeft: number; browse: number; queue: number; register: number };
 
 /** The customers of one store: they come in at the door, look at a few shelves, queue, pay and leave. */
@@ -91,7 +95,7 @@ export class StoreCrowd {
 
   private move(s: Shopper, dt: number) {
     const c = s.customer, ahead = s.path.find(p => distance(c, p) > 0);
-    if (ahead) c.heading = turn(c.heading, Math.atan2(ahead.x - c.x, c.z - ahead.z), TURN, dt);
+    if (ahead) c.heading = turn(c.heading, headingTo(c, ahead), TURN, dt);
     let reach = WALK_SPEED[c.kind] * dt;
     while (s.path.length && reach > 0) {
       const next = s.path[0], gap = distance(c, next);
@@ -107,13 +111,14 @@ export class StoreCrowd {
   }
 
   private stand(s: Shopper, dt: number, staffed: (register: number) => boolean, events: CrowdEvent[]) {
-    const c = s.customer, { door, browse, registers } = this.layout;
+    const c = s.customer, { door, browse, queue, registers } = this.layout;
     if (c.state === 'entering' || c.state === 'browsing') {
       c.state = 'browsing';
       c.heading = turn(c.heading, browse[s.browse].heading, TURN, dt);
       s.timer -= dt;
       if (s.timer <= 0) this.leaveShelf(s);
     } else if (c.state === 'queueing') {
+      c.heading = turn(c.heading, headingTo(c, s.queue > 0 ? queue[s.queue - 1] : registers[0].customer), TURN, dt);
       if (s.queue !== 0) return;
       const register = registers.findIndex((_, i) => staffed(i) && !this.shoppers.some(o => o.register === i));
       if (register < 0 || !this.walk(s, registers[register].customer)) return;

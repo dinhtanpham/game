@@ -362,6 +362,39 @@ async function explore() {
         }
       }));
     }
+    const pictured = query.get('look');
+    if (pictured) {
+      document.getElementById('app')!.hidden = true;
+      const lane = walkable.facing + Math.PI, face = pictured === 'face';
+      player.heading = lane + ({ side: Math.PI / 2, back: Math.PI }[pictured] ?? 0);
+      if (query.has('ride')) setRiding(true);
+      const act = query.get('act') as Parameters<typeof player.play>[0], held = Number(query.get('t'));
+      let played = -Infinity;
+      const draw = renderer.render.bind(renderer);
+      renderer.render = (world, lens) => {
+        point = { ...walkable.spawn };
+        vx = vz = 0;
+        if (act && held > 0) {
+          player.play(act);
+          player.pose(point, 0, elapsed, held);
+        } else if (act && elapsed - played > 3) {
+          player.play(act);
+          played = elapsed;
+        }
+        if (resolution < 1) {
+          resolution = 1;
+          resize();
+        }
+        if (lens === camera) {
+          const [height, aim, distance] = face ? [1.53, 1.53, 0.7 + 0.085] : [1.25, 0.9, 2.6];
+          camera.position.set(point.x + Math.sin(lane) * distance, height, point.z - Math.cos(lane) * distance);
+          camera.lookAt(point.x, aim, point.z);
+          camera.fov = face ? 24 : 42;
+          camera.updateProjectionMatrix();
+        }
+        draw(world, lens);
+      };
+    }
   }
 
   let resolution = 1;

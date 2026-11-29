@@ -192,7 +192,7 @@ function shin(side: number) {
 }
 
 // Her trainer, built with its sole on the ground under the ankle and its toe towards -z.
-const SHOE_MID = -0.064, SHOE_HALF = 0.13, SOLE_TOP = 0.034;
+const SHOE_MID = -0.064, SHOE_HALF = 0.13, SOLE_TOP = 0.034, UPPER_REACH = 0.95, UPPER_INSET = 0.93;
 const spring = (z: number) => 0.012 * smooth(-0.13, -0.2, z) ** 1.5;
 
 /** The outline of the sole seen from above, `angle` round from the toe. */
@@ -210,13 +210,25 @@ function shoeHalf(z: number) {
 
 const upperHigh = profile([[0, 0.012], [0.05, 0.03], [0.14, 0.04], [0.28, 0.047], [0.42, 0.064], [0.56, 0.084], [0.7, 0.097], [0.88, 0.099], [1, 0.09]]);
 
-/** A point on the upper: `along` from toe to heel, `over` from her left edge across the top to her right. */
+/**
+ * A point on the upper: `along` from toe to heel, `over` from her left edge across the top to her right.
+ * The upper narrows to nothing at both ends, so that it closes round the toe and round the heel.
+ */
 function upperPoint(along: number, over: number, lift: number, out: THREE.Vector3) {
-  const z = mix(SHOE_MID - SHOE_HALF + 0.007, SHOE_MID + SHOE_HALF - 0.006, along), wide = Math.max(0, shoeHalf(z) - 0.0035);
+  along = clamp01(along);
+  const z = SHOE_MID + UPPER_REACH * SHOE_HALF * (along * 2 - 1), wide = UPPER_INSET * shoeHalf(SHOE_MID + (z - SHOE_MID) / UPPER_REACH);
   const c = Math.cos(over * Math.PI), s = Math.sin(over * Math.PI), high = upperHigh(along);
   out.set(-wide * Math.sign(c) * Math.abs(c) ** 0.8, SOLE_TOP - 0.004 + spring(z) + high * s ** 0.72, z);
   if (lift) out.x -= lift * c, out.y += lift * s, out.z += lift * (along < 0.1 ? -1 : along > 0.9 ? 1 : 0);
   return out;
+}
+
+/** From `from` to `to` along the upper as u runs from 0 to 1, in steps that shorten towards the toe (0) and the heel (1), where the upper turns in. */
+function roundingEnds(from: number, to: number, u: number) {
+  const start = from === 0 ? 0 : 0.5, end = to === 1 ? 1 : 0.5;
+  if (start === end) return mix(from, to, u);
+  const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
+  return mix(from, to, (ease(mix(start, end, u)) - ease(start)) / (ease(end) - ease(start)));
 }
 
 function shoe(side: number) {
@@ -233,16 +245,16 @@ function shoe(side: number) {
   const patch = (from: number, to: number, low: number, high: number, tint: string, lean = 0, columns = 6, rows = 6) =>
     surface(columns, rows, (u, v, out) => {
       const over = mix(low, high, v), edge = Math.min(u, 1 - u, v, 1 - v) < 0.01;
-      upperPoint(mix(from, to, u) + lean * Math.sin(over * Math.PI), over, edge ? 0.0002 : 0.0014, out);
+      upperPoint(roundingEnds(from, to, u) + lean * Math.sin(over * Math.PI), over, edge ? 0.0002 : 0.0014, out);
     }, { color: tint });
   const parts = [
     sole,
-    surface(16, 10, (u, v, out) => void upperPoint(u, v, 0, out), { color: CREAM }),
+    surface(20, 10, (u, v, out) => void upperPoint(roundingEnds(0, 1, u), v, 0, out), { color: CREAM }),
     patch(0, 0.27, 0.03, 0.97, SUEDE, -0.05, 6, 12),
     patch(0.3, 0.62, 0.05, 0.3, '#e7dfcf', -0.1),
     patch(0.3, 0.62, 0.95, 0.7, '#e7dfcf', -0.1),
     patch(0.25, 0.64, 0.39, 0.61, '#cfc3ab', 0, 6, 3),
-    patch(0.8, 1, 0.03, 0.97, SUEDE, 0.04, 4, 12),
+    patch(0.8, 1, 0.03, 0.97, SUEDE, 0.04, 6, 12),
   ];
   const point = new THREE.Vector3();
   for (const along of [0.29, 0.355, 0.42, 0.485, 0.55]) {

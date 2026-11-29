@@ -23,11 +23,17 @@ function box(part: THREE.Object3D) {
   return new THREE.Box3().setFromObject(part);
 }
 
+function firstFacingSurface(target: THREE.Object3D | THREE.Object3D[], from: [number, number, number], along: [number, number, number]) {
+  const targets = [target].flat();
+  for (const each of targets) each.updateMatrixWorld(true);
+  return new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...along).normalize()).intersectObjects(targets, true)[0];
+}
+
 test('the whole of her costs at most 40 draw calls and 30 000 triangles', () => {
   const all = parts.flatMap(meshes);
   const triangles = all.reduce((sum, mesh) => sum + mesh.geometry.getIndex()!.count / 3, 0);
-  // One more draw call for the shadow under her feet, which the model adds itself.
-  assert.ok(all.length + 1 <= 40, `${all.length + 1} draw calls`);
+  const shadowDisc = 1;
+  assert.ok(all.length + shadowDisc <= 40, `${all.length + shadowDisc} draw calls`);
   assert.ok(triangles <= 30000, `${triangles} triangles`);
 });
 
@@ -38,7 +44,7 @@ test('parts that share a bone share a mesh for each material', () => {
   }
 });
 
-test('no part has a hole or a stray point in it', () => {
+test('every point of every part is finite and has a normal of length one', () => {
   for (const mesh of parts.flatMap(meshes)) {
     const { position, normal } = mesh.geometry.attributes;
     for (let k = 0; k < position.count; k++) {
@@ -84,4 +90,17 @@ test('her left side mirrors her right', () => {
   mirror(arms[0].fore, arms[1].fore);
   mirror(legs[0].thigh, legs[1].thigh);
   mirror(legs[0].shin, legs[1].shin);
+});
+
+test('nothing shows through the back of her heels', () => {
+  const ground = -(RIG.hip[1] - RIG.thigh - SOLE);
+  legs.forEach((leg, i) => {
+    const side = i ? 1 : -1;
+    for (let up = 0.045; up < 0.093; up += 0.008) {
+      for (let across = -0.008; across < 0.0081; across += 0.004) {
+        const hit = firstFacingSurface(leg.shin, [side * 0.005 + across, ground + up, 0.5], [0, 0, -1]);
+        assert.ok(hit && hit.point.z > 0.03, `a ray ${up} above her ${i ? 'right' : 'left'} sole, ${across} off the middle, ${hit ? `passes the heel and stops at z = ${hit.point.z}` : 'passes through the shoe'}`);
+      }
+    }
+  });
 });

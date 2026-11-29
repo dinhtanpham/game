@@ -17,19 +17,20 @@ test('non-solid fixtures do not block', () => {
 });
 
 test('each kind of mistake is reported', () => {
-  const cases: [string, (l: StoreLayout) => void][] = [
-    ['outside', l => { l.fixtures[0].x = 5; }],
-    ['overlap', l => { l.fixtures.push({ ...l.fixtures[0] }); }],
-    ['stand', l => { l.browse[0] = { x: 0, z: 0, heading: 0 }; }],
-    ['apart', l => { l.browse[1] = { ...l.browse[0], x: l.browse[0].x + 0.2 }; }],
-    ['few', l => { l.browse.length = 2; }],
-    ['short queue', l => { l.queue.length = 2; }],
-    ['no register', l => { l.registers = []; }],
+  const reports = (problems: string[], message: RegExp) => assert.ok(problems.some(p => message.test(p)), `${message} is not among: ${problems.join('; ')}`);
+  const cases: [RegExp, (l: StoreLayout) => void][] = [
+    [/^fixture 0 \(gondola\) sticks out of the room$/, l => { l.fixtures[0].x = 5; }],
+    [/^fixture 0 \(gondola\) and fixture 1 \(gondola\) overlap$/, l => { l.fixtures.push({ ...l.fixtures[0] }); }],
+    [/^browse\[0\] is not a place to stand$/, l => { l.browse[0] = { x: 0, z: 0, heading: 0 }; }],
+    [/^browse\[0\] and browse\[1\] are less than 0\.6 m apart$/, l => { l.browse[1] = { ...l.browse[0], x: l.browse[0].x + 0.2 }; }],
+    [/^2 browse places are too few for 2 customers$/, l => { l.browse.length = 2; }],
+    [/^the queue has 2 slots, fewer than 3$/, l => { l.queue.length = 2; }],
+    [/^there is no register$/, l => { l.registers = []; }],
   ];
-  for (const [name, spoil] of cases) { const l = tinyLayout(); spoil(l); assert.ok(validateLayout(l, () => true).length > 0, name); }
-  assert.ok(validateLayout(tinyLayout(), () => false).length > 0, 'unreachable');
+  for (const [message, spoil] of cases) { const l = tinyLayout(); spoil(l); reports(validateLayout(l, () => true), message); }
+  reports(validateLayout(tinyLayout(), () => false), /^queue\[0\] cannot be reached from the door$/);
   const { door } = tinyLayout();
-  assert.ok(validateLayout(tinyLayout(), from => from.x === door.x && from.z === door.z).length > 0, 'staff unreachable');
+  reports(validateLayout(tinyLayout(), from => from.x === door.x && from.z === door.z), /^timeClock cannot be reached from the staff door$/);
 });
 
 test('the place beside a pose is on the standable side farther from the head of the queue', () => {

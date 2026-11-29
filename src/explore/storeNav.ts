@@ -96,6 +96,7 @@ export class StoreNav {
         return cells;
       }
       const col = at % cols, row = Math.floor(at / cols);
+      // A step needs no clearBetween: both cells are free, a diagonal cuts no corner, and an obstacle grown by the radius is at least 0.6 m across, too wide to lie between cells 0.25 m apart.
       for (const [dx, dz] of STEPS) {
         if (!this.isFree(col + dx, row + dz) || (dx && dz && !(this.isFree(col + dx, row) && this.isFree(col, row + dz)))) continue;
         const next = at + dz * cols + dx, reached = cost[at] + (dx && dz ? Math.SQRT2 : 1);

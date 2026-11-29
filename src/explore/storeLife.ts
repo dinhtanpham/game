@@ -10,7 +10,7 @@ import { StoreStaff } from './storeStaff';
 /** `software` halves the customers for a slow renderer; `chime` rings when she or a customer comes in; `random` makes a run repeatable. */
 export type StoreLifeOptions = { software?: boolean; chime?: () => void; random?: () => number };
 
-const CHIME_GAP = 8, BUBBLE_TIME = 2, BUBBLE_HEIGHT = 2.1, AT_TILL = 1.6;
+const CHIME_GAP = 8, BUBBLE_TIME = 2, BUBBLE_HEIGHT = 2.1, BUBBLE_WIDTH = 1.7, AT_TILL = 1.6;
 const WELCOME = 'いらっしゃいませ！', THANKS = 'ありがとうございました！';
 
 /** Two outfits per kind of customer, as [top, trousers, shoes, unused, hair, build]. */
@@ -80,7 +80,8 @@ export class StoreLife {
     this.crowd.seed(Math.ceil(max / 2));
     for (const customer of this.crowd.customers) this.figures.set(customer.id, customerFigure(customer));
     if (typeof document === 'undefined') return;
-    this.bubbles = { welcome: caption(WELCOME, 1.7), thanks: caption(THANKS, 1.7) };
+    this.bubbles = { welcome: caption(WELCOME, BUBBLE_WIDTH), thanks: caption(THANKS, BUBBLE_WIDTH) };
+    this.bubbles.thanks.scale.x *= THANKS.length / WELCOME.length;
     for (const bubble of Object.values(this.bubbles)) {
       bubble.visible = false;
       root.add(bubble);

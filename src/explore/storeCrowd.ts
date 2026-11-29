@@ -196,6 +196,10 @@ export class StoreCrowd {
   }
 
   private toShelf(s: Shopper) {
+    if (s.customer.state !== 'queueing' && s.customer.state !== 'paying') {
+      s.scattered = false;
+      return;
+    }
     const shelf = this.freeShelf();
     if (shelf < 0 || !this.walk(s, this.layout.browse[shelf])) return;
     s.scattered = false;

@@ -4,6 +4,7 @@ import { distance, type Point } from '../engine/worldCoords';
 import { FAMILYMART_FURUKAWA } from './familyMartLayout';
 import { canStandIn, type Fixture, type StoreLayout } from './storeLayout';
 import { StoreNav } from './storeNav';
+import { FlakyNav } from './storeNavFixture';
 import { StoreStaff } from './storeStaff';
 import { advance, headingTo } from './storeWalk';
 import { seededRandom } from './surfaces';
@@ -41,18 +42,6 @@ test('the manager inspects every stop, returns to the office, and never walks th
   }
   assert.equal(visited.size, L.patrol.length); assert.equal(office, true);
 });
-
-/** A nav that finds no way while `lost`, and remembers what it was asked. */
-class FlakyNav extends StoreNav {
-  lost = false;
-  readonly asked: { who: Point; from: Point; path: Point[] | null }[] = [];
-
-  override path(from: Point, to: Point): Point[] | null {
-    const path = this.lost ? null : super.path(from, to);
-    this.asked.push({ who: from, from: { x: from.x, z: from.z }, path: path && [...path] });
-    return path;
-  }
-}
 
 test('a clerk who finds no way back mid-stride carries on to the next waypoint and finds the way from there', () => {
   const nav = new FlakyNav(L), s = new StoreStaff(L, nav, seededRandom(5)), post = L.registers[0].staff;

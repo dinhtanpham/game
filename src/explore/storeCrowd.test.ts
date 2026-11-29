@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distance, type Point } from '../engine/worldCoords';
 import { FAMILYMART_FURUKAWA } from './familyMartLayout';
-import { arrivalsPerMinute, StoreCrowd, WALK_SPEED, type CrowdEvent } from './storeCrowd';
+import { arrivalsPerMinute, StoreCrowd, WALK_SPEED, type CrowdEvent, type Customer } from './storeCrowd';
 import { canStandIn } from './storeLayout';
 import { StoreNav } from './storeNav';
+import { FlakyNav } from './storeNavFixture';
 import { seededRandom } from './surfaces';
 
 const L = FAMILYMART_FURUKAWA;
@@ -317,18 +318,6 @@ test('a walking customer who is held stops, and walks on once released', () => {
   assert.ok(walker.speed > 0 && distance(walker, at) > 0);
 });
 
-/** A nav that finds no way while `lost`, and remembers what it was asked. */
-class FlakyNav extends StoreNav {
-  lost = false;
-  readonly asked: { who: Point; from: Point; path: Point[] | null }[] = [];
-
-  override path(from: Point, to: Point): Point[] | null {
-    const path = this.lost ? null : super.path(from, to);
-    this.asked.push({ who: from, from: { x: from.x, z: from.z }, path: path && [...path] });
-    return path;
-  }
-}
-
 test('a customer sent out where no way to the door is found turns back at the next waypoint and leaves by the door', () => {
   const nav = new FlakyNav(L), c = new StoreCrowd(L, nav, seededRandom(7)), walker = firstIn(c);
   const way = nav.asked.at(-1)!.path!, shelf = way.at(-1)!;
@@ -371,6 +360,26 @@ test('a held customer scatters only when released', () => {
   run(c, 0.05, 0.05, null, firstTill);
   assert.equal(p.state, 'browsing');
   assert.deepEqual(eventsOf(run(c, 300, 0.05, null, firstTill), p.id), ['paid', 'left']);
+});
+
+test('a scattered customer who finds no free shelf before paying leaves and does not come back', () => {
+  const few = { ...L, browse: L.browse.slice(0, 3) };
+  const c = new StoreCrowd(few, new StoreNav(few), seededRandom(4)); c.hour = 12;
+  const atShelves = () => c.customers.filter(p => p.state === 'entering' || p.state === 'browsing').length;
+  let payer: Customer | undefined;
+  for (let t = 0; t < 120 && !payer; t += 0.05) {
+    run(c, 0.05, 0.05, null, firstTill);
+    if (atShelves() === few.browse.length) payer = c.customers.find(p => p.state === 'paying');
+  }
+  assert.ok(payer, 'somebody pays while every shelf is taken');
+  c.scatter();
+  const states: string[] = [payer.state], events: CrowdEvent[] = [];
+  for (let t = 0; t < 60 && c.customers.includes(payer); t += 0.05) {
+    events.push(...run(c, 0.05, 0.05, null, firstTill));
+    if (states.at(-1) !== payer.state) states.push(payer.state);
+  }
+  assert.deepEqual(states, ['paying', 'leaving']);
+  assert.deepEqual(eventsOf(events, payer.id), ['paid', 'left']);
 });
 
 test('while the shop is frozen nobody moves or comes in, and afterwards it runs on', () => {

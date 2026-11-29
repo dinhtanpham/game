@@ -348,12 +348,10 @@ async function explore() {
     }
     const pictured = query.get('look');
     if (pictured) {
-      // A portrait of her: she stands still outside her house and turns the asked side to a camera on the lane.
       document.getElementById('app')!.hidden = true;
       const lane = walkable.facing + Math.PI, face = pictured === 'face';
       player.heading = lane + ({ side: Math.PI / 2, back: Math.PI }[pictured] ?? 0);
       if (query.has('ride')) setRiding(true);
-      // `act` plays a work gesture over and over; with `t` she holds it that many seconds in.
       const act = query.get('act') as Parameters<typeof player.play>[0], held = Number(query.get('t'));
       let played = -Infinity;
       const draw = renderer.render.bind(renderer);

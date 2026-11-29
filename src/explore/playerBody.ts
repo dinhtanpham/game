@@ -11,24 +11,20 @@ export const WAIST = 1.04, ARM_HANG = 0.11;
 export const HAND = { wrist: -RIG.forearm + 0.0455, knuckles: -RIG.forearm - 0.0455 };
 
 const SHIRT = '#1a4856', SHIRT_DARK = '#0f3441', TROUSERS = '#1a1a1d', SEAM = '#27272b', CREAM = '#d9ceb9', SUEDE = '#c6b698', GUM = '#b06f3b';
-/** How far below the knee the underside of her sole lies. */
-const FOOT = RIG.hip[1] - RIG.thigh - SOLE;
+const KNEE_TO_SOLE = RIG.hip[1] - RIG.thigh - SOLE;
 
-/** A point of a level oval ring: `angle` round from straight ahead, half as wide as `w`, reaching `f` ahead and `b` behind. */
-function oval(angle: number, y: number, w: number, f: number, b: number, n: number, out: THREE.Vector3) {
+function ovalRingPoint(angle: number, y: number, w: number, f: number, b: number, n: number, out: THREE.Vector3) {
   const s = Math.sin(angle), c = Math.cos(angle), d = (f + b) / 2;
   const r = superellipse(s, c, w, d, n);
   return out.set(r * s, y, (b - f) / 2 - r * c);
 }
 
-/** z of the front of such a ring at x. */
-function ovalFront(x: number, w: number, f: number, b: number, n: number) {
+function ovalFrontZ(x: number, w: number, f: number, b: number, n: number) {
   return (b - f) / 2 - (f + b) / 2 * (1 - Math.min(1, Math.abs(x) / w) ** n) ** (1 / n);
 }
 
 const turn = (u: number) => (u * 2 - 1) * Math.PI;
 
-// Her shirt, in level rings from where it is tucked in up to the collar.
 const chestWide = profile([
   [0.97, 0.1], [1.02, 0.113], [1.04, 0.121], [1.058, 0.127], [1.1, 0.125], [1.16, 0.129], [1.22, 0.138], [1.27, 0.147],
   [1.31, 0.152], [1.335, 0.153], [1.356, 0.153], [1.369, 0.1525], [1.379, 0.143], [1.389, 0.114], [1.397, 0.086], [1.404, 0.064],
@@ -45,21 +41,19 @@ const chestSquare = profile([[0.97, 2.3], [1.2, 2.5], [1.3, 2.5], [1.37, 2.2], [
 const bust = (x: number, y: number) => 0.012 * bell(Math.abs(x) - 0.058, 0.038) * bell(y - 1.243, 0.042);
 
 function chestPoint(angle: number, y: number, out: THREE.Vector3) {
-  oval(angle, y, chestWide(y), chestFront(y), chestBack(y), chestSquare(y), out);
+  ovalRingPoint(angle, y, chestWide(y), chestFront(y), chestBack(y), chestSquare(y), out);
   if (out.z < 0) out.z -= bust(out.x, y) * smooth(0, -0.03, out.z);
   return out;
 }
 
-const chestZ = (x: number, y: number) => ovalFront(x, chestWide(y), chestFront(y), chestBack(y), chestSquare(y)) - bust(x, y);
+const chestZ = (x: number, y: number) => ovalFrontZ(x, chestWide(y), chestFront(y), chestBack(y), chestSquare(y)) - bust(x, y);
 
-/** The neckline: a ring that dips in front. */
 function collarPoint(angle: number, out: THREE.Vector3, scale = 1, drop = 0) {
   return out.set(0.0525 * scale * Math.sin(angle), 1.401 - drop - 0.017 * Math.cos(angle), 0.004 - 0.052 * scale * Math.cos(angle));
 }
 
 const cloth = new THREE.Color(), deep = new THREE.Color();
 
-/** The teal of her shirt, darker in the folds: under the arms, below the bust and where it is tucked in. */
 function shirtTint(point: THREE.Vector3) {
   const fold = 0.5 * smooth(1.075, 1.035, point.y) + 0.3 * smooth(0.11, 0.15, Math.abs(point.x)) * smooth(1.33, 1.24, point.y)
     + 0.22 * bell(point.y - 1.19, 0.025) * smooth(0, -0.05, point.z);
@@ -80,7 +74,6 @@ function shirt() {
   return [body, collar];
 }
 
-/** Her neck, widening under the collar into the little of her chest that the neckline shows. */
 function neck() {
   const shade = new THREE.Color('#b9836c'), tint = new THREE.Color(), ring = new THREE.Vector3();
   const ys = [1.385, 1.402, 1.415, 1.432, 1.455, 1.49], blend = [1, 0.4, 0.06, 0, 0, 0];
@@ -91,7 +84,6 @@ function neck() {
   }, { color: point => tint.set(SKIN).lerp(shade, 0.55 * smooth(1.405, 1.44, point.y) * smooth(0.03, -0.02, point.z) + 0.25 * smooth(1.41, 1.39, point.y)) });
 }
 
-/** The print on her chest: the words on her right, the badge on her left, as two patches lying on the shirt. */
 function chestPrint() {
   const patch = (from: number, to: number, low: number, high: number, u0: number, u1: number) => surface(8, 3, (u, v, out) => {
     const x = mix(from, to, u), y = mix(low, high, v);
@@ -100,31 +92,28 @@ function chestPrint() {
   return merge([patch(0.118, 0.034, 1.264, 1.306, 0, 0.5), patch(-0.044, -0.104, 1.262, 1.306, 0.5, 0.857)]);
 }
 
-// Her trousers from the crotch up to the waistband.
 const hipWide = profile([[0.785, 0.02], [0.793, 0.07], [0.805, 0.11], [0.835, 0.15], [0.86, 0.166], [0.9, 0.166], [0.94, 0.151], [0.975, 0.136], [1.004, 0.128], [1.05, 0.1235]]);
 const hipFront = profile([[0.785, 0.01], [0.805, 0.05], [0.835, 0.078], [0.87, 0.091], [0.9, 0.094], [0.94, 0.094], [0.975, 0.09], [1.004, 0.087], [1.05, 0.084]]);
 const hipBack = profile([[0.785, 0.01], [0.805, 0.06], [0.835, 0.092], [0.87, 0.108], [0.9, 0.113], [0.94, 0.108], [0.975, 0.097], [1.004, 0.091], [1.05, 0.087]]);
 const hipSquare = profile([[0.785, 2.2], [0.86, 2.8], [0.94, 2.7], [1.004, 2.4], [1.05, 2.4]]);
 const BAND_LOW = 1.0055, BAND_HIGH = 1.047, BAND_THICK = 0.0028, LEG_WIDE = 0.092, LEG_DEEP = 0.097;
 
-/** How far from her middle the trouser leg on `side` reaches in the direction `angle`. */
-function legReach(angle: number, side: number) {
+function trouserLegReach(angle: number, side: number) {
   const s = Math.sin(angle), c = Math.cos(angle), x = side * (RIG.hip[0] + 0.004);
   const a = (s / LEG_WIDE) ** 2 + (c / LEG_DEEP) ** 2, b = s * x / LEG_WIDE ** 2, k = (x / LEG_WIDE) ** 2 - 1;
   return (b + Math.sqrt(Math.max(0, b * b - a * k))) / a;
 }
 
-/** The seat of her trousers; below the hip joints it keeps just inside the tops of the legs, so that they take over unseen. */
 function hipPoint(angle: number, y: number, out: THREE.Vector3, lift = 0) {
-  oval(angle, y, hipWide(y) + lift, hipFront(y) + lift, hipBack(y) + lift, hipSquare(y), out);
-  const legs = (Math.max(legReach(angle, -1), legReach(angle, 1)) - 0.002) * smooth(0.96, 0.89, y) * smooth(0.8, 0.83, y);
+  ovalRingPoint(angle, y, hipWide(y) + lift, hipFront(y) + lift, hipBack(y) + lift, hipSquare(y), out);
+  const legs = (Math.max(trouserLegReach(angle, -1), trouserLegReach(angle, 1)) - 0.002) * smooth(0.96, 0.89, y) * smooth(0.8, 0.83, y);
   const own = Math.hypot(out.x, out.z), near = Math.max(0, 0.006 - Math.abs(legs - own));
   if (legs + near > own) out.multiplyScalar((Math.max(legs, own) + near * near / 0.024) / own);
   out.y = y;
   return out;
 }
 
-const hipZ = (x: number, y: number, lift = 0) => ovalFront(x, hipWide(y) + lift, hipFront(y) + lift, hipBack(y) + lift, hipSquare(y));
+const hipZ = (x: number, y: number, lift = 0) => ovalFrontZ(x, hipWide(y) + lift, hipFront(y) + lift, hipBack(y) + lift, hipSquare(y));
 
 function hips() {
   const ys = [0.785, 0.793, 0.805, 0.825, 0.845, 0.865, 0.885, 0.905, 0.94, 0.975, 1.0045, BAND_LOW, 1.026, BAND_HIGH, 1.0495];
@@ -162,8 +151,7 @@ function hips() {
   return parts;
 }
 
-/** A trouser leg is an oval with a pressed crease down the front and the back. */
-function legRing(angle: number, rx: number, rz: number, crease: number) {
+function creasedLegRadius(angle: number, rx: number, rz: number, crease: number) {
   const s = Math.sin(angle), c = Math.cos(angle);
   const fold = Math.exp(-Math.abs(Math.atan2(s, c)) / 0.11) + Math.exp(-Math.abs(Math.atan2(s, -c)) / 0.11);
   return 1 / Math.hypot(s / rx, c / rz) + crease * fold;
@@ -174,18 +162,18 @@ function thigh(side: number) {
   const leg = surface(20, ys.length - 1, (u, v, out) => {
     const row = Math.round(v * (ys.length - 1)), y = ys[row], down = clamp01(-y / RIG.thigh);
     const cap = y > 0 ? Math.sqrt(Math.max(0, 1 - (y / 0.088) ** 2)) : 1;
-    const r = legRing(turn(u), mix(LEG_WIDE, 0.088, down) * cap, mix(LEG_DEEP, 0.094, down) * cap, 0.0038 * smooth(0.02, 0.3, down));
+    const r = creasedLegRadius(turn(u), mix(LEG_WIDE, 0.088, down) * cap, mix(LEG_DEEP, 0.094, down) * cap, 0.0038 * smooth(0.02, 0.3, down));
     out.set(side * mix(0.004, 0.006, down) + r * Math.sin(turn(u)), y, -r * Math.cos(turn(u)));
   }, { color: TROUSERS });
   const knee = surface(20, 8, (u, v, out) => {
-    const rise = (v - 0.5) * Math.PI, r = legRing(turn(u), 0.0875, 0.0935, 0.0038) * Math.cos(rise);
+    const rise = (v - 0.5) * Math.PI, r = creasedLegRadius(turn(u), 0.0875, 0.0935, 0.0038) * Math.cos(rise);
     out.set(side * 0.006 + r * Math.sin(turn(u)), -RIG.thigh + 0.085 * Math.sin(rise), -r * Math.cos(turn(u)));
   }, { color: TROUSERS });
   return merge([leg, knee]);
 }
 
 function shin(side: number) {
-  const hem = FOOT - 0.1;
+  const hem = KNEE_TO_SOLE - 0.1;
   const rows: [y: number, scale: number, seam: number][] = [
     [0.03, 0.5, 0], [0.0012, 0.994, 0], [0, 1, 0], [-0.1, 1, 0], [-0.2, 1, 0], [-0.3, 1, 0],
     [-hem + 0.014, 1, 0.7], [-hem + 0.012, 1, 0.7], [-hem, 1, 0], [-hem, 0.6, 0],
@@ -193,45 +181,37 @@ function shin(side: number) {
   const last = rows.length - 1, dark = new THREE.Color('#09090a'), seam = new THREE.Color(SEAM), tint = new THREE.Color();
   return surface(20, last, (u, v, out) => {
     const row = Math.round(v * last), [y, scale] = rows[row], down = clamp01(-y / hem);
-    const r = legRing(turn(u), mix(0.088, 0.083, down) * scale, mix(0.094, 0.091, down) * scale, row === last ? 0 : 0.0038);
+    const r = creasedLegRadius(turn(u), mix(0.088, 0.083, down) * scale, mix(0.094, 0.091, down) * scale, row === last ? 0 : 0.0038);
     out.set(side * mix(0.006, 0.009, down) + r * Math.sin(turn(u)), y, -r * Math.cos(turn(u)));
   }, { color: (_, u, v) => (Math.round(v * last) === last ? tint.set(dark) : tint.set(TROUSERS).lerp(seam, rows[Math.round(v * last)][2])) });
 }
 
-// Her trainer, built with its sole on the ground under the ankle and its toe towards -z.
-const SHOE_MID = -0.064, SHOE_HALF = 0.13, SOLE_TOP = 0.034, UPPER_REACH = 0.95, UPPER_INSET = 0.93;
-const spring = (z: number) => 0.012 * smooth(-0.13, -0.2, z) ** 1.5;
+const SHOE_MID_Z = -0.064, SHOE_HALF_LENGTH = 0.13, SOLE_HEIGHT = 0.034, UPPER_LENGTH_RATIO = 0.95, UPPER_WIDTH_RATIO = 0.93;
+const toeSpring = (z: number) => 0.012 * smooth(-0.13, -0.2, z) ** 1.5;
 
-/** The outline of the sole seen from above, `angle` round from the toe. */
-function soleEdge(angle: number, scale: number, out: THREE.Vector3) {
+function soleOutline(angle: number, scale: number, out: THREE.Vector3) {
   const s = Math.sin(angle), c = Math.cos(angle);
-  const z = SHOE_MID - SHOE_HALF * scale * Math.sign(c) * Math.abs(c) ** 0.85;
+  const z = SHOE_MID_Z - SHOE_HALF_LENGTH * scale * Math.sign(c) * Math.abs(c) ** 0.85;
   return out.set((0.0475 + 0.006 * c) * scale * Math.sign(s) * Math.abs(s) ** 0.85, 0, z);
 }
 
-/** Half the width of the shoe at z. */
-function shoeHalf(z: number) {
-  const c = THREE.MathUtils.clamp((SHOE_MID - z) / SHOE_HALF, -1, 1);
+function shoeHalfWidth(z: number) {
+  const c = THREE.MathUtils.clamp((SHOE_MID_Z - z) / SHOE_HALF_LENGTH, -1, 1);
   return (0.0475 + 0.006 * Math.abs(c) ** (1 / 0.85) * Math.sign(c)) * (1 - Math.abs(c) ** (2 / 0.85)) ** 0.425;
 }
 
-const upperHigh = profile([[0, 0.012], [0.05, 0.03], [0.14, 0.04], [0.28, 0.047], [0.42, 0.064], [0.56, 0.084], [0.7, 0.097], [0.88, 0.099], [1, 0.09]]);
+const upperHeight = profile([[0, 0.012], [0.05, 0.03], [0.14, 0.04], [0.28, 0.047], [0.42, 0.064], [0.56, 0.084], [0.7, 0.097], [0.88, 0.099], [1, 0.09]]);
 
-/**
- * A point on the upper: `along` from toe to heel, `over` from her left edge across the top to her right.
- * The upper narrows to nothing at both ends, so that it closes round the toe and round the heel.
- */
 function upperPoint(along: number, over: number, lift: number, out: THREE.Vector3) {
   along = clamp01(along);
-  const z = SHOE_MID + UPPER_REACH * SHOE_HALF * (along * 2 - 1), wide = UPPER_INSET * shoeHalf(SHOE_MID + (z - SHOE_MID) / UPPER_REACH);
-  const c = Math.cos(over * Math.PI), s = Math.sin(over * Math.PI), high = upperHigh(along);
-  out.set(-wide * Math.sign(c) * Math.abs(c) ** 0.8, SOLE_TOP - 0.004 + spring(z) + high * s ** 0.72, z);
+  const z = SHOE_MID_Z + UPPER_LENGTH_RATIO * SHOE_HALF_LENGTH * (along * 2 - 1), wide = UPPER_WIDTH_RATIO * shoeHalfWidth(SHOE_MID_Z + (z - SHOE_MID_Z) / UPPER_LENGTH_RATIO);
+  const c = Math.cos(over * Math.PI), s = Math.sin(over * Math.PI), high = upperHeight(along);
+  out.set(-wide * Math.sign(c) * Math.abs(c) ** 0.8, SOLE_HEIGHT - 0.004 + toeSpring(z) + high * s ** 0.72, z);
   if (lift) out.x -= lift * c, out.y += lift * s, out.z += lift * (along < 0.1 ? -1 : along > 0.9 ? 1 : 0);
   return out;
 }
 
-/** From `from` to `to` along the upper as u runs from 0 to 1, in steps that shorten towards the toe (0) and the heel (1), where the upper turns in. */
-function roundingEnds(from: number, to: number, u: number) {
+function easedTowardsToeAndHeel(from: number, to: number, u: number) {
   const start = from === 0 ? 0 : 0.5, end = to === 1 ? 1 : 0.5;
   if (start === end) return mix(from, to, u);
   const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
@@ -244,19 +224,19 @@ function shoe(side: number) {
     + 0.008 * bell(Math.atan2(Math.sin(angle), -Math.cos(angle)), 0.6);
   const sole = surface(24, 7, (u, v, out) => {
     const row = Math.round(v * 7), angle = u * Math.PI * 2;
-    soleEdge(angle, [0, 0.93, 1, 1.02, 1.02, 1.035, 1.01, 0.9][row], out);
-    const lift = spring(out.z), top = SOLE_TOP + lift, wave = lift + tread(angle);
+    soleOutline(angle, [0, 0.93, 1, 1.02, 1.02, 1.035, 1.01, 0.9][row], out);
+    const lift = toeSpring(out.z), top = SOLE_HEIGHT + lift, wave = lift + tread(angle);
     out.y = [0, 0, 0.004, wave, wave, (wave + top) / 2, top, top + 0.002][row] + (row < 3 ? lift * [0.5, 0.75, 1][row] : 0);
   }, { color: (_, u, v) => (v < 0.5 ? gum : cream) });
 
   const patch = (from: number, to: number, low: number, high: number, tint: string, lean = 0, columns = 6, rows = 6) =>
     surface(columns, rows, (u, v, out) => {
       const over = mix(low, high, v), edge = Math.min(u, 1 - u, v, 1 - v) < 0.01;
-      upperPoint(roundingEnds(from, to, u) + lean * Math.sin(over * Math.PI), over, edge ? 0.0002 : 0.0014, out);
+      upperPoint(easedTowardsToeAndHeel(from, to, u) + lean * Math.sin(over * Math.PI), over, edge ? 0.0002 : 0.0014, out);
     }, { color: tint });
   const parts = [
     sole,
-    surface(20, 10, (u, v, out) => void upperPoint(roundingEnds(0, 1, u), v, 0, out), { color: CREAM }),
+    surface(20, 10, (u, v, out) => void upperPoint(easedTowardsToeAndHeel(0, 1, u), v, 0, out), { color: CREAM }),
     patch(0, 0.27, 0.03, 0.97, SUEDE, -0.05, 6, 12),
     patch(0.3, 0.62, 0.05, 0.3, '#e7dfcf', -0.1),
     patch(0.3, 0.62, 0.95, 0.7, '#e7dfcf', -0.1),
@@ -269,7 +249,7 @@ function shoe(side: number) {
       ref: [0, 0, 1], rows: 3, caps: [0.1, 0.1], color: '#efe9dc',
     }));
   }
-  return merge(parts).rotateY(-side * 0.07).translate(side * 0.009, -FOOT, 0);
+  return merge(parts).rotateY(-side * 0.07).translate(side * 0.009, -KNEE_TO_SOLE, 0);
 }
 
 function rightSleeve() {
@@ -294,8 +274,7 @@ function upperArm(side: number) {
   return merge([limb, elbow]);
 }
 
-/** Her right forearm and hand: the palm faces her thigh and the fingers curl a little towards it. */
-function forearm() {
+function rightForearmAndHand() {
   const { wrist, knuckles } = HAND;
   const rows: [y: number, thick: number, wide: number, square: number][] = [
     [0.012, 0.01, 0.01, 2], [0, 0.0293, 0.0293, 2], [-0.05, 0.0305, 0.032, 2], [-0.115, 0.026, 0.028, 2], [wrist + 0.02, 0.0175, 0.0235, 2.2],
@@ -382,7 +361,7 @@ export function buildBody(materials: PlayerMaterials) {
     hips: hipGroup,
     arm: (side: -1 | 1) => ({
       upper: limb([[side > 0 ? rightSleeve() : mirrored(rightSleeve()), materials.cloth], [upperArm(side), materials.skin]]),
-      fore: limb([[side > 0 ? forearm() : mirrored(forearm()), materials.skin]]),
+      fore: limb([[side > 0 ? rightForearmAndHand() : mirrored(rightForearmAndHand()), materials.skin]]),
     }),
     leg: (side: -1 | 1) => ({
       thigh: limb([[thigh(side), materials.cloth]]),

@@ -8,13 +8,10 @@ import { RIG } from './playerProportions';
 import { HAIR, type PlayerMaterials } from './playerShapes';
 import { seededRandom } from './surfaces';
 
-// The turn about z that her arms had when the reach for the bicycle's grips was fitted.
-const GRIP_HANG = 0.08;
-// How her ponytail hangs at rest: each link's turn about x (negative swings it out behind her) and about z.
-const TAIL_REST = [[-0.36, -0.2], [0.14, -0.05], [0.08, 0]];
+const ARM_HANG_ON_GRIPS = 0.08;
+const PONYTAIL_AT_REST = [{ x: -0.36, z: -0.2 }, { x: 0.14, z: -0.05 }, { x: 0.08, z: 0 }];
 
-/** Fine light and dark streaks that run along her hair. */
-function hairTexture() {
+function hairStreaks() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 16;
@@ -56,7 +53,7 @@ export class PlayerModel {
   private riding = 0;
   private random = seededRandom(7);
   private blink = 3;
-  private tail = TAIL_REST.map(([x, z]) => ({ x, z, vx: 0, vz: 0 }));
+  private tail = PONYTAIL_AT_REST.map(({ x, z }) => ({ x, z, vx: 0, vz: 0 }));
   private last = { heading: 0, lift: 0 };
   private action: PlayerAction | null = null;
   private actionTime = 0;
@@ -64,7 +61,7 @@ export class PlayerModel {
   private acting = 0;
 
   constructor(scene: THREE.Scene) {
-    const streaks = hairTexture();
+    const streaks = hairStreaks();
     const materials: PlayerMaterials = {
       skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),
       cloth: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
@@ -192,7 +189,6 @@ export class PlayerModel {
     }
 
     const mix = THREE.MathUtils.lerp;
-    // Standing still she breathes, settles her weight on one leg and then the other, and looks about a little.
     const calm = stance === 'walk' ? (1 - this.gait) * (1 - this.riding) : 0;
     const breath = Math.sin(elapsed * Math.PI * 0.5) * (1 + this.running);
     const settle = Math.tanh(2.2 * Math.sin(elapsed * 0.8 + 0.9 * Math.sin(elapsed * 0.23))) * calm;
@@ -211,7 +207,6 @@ export class PlayerModel {
     this.head.jaw.rotation.x = 0;
     for (const arm of this.arms) arm.rotation.y = 0;
 
-    // A work gesture takes over her arms, chest, head and mouth while she walks or stands; riding and jumping ignore it.
     if (this.action) {
       this.actionTime += dt;
       const { duration, loop } = ACTIONS[this.action];
@@ -253,16 +248,15 @@ export class PlayerModel {
       const [right, up, forward] = hold[i];
       const hand = this.reach(forward, RIG.shoulder[1] + this.upper.position.y - up, RIG.upperArm, RIG.forearm);
       this.arms[i].rotation.x = mix(this.arms[i].rotation.x, hand.aim - hand.lead, weight);
-      this.arms[i].rotation.z = mix(this.arms[i].rotation.z, (i ? 1 : -1) * GRIP_HANG + Math.atan2(right - (i ? 1 : -1) * RIG.shoulder[0], 0.45), weight);
+      this.arms[i].rotation.z = mix(this.arms[i].rotation.z, (i ? 1 : -1) * ARM_HANG_ON_GRIPS + Math.atan2(right - (i ? 1 : -1) * RIG.shoulder[0], 0.45), weight);
       this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, hand.bend, weight);
       this.elbows[i].rotation.y = (i ? 1 : -1) * 1.15 * weight;
     }
-    this.enliven(pace, dt, altitude);
+    this.blinkAndSwingPonytail(pace, dt, altitude);
     this.root.updateMatrixWorld(true);
   }
 
-  /** Blinks every three to six seconds, and lets the ponytail trail behind every movement of her head. */
-  private enliven(speed: number, dt: number, altitude: number) {
+  private blinkAndSwingPonytail(speed: number, dt: number, altitude: number) {
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 3 + this.random() * 3;
     const shut = this.blink < 0 && this.blink > -0.12 ? Math.sin(Math.PI * -this.blink / 0.12) : 0;
@@ -277,8 +271,8 @@ export class PlayerModel {
     for (let step = 0; step < steps; step++) {
       this.tail.forEach((link, i) => {
         const stiff = 95 - i * 22, loose = 0.6 + i * 0.5;
-        const x = THREE.MathUtils.clamp(TAIL_REST[i][0] - streaming * (i ? 0.5 : 1) + climb * 0.11 * loose, i ? -1.1 : -1.5, i ? 0.7 : TAIL_REST[0][0] + 0.1);
-        const z = THREE.MathUtils.clamp(TAIL_REST[i][1] * (1 - this.gait * 0.6) + swerve * 0.09 * loose + sway * loose, -0.8, 0.8);
+        const x = THREE.MathUtils.clamp(PONYTAIL_AT_REST[i].x - streaming * (i ? 0.5 : 1) + climb * 0.11 * loose, i ? -1.1 : -1.5, i ? 0.7 : PONYTAIL_AT_REST[0].x + 0.1);
+        const z = THREE.MathUtils.clamp(PONYTAIL_AT_REST[i].z * (1 - this.gait * 0.6) + swerve * 0.09 * loose + sway * loose, -0.8, 0.8);
         link.vx += ((x - link.x) * stiff - link.vx * 9) * dt / steps;
         link.vz += ((z - link.z) * stiff - link.vz * 7) * dt / steps;
         link.x += link.vx * dt / steps;

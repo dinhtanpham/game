@@ -5,11 +5,8 @@ import {
   type PlayerMaterials, type Vec,
 } from './playerShapes';
 
-// The head is sculpted in metres for a head 0.229 m tall from chin to the top of the hair, with the origin between
-// her eyes, x to her right and -z ahead of her; `buildHead` scales it to HEAD_HEIGHT.
-const SCULPT = 0.229, CHIN = -0.107, CROWN = 0.108;
-/** Where the head turns on the neck, and the hinge of the lower jaw: level with her chin, so that it drops without sinking back. */
-const PIVOT: Vec = [0, -0.06, 0.012], HINGE: Vec = [0, -0.085, 0.06];
+const SCULPTED_HEIGHT = 0.229, CHIN = -0.107, CROWN = 0.108;
+const NECK_PIVOT: Vec = [0, -0.06, 0.012], JAW_HINGE: Vec = [0, -0.085, 0.06];
 const EYE_X = 0.0336, EYE_Z = -0.0605, MOUTH_Y = -0.0627, MOUTH_WIDTH = 0.0272;
 const NASION = 0.014, NOSE_TIP = -0.031, NOSE_BASE = -0.0445;
 
@@ -18,49 +15,45 @@ export const LID_SHUT = -1.0, JAW_OPEN = -0.13;
 
 const LIP = '#c77c76', LASH = '#1d1614', BROW = '#2a1f1b';
 
-// Level sections of the skull: half width, how far the front and the back reach, and how square the front is.
-const width = profile([
+const skullHalfWidth = profile([
   [CHIN, 0.034], [-0.098, 0.041], [-0.0887, 0.0505], [-0.075, 0.0605], [MOUTH_Y, 0.0662], [-0.045, 0.0708],
   [-0.025, 0.0735], [0, 0.0745], [0.03, 0.0745], [CROWN, 0.0745],
 ]);
-const front = profile([
+const skullFront = profile([
   [CHIN, 0.07], [-0.092, 0.0785], [-0.078, 0.078], [MOUTH_Y, 0.0808], [-0.045, 0.0815], [-0.02, 0.0805], [0, 0.079],
   [0.012, 0.0805], [0.03, 0.083], [0.06, 0.079], [0.09, 0.068], [CROWN, 0.05],
 ]);
-const back = profile([
+const skullBack = profile([
   [CHIN, -0.035], [-0.092, -0.02], [-0.078, 0.02], [MOUTH_Y, 0.052], [-0.045, 0.074], [-0.025, 0.088], [0, 0.097],
   [0.03, 0.1], [0.09, 0.098], [CROWN, 0.09],
 ]);
-const square = profile([[CHIN, 2], [-0.09, 2.1], [MOUTH_Y, 2.4], [-0.03, 2.7], [0.02, 2.6], [0.06, 2.25], [CROWN, 2]]);
-const ROUND_BACK = 2.15;
+const skullSquareness = profile([[CHIN, 2], [-0.09, 2.1], [MOUTH_Y, 2.4], [-0.03, 2.7], [0.02, 2.6], [0.06, 2.25], [CROWN, 2]]);
+const BACK_SQUARENESS = 2.15;
 
-function section(y: number) {
+function skullSection(y: number) {
   const top = y > 0.03 ? (1 - clamp01((y - 0.03) / (CROWN - 0.03)) ** 2.3) ** (1 / 2.3) : 1;
   const chin = y < -0.086 ? (1 - clamp01((-0.086 - y) / (-0.086 - CHIN)) ** 2.1) ** (1 / 2.1) : 1;
-  const f = front(y), b = back(y);
-  return { w: Math.max(1e-6, width(y) * top * chin), d: Math.max(1e-6, (f + b) / 2 * top * chin), cz: (b - f) / 2, n: square(y) };
+  const f = skullFront(y), b = skullBack(y);
+  return { w: Math.max(1e-6, skullHalfWidth(y) * top * chin), d: Math.max(1e-6, (f + b) / 2 * top * chin), cz: (b - f) / 2, n: skullSquareness(y) };
 }
 
-/** The bare skull at height y, `angle` round from straight ahead. */
-function skull(angle: number, y: number, out: THREE.Vector3) {
-  const { w, d, cz, n } = section(y);
-  const s = Math.sin(angle), c = Math.cos(angle), power = c > 0 ? n : ROUND_BACK;
+function skullPoint(angle: number, y: number, out: THREE.Vector3) {
+  const { w, d, cz, n } = skullSection(y);
+  const s = Math.sin(angle), c = Math.cos(angle), power = c > 0 ? n : BACK_SQUARENESS;
   const r = superellipse(s, c, w, d, power);
   return out.set(r * s, y, cz - r * c);
 }
 
-/** Below 0 inside the bare skull, above 0 outside. */
-function outside(x: number, y: number, z: number) {
+function outsideSkull(x: number, y: number, z: number) {
   if (y <= CHIN || y >= CROWN) return 1;
-  const { w, d, cz, n } = section(y);
-  const power = z < cz ? n : ROUND_BACK;
+  const { w, d, cz, n } = skullSection(y);
+  const power = z < cz ? n : BACK_SQUARENESS;
   return Math.abs(x / w) ** power + Math.abs((z - cz) / d) ** power - 1;
 }
 
 const eyeTilt = (x: number) => 0.085 * (Math.abs(x) - EYE_X);
 
-/** How far the features push the front of the skull, along z; `pits` hollows out the eye sockets. */
-function features(x: number, y: number, pits: boolean) {
+function featureRelief(x: number, y: number, sockets: boolean) {
   const ax = Math.abs(x);
   const along = clamp01((y - NOSE_TIP) / (NASION - NOSE_TIP));
   const ridge = y >= NOSE_TIP
@@ -73,19 +66,17 @@ function features(x: number, y: number, pits: boolean) {
   out -= 0.0016 * bell(ax - 0.034, 0.024) * bell(y - 0.021, 0.009);
   out += 0.0018 * bell(x, 0.02) * bell(y + 0.0815, 0.0055);
   out += 0.0006 * bell(x, 0.0028) * smooth(-0.058, -0.054, y) * smooth(-0.044, -0.048, y);
-  if (pits) out += 0.014 * Math.exp(-(((ax - EYE_X) / 0.0195) ** 4 + ((y - eyeTilt(x)) / 0.0105) ** 4));
+  if (sockets) out += 0.014 * Math.exp(-(((ax - EYE_X) / 0.0195) ** 4 + ((y - eyeTilt(x)) / 0.0105) ** 4));
   return out;
 }
 
-/** z of her face at (x, y), without the eye sockets unless `pits`. */
-function faceZ(x: number, y: number, pits = false) {
-  const { w, d, cz, n } = section(y);
-  return cz - d * (1 - Math.min(1, Math.abs(x) / w) ** n) ** (1 / n) + features(x, y, pits);
+function faceZ(x: number, y: number, sockets = false) {
+  const { w, d, cz, n } = skullSection(y);
+  return cz - d * (1 - Math.min(1, Math.abs(x) / w) ** n) ** (1 / n) + featureRelief(x, y, sockets);
 }
 
 const skinColor = new THREE.Color(), blush = new THREE.Color('#dd9384'), shade = new THREE.Color('#b47f69'), glow = new THREE.Color('#f0ceb5');
 
-/** Her complexion: rosier on the cheeks, darker under the nose, the jaw and inside the ears. */
 function skinTint(point: THREE.Vector3) {
   const ax = Math.abs(point.x), { y, z } = point;
   skinColor.set(SKIN);
@@ -102,17 +93,15 @@ function skinTint(point: THREE.Vector3) {
   return skinColor.lerp(shade, 0.45 * smooth(-0.094, -0.107, y) + 0.2 * smooth(0.03, 0.07, z) * smooth(-0.01, -0.06, y));
 }
 
-/** Her face at `angle` round from straight ahead and height y, features and all. */
-function skinPoint(angle: number, y: number, out: THREE.Vector3, pits = false) {
-  skull(angle, y, out);
+function skinPoint(angle: number, y: number, out: THREE.Vector3, sockets = false) {
+  skullPoint(angle, y, out);
   const side = Math.abs(angle);
-  if (side < 1.6) out.z += features(out.x, out.y, pits) * smooth(1.6, 1.15, side);
+  if (side < 1.6) out.z += featureRelief(out.x, out.y, sockets) * smooth(1.6, 1.15, side);
   return out;
 }
 
 const beside = new THREE.Vector3(), above = new THREE.Vector3();
 
-/** The way her skin faces at that point. */
 function skinNormal(angle: number, y: number, out: THREE.Vector3) {
   const e = 0.004;
   skinPoint(angle + e, y, beside).sub(skinPoint(angle - e, y, out));
@@ -131,8 +120,7 @@ function skullSkin() {
   }, { color: skinTint });
 }
 
-/** What draws her nose when the light is flat: the dark of her right nostril and the crease round that wing. */
-function noseMarks() {
+function nostrilAndWingCrease() {
   const dark = new THREE.Color('#845547'), crease = new THREE.Color('#bb8a73'), tint = new THREE.Color();
   const nostril = surface(10, 2, (u, v, out) => {
     const turn = u * Math.PI * 2, x = 0.0068 + v * (0.0034 * Math.cos(turn) - 0.0008 * Math.sin(turn)), y = -0.0413 + v * (0.0021 * Math.sin(turn) + 0.0008 * Math.cos(turn));
@@ -145,40 +133,35 @@ function noseMarks() {
   return merge([nostril, wing]);
 }
 
-// One eye is a ball stretched sideways, so that lids turning about x keep to its surface. Everything about the
-// eyes is built for her right eye in coordinates centred on the ball, then mirrored for the left.
-const BALL: [number, number] = [0.0205, 0.0128], SHELL: [number, number] = [0.0218, 0.0141], LID: [number, number] = [0.0212, 0.01345];
-const EYE_HALF = 0.0165, LID_UP = 0.0079, LID_DOWN = 0.0062;
+const EYEBALL: [number, number] = [0.0205, 0.0128], SOCKET_SHELL: [number, number] = [0.0218, 0.0141], LID_SHELL: [number, number] = [0.0212, 0.01345];
+const EYE_HALF_WIDTH = 0.0165, UPPER_LID_RISE = 0.0079, LOWER_LID_DROP = 0.0062;
 
-/** z, from the centre of the ball, of the ball (or a shell around it) at (x, y). */
-function ballZ(x: number, y: number, [rx, r]: [number, number] = BALL) {
+function eyeballZ(x: number, y: number, [rx, r]: [number, number] = EYEBALL) {
   return -Math.sqrt(Math.max(0, r * r * (1 - (x / rx) ** 2) - y * y));
 }
 
-/** The rim of the open eye at `turn` round from its outer corner, over the top first. */
 function eyeRim(turn: number, grow = 0): [number, number] {
   const c = Math.cos(turn), s = Math.sin(turn);
-  const x = (EYE_HALF + grow * (c > 0 ? 0.0085 : 0.0062)) * c;
-  const lean = 0.085 * EYE_HALF * c;
-  if (grow) return [x, lean + (s > 0 ? LID_UP + 0.0098 : LID_DOWN + 0.0088) * grow * s + lidEdge(c, s > 0) * (1 - grow)];
+  const x = (EYE_HALF_WIDTH + grow * (c > 0 ? 0.0085 : 0.0062)) * c;
+  const lean = 0.085 * EYE_HALF_WIDTH * c;
+  if (grow) return [x, lean + (s > 0 ? UPPER_LID_RISE + 0.0098 : LOWER_LID_DROP + 0.0088) * grow * s + lidEdge(c, s > 0) * (1 - grow)];
   return [x, lean + lidEdge(c, s > 0)];
 }
 
 function lidEdge(c: number, upper: boolean) {
-  if (upper) return LID_UP * (1 - Math.abs(c + 0.15 * (1 - c * c)) ** 2.4) ** 0.56;
-  return -LID_DOWN * (1 - Math.abs(c - 0.12 * (1 - c * c)) ** 2.1) ** 0.7;
+  if (upper) return UPPER_LID_RISE * (1 - Math.abs(c + 0.15 * (1 - c * c)) ** 2.4) ** 0.56;
+  return -LOWER_LID_DROP * (1 - Math.abs(c - 0.12 * (1 - c * c)) ** 2.1) ** 0.7;
 }
 
-/** The skin around her right eye: a funnel from her face down to the rim of the lids. */
 function eyeSurround() {
   const lash = new THREE.Color(LASH), rim = new THREE.Color('#c99a8a'), crease = new THREE.Color('#cf9f88'), tint = new THREE.Color();
   return surface(40, 5, (u, v, out) => {
     const turn = u * Math.PI * 2, ring = Math.round(v * 5);
     const [ex, ey] = eyeRim(turn);
-    if (ring < 2) return void out.set(EYE_X + ex, ey, EYE_Z + ballZ(ex, ey, ring ? SHELL : BALL));
+    if (ring < 2) return void out.set(EYE_X + ex, ey, EYE_Z + eyeballZ(ex, ey, ring ? SOCKET_SHELL : EYEBALL));
     const grow = (ring - 1) / 4, [x, y] = eyeRim(turn, grow);
     const ease = 1 - (1 - grow) ** 1.6;
-    out.set(EYE_X + x, y, mix(EYE_Z + ballZ(ex, ey, SHELL), faceZ(EYE_X + x, y) + 0.0006, ease));
+    out.set(EYE_X + x, y, mix(EYE_Z + eyeballZ(ex, ey, SOCKET_SHELL), faceZ(EYE_X + x, y) + 0.0006, ease));
   }, {
     facing: [0, 0, -1],
     color: (point, u, v) => {
@@ -191,35 +174,33 @@ function eyeSurround() {
   });
 }
 
-/** The lid that comes down over her right eye, tucked under the upper rim while the eye is open. */
 function eyeLid() {
   const lash = new THREE.Color(LASH);
   const edge = (x: number) => {
-    const c = THREE.MathUtils.clamp(x / EYE_HALF, -1, 1);
-    return 0.085 * EYE_HALF * c + lidEdge(c, true);
+    const c = THREE.MathUtils.clamp(x / EYE_HALF_WIDTH, -1, 1);
+    return 0.085 * EYE_HALF_WIDTH * c + lidEdge(c, true);
   };
   const skin = surface(14, 6, (u, v, out) => {
-    const x = mix(-EYE_HALF - 0.0015, EYE_HALF + 0.0015, u), r = -ballZ(x, 0, LID);
+    const x = mix(-EYE_HALF_WIDTH - 0.0015, EYE_HALF_WIDTH + 0.0015, u), r = -eyeballZ(x, 0, LID_SHELL);
     const angle = Math.asin(Math.min(1, edge(x) / r)) + v * 1.15;
     out.set(x, r * Math.sin(angle), -r * Math.cos(angle));
   }, { facing: [0, 0.4, -1], color: (point, u, v) => (v < 0.1 ? lash : skinTint(point.set(EYE_X, 0, -0.07))) });
   const points: Vec[] = [];
   for (let k = 0; k <= 8; k++) {
-    const x = mix(-0.9, 1, k / 8) * EYE_HALF, y = edge(x) - 0.0002;
-    points.push([x, y, ballZ(x, y, SHELL) - 0.0003]);
+    const x = mix(-0.9, 1, k / 8) * EYE_HALF_WIDTH, y = edge(x) - 0.0002;
+    points.push([x, y, eyeballZ(x, y, SOCKET_SHELL) - 0.0003]);
   }
-  points.push([EYE_HALF + 0.0028, edge(EYE_HALF) + 0.0016, ballZ(EYE_HALF, 0, SHELL) + 0.0012]);
+  points.push([EYE_HALF_WIDTH + 0.0028, edge(EYE_HALF_WIDTH) + 0.0016, eyeballZ(EYE_HALF_WIDTH, 0, SOCKET_SHELL) + 0.0012]);
   const lashes = tube(points, t => [0.0004 + 0.0013 * Math.sin(Math.PI * Math.min(1, t * 1.25)) ** 0.7 * (1 - smooth(0.8, 1, t)), 0.0006], 4, {
     ref: [0, 0, 1], color: LASH, rows: 12,
   });
   return merge([skin, lashes]);
 }
 
-/** The white, iris and pupil of her right eye, and the glint that both eyes carry on the same side. */
 function eyeBall(side: number) {
   const white = new THREE.Color('#f2ede8'), shadow = new THREE.Color('#b9aca6'), corner = new THREE.Color('#e3c2b8'), tint = new THREE.Color();
   const ball = surface(14, 8, (u, v, out) => {
-    const x = mix(-EYE_HALF - 0.003, EYE_HALF + 0.003, u), angle = mix(-0.95, 0.95, v), r = -ballZ(x, 0);
+    const x = mix(-EYE_HALF_WIDTH - 0.003, EYE_HALF_WIDTH + 0.003, u), angle = mix(-0.95, 0.95, v), r = -eyeballZ(x, 0);
     out.set(x, r * Math.sin(angle), -r * Math.cos(angle));
   }, {
     facing: [0, 0, -1],
@@ -229,13 +210,13 @@ function eyeBall(side: number) {
   const shades = ['#080605', '#080605', '#0a0706', '#2c1a10', '#3a2416', '#2a1810', '#130b08', '#130b08'].map(c => new THREE.Color(c));
   const iris = surface(18, radii.length - 1, (u, v, out) => {
     const r = radii[Math.round(v * (radii.length - 1))], x = r * Math.cos(u * 2 * Math.PI), y = r * Math.sin(u * 2 * Math.PI);
-    out.set(x, y, ballZ(x, y) - 0.00018);
+    out.set(x, y, eyeballZ(x, y) - 0.00018);
   }, { facing: [0, 0, -1], color: (_, u, v) => shades[Math.round(v * (radii.length - 1))] });
   const parts = [ball, iris];
   if (side < 0) for (const part of parts.splice(0)) parts.push(mirrored(part)), part.dispose();
   for (const [x, y, r] of [[0.0024, 0.0027, 0.0013], [-0.002, -0.0022, 0.0006]]) {
     const glint = tinted(new THREE.CircleGeometry(r, 10), '#ffffff').rotateY(Math.PI);
-    parts.push(glint.translate(x, y, ballZ(x, y) - 0.0005));
+    parts.push(glint.translate(x, y, eyeballZ(x, y) - 0.0005));
   }
   return merge(parts).translate(side * EYE_X, 0, EYE_Z);
 }
@@ -252,7 +233,6 @@ function brow() {
 
 const mouthLine = (x: number) => MOUTH_Y + 0.0026 * (x / MOUTH_WIDTH) ** 2 - 0.0005 * bell(x, 0.006);
 
-/** A lip rolls in at the mouth and lies flush with the skin at its outer edge. */
 function lip(upper: boolean) {
   const base = new THREE.Color(upper ? '#b76c67' : LIP), line = new THREE.Color('#84504c'), light = new THREE.Color('#d99b91'), tint = new THREE.Color();
   return surface(24, 5, (u, v, out) => {
@@ -272,7 +252,6 @@ function lip(upper: boolean) {
   });
 }
 
-/** What shows between her lips when the jaw drops: the dark of the mouth and her upper teeth. */
 function mouthInside() {
   const dark = surface(12, 5, (u, v, out) => {
     const x = (u * 2 - 1) * 0.021, y = mouthLine(x) - v * 0.018 * Math.sqrt(Math.max(0, 1 - (x / 0.021) ** 2));
@@ -285,7 +264,6 @@ function mouthInside() {
   return [dark, teeth];
 }
 
-/** The front of her lower jaw, a shell over the skull that drops with the lower lip and is lit like the skin under it. */
 function chin() {
   const centre = new THREE.Vector3(0, -0.07, -0.03), push = new THREE.Vector3();
   const place = (u: number, v: number): [number, number] => {
@@ -318,7 +296,6 @@ function ear() {
 const LENS_X = 0.0356, LENS_Y = -0.0084, LENS_WIDE = 0.0293, LENS_HIGH = 0.0218;
 const glassZ = (x: number, y: number) => -0.0898 + 0.085 * Math.max(0, Math.abs(x) - 0.012) - 0.1 * y;
 
-/** The outline of her right lens, `turn` round from its outer edge over the top. */
 function lensRim(turn: number, scale = 1): Vec {
   const c = Math.cos(turn), s = Math.sin(turn), n = s > 0 ? 3 : 2.5;
   const y = LENS_HIGH * Math.sign(s) * Math.abs(s) ** (2 / n);
@@ -347,41 +324,37 @@ function glasses() {
   return { frame: merge([half, mirrored(half), bridge]), lenses: merge([lens, mirrored(lens)]) };
 }
 
-// Her hair runs from the parting at her brow, over and round her head, to the tie at her nape. A strand keeps to
-// a plane through those two points; `lean` is how far that plane leans to her right from upright.
 const partPoint = new THREE.Vector3(0.011, 0.0717, 0), tiePoint = new THREE.Vector3(0, -0.05, 0);
 partPoint.z = faceZ(partPoint.x, partPoint.y) + 0.0015;
-tiePoint.z = section(tiePoint.y).cz + section(tiePoint.y).d - 0.0015;
-const chord = tiePoint.clone().sub(partPoint).normalize(), core = partPoint.clone().add(tiePoint).multiplyScalar(0.5);
-const upright = new THREE.Vector3(0, 1, 0).addScaledVector(chord, -chord.y).normalize();
-const sideways = new THREE.Vector3().crossVectors(upright, chord).normalize();
-// Where her hair ends on each side, as the lean of its last strand along the way from brow to nape.
-const edgeRight = profile([[0, 2.45], [0.1, 2.32], [0.22, 2.12], [0.36, 1.84], [0.48, 1.56], [0.6, 1.47], [0.74, 1.64], [0.88, 1.72], [1, 1.72]]);
-const edgeLeft = profile([[0, 2.2], [0.1, 2.22], [0.22, 2.16], [0.36, 1.92], [0.48, 1.6], [0.6, 1.47], [0.74, 1.64], [0.88, 1.72], [1, 1.72]]);
+tiePoint.z = skullSection(tiePoint.y).cz + skullSection(tiePoint.y).d - 0.0015;
+const partingToTie = tiePoint.clone().sub(partPoint).normalize(), partingToTieMiddle = partPoint.clone().add(tiePoint).multiplyScalar(0.5);
+const upright = new THREE.Vector3(0, 1, 0).addScaledVector(partingToTie, -partingToTie.y).normalize();
+const sideways = new THREE.Vector3().crossVectors(upright, partingToTie).normalize();
+const hairlineLeanRight = profile([[0, 2.45], [0.1, 2.32], [0.22, 2.12], [0.36, 1.84], [0.48, 1.56], [0.6, 1.47], [0.74, 1.64], [0.88, 1.72], [1, 1.72]]);
+const hairlineLeanLeft = profile([[0, 2.2], [0.1, 2.22], [0.22, 2.16], [0.36, 1.92], [0.48, 1.6], [0.6, 1.47], [0.74, 1.64], [0.88, 1.72], [1, 1.72]]);
 const hairDepth = profile([[0, 0.004], [0.1, 0.013], [0.3, 0.017], [0.7, 0.0155], [0.9, 0.013], [1, 0.011]]);
 
-const ray = new THREE.Vector3(), probe = new THREE.Vector3(), crownCore = new THREE.Vector3(0, 0.012, 0.012);
+const ray = new THREE.Vector3(), probe = new THREE.Vector3(), hairCentre = new THREE.Vector3(0, 0.012, 0.012);
 
-/** The point of her hair `along` the strand (0 at the brow, 1 at the tie) that leans by `lean`, `depth` above the scalp. */
 function hairPoint(along: number, lean: number, depth: number, out: THREE.Vector3) {
   const turn = along * Math.PI;
-  ray.copy(chord).multiplyScalar(-Math.cos(turn))
+  ray.copy(partingToTie).multiplyScalar(-Math.cos(turn))
     .addScaledVector(upright, Math.sin(turn) * Math.cos(lean)).addScaledVector(sideways, Math.sin(turn) * Math.sin(lean));
   let near = 0, far = 0.22;
   for (let k = 0; k < 26; k++) {
     const mid = (near + far) / 2;
-    probe.copy(core).addScaledVector(ray, mid);
-    if (outside(probe.x, probe.y, probe.z) < 0) near = mid;
+    probe.copy(partingToTieMiddle).addScaledVector(ray, mid);
+    if (outsideSkull(probe.x, probe.y, probe.z) < 0) near = mid;
     else far = mid;
   }
-  out.copy(core).addScaledVector(ray, near);
-  return out.addScaledVector(probe.copy(out).sub(crownCore).normalize(), depth);
+  out.copy(partingToTieMiddle).addScaledVector(ray, near);
+  return out.addScaledVector(probe.copy(out).sub(hairCentre).normalize(), depth);
 }
 
 function hairCap() {
   return surface(64, 26, (u, v, out) => {
     const g = u * 2 - 1, spread = Math.abs(g) - 0.1 * Math.sin(2 * Math.PI * Math.abs(g));
-    const along = v ** 1.15, reach = g > 0 ? edgeRight(along) : edgeLeft(along), lean = Math.sign(g) * reach * spread;
+    const along = v ** 1.15, reach = g > 0 ? hairlineLeanRight(along) : hairlineLeanLeft(along), lean = Math.sign(g) * reach * spread;
     const girth = 0.012 + 0.07 * Math.sin(along * Math.PI);
     const fromEdge = (reach - Math.abs(lean)) * girth;
     const body = (1 - Math.exp(-fromEdge / 0.0035)) * smooth(0, 0.08, along) ** 0.6;
@@ -390,11 +363,10 @@ function hairCap() {
   }, { uv: (u, v) => [u * 9, v * 1.6] });
 }
 
-/** A loose lock that hangs from her temple past her cheek: it bows out and forwards, then curls back in. */
-function wisp(from: number, to: number, z: number, bow: number, wide: number) {
+function templeWisp(from: number, to: number, z: number, bow: number, wide: number) {
   const points: Vec[] = [];
   for (let k = 0; k <= 6; k++) {
-    const t = k / 6, y = mix(from, to, t), depth = z - bow * 1.6 * Math.sin(Math.PI * t ** 0.8) + 0.007 * t ** 3, { w, d, cz, n } = section(y);
+    const t = k / 6, y = mix(from, to, t), depth = z - bow * 1.6 * Math.sin(Math.PI * t ** 0.8) + 0.007 * t ** 3, { w, d, cz, n } = skullSection(y);
     const x = w * (1 - Math.min(1, Math.abs(depth - cz) / d) ** n) ** (1 / n);
     points.push([x - 0.003 + (0.0045 + bow) * Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.6, y, depth]);
   }
@@ -403,16 +375,15 @@ function wisp(from: number, to: number, z: number, bow: number, wide: number) {
   });
 }
 
-const TAIL_LINK = 0.058;
+const TAIL_LINK_LENGTH = 0.058;
 const tailGirth = profile([[0, 0.015], [0.12, 0.0235], [0.45, 0.0255], [0.8, 0.02], [0.93, 0.014], [1, 0.006]]);
 
-/** One of the three links of her ponytail, hanging down from its joint; a ball at the joint fills the bend. */
-function tailLink(index: number) {
-  const girth = (y: number) => tailGirth(clamp01((index - y / TAIL_LINK) / 3));
+function ponytailLink(index: number) {
+  const girth = (y: number) => tailGirth(clamp01((index - y / TAIL_LINK_LENGTH) / 3));
   const ball = girth(0);
   return surface(10, 9, (u, v, out) => {
     const row = Math.round(v * 9), turn = u * Math.PI * 2;
-    const y = row < 4 ? ball * Math.cos(row * Math.PI / 8) : -TAIL_LINK * Math.min(1, (row - 4) / 4);
+    const y = row < 4 ? ball * Math.cos(row * Math.PI / 8) : -TAIL_LINK_LENGTH * Math.min(1, (row - 4) / 4);
     const r = row < 4 ? ball * Math.sin(row * Math.PI / 8) : row === 9 ? 0 : girth(y);
     out.set(Math.cos(turn) * r, y, Math.sin(turn) * r * 0.8);
   }, { uv: (u, v) => [u * 2, (index + v) * 0.5] });
@@ -421,23 +392,24 @@ function tailLink(index: number) {
 /**
  * Her head, on a group that turns where it meets the neck: `lids` turn about x by up to LID_SHUT to close her eyes,
  * `jaw` by up to JAW_OPEN to open her mouth, and `ponytail` is a chain of three links hanging from her nape.
+ * It is sculpted about the point between her eyes, x to her right and -z ahead, then scaled to HEAD_HEIGHT.
  */
 export function buildHead(materials: PlayerMaterials) {
-  const scale = HEAD_HEIGHT / SCULPT;
+  const scale = HEAD_HEIGHT / SCULPTED_HEIGHT;
   const group = new THREE.Group(), sculpt = new THREE.Group();
-  group.position.set(0, SOLE + HEIGHT - HEAD_HEIGHT + (PIVOT[1] - CHIN) * scale, PIVOT[2] * scale);
-  sculpt.position.set(-PIVOT[0], -PIVOT[1], -PIVOT[2]).multiplyScalar(scale);
+  group.position.set(0, SOLE + HEIGHT - HEAD_HEIGHT + (NECK_PIVOT[1] - CHIN) * scale, NECK_PIVOT[2] * scale);
+  sculpt.position.set(-NECK_PIVOT[0], -NECK_PIVOT[1], -NECK_PIVOT[2]).multiplyScalar(scale);
   sculpt.scale.setScalar(scale);
   group.add(sculpt);
 
-  const surround = eyeSurround(), eyebrow = brow(), outerEar = ear(), marks = noseMarks();
+  const surround = eyeSurround(), eyebrow = brow(), outerEar = ear(), marks = nostrilAndWingCrease();
   meshOf(merge([
     skullSkin(), marks, mirrored(marks), surround, mirrored(surround), eyebrow, mirrored(eyebrow), outerEar, mirrored(outerEar), lip(true), ...mouthInside(),
   ]), materials.skin, sculpt);
   meshOf(merge([eyeBall(1), eyeBall(-1)]), materials.eye, sculpt, false);
 
-  const jaw = meshOf(merge([chin(), lip(false)]).translate(-HINGE[0], -HINGE[1], -HINGE[2]), materials.skin, sculpt);
-  jaw.position.set(...HINGE);
+  const jaw = meshOf(merge([chin(), lip(false)]).translate(-JAW_HINGE[0], -JAW_HINGE[1], -JAW_HINGE[2]), materials.skin, sculpt);
+  jaw.position.set(...JAW_HINGE);
 
   const lid = eyeLid();
   const lids = [-1, 1].map(side => {
@@ -450,18 +422,18 @@ export function buildHead(materials: PlayerMaterials) {
   meshOf(frame, materials.metal, sculpt);
   meshOf(lenses, materials.lens, sculpt, false).renderOrder = 2;
 
-  const right = wisp(0.024, -0.074, -0.03, 0.003, 0.002);
-  const left = mirrored(wisp(0.026, -0.07, -0.032, 0.004, 0.0022));
-  const stray = mirrored(wisp(0.022, -0.046, -0.024, 0.006, 0.0011));
+  const right = templeWisp(0.024, -0.074, -0.03, 0.003, 0.002);
+  const left = mirrored(templeWisp(0.026, -0.07, -0.032, 0.004, 0.0022));
+  const stray = mirrored(templeWisp(0.022, -0.046, -0.024, 0.006, 0.0011));
   meshOf(merge([hairCap(), right, left, stray]), materials.hair, sculpt);
 
   const root = hairPoint(1, 0, 0.008, new THREE.Vector3());
   const ponytail: THREE.Object3D[] = [];
   for (let k = 0; k < 3; k++) {
     const link = new THREE.Group();
-    if (k) link.position.y = -TAIL_LINK;
+    if (k) link.position.y = -TAIL_LINK_LENGTH;
     else link.position.copy(root);
-    const parts = [tailLink(k)];
+    const parts = [ponytailLink(k)];
     if (!k) parts.push(tinted(new THREE.TorusGeometry(0.0165, 0.0042, 6, 16), HAIR).rotateX(Math.PI / 2).translate(0, -0.006, 0));
     meshOf(merge(parts), materials.hair, link);
     (ponytail[k - 1] ?? sculpt).add(link);

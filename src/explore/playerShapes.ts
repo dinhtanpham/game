@@ -160,7 +160,6 @@ export function tube(
   const path = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)), options.loop ?? false, 'centripetal');
   const ref = new THREE.Vector3(...(options.ref ?? [0, 0, 1]));
   const [capStart, capEnd] = options.caps ?? [0, 0];
-  // Rows along the path: even in between, and a quarter circle's worth on each rounded end.
   const stops: number[] = [], body = options.rows ?? points.length * 4;
   if (capStart) for (let k = 0; k < 3; k++) stops.push(capStart * (1 - Math.cos(k * Math.PI / 6)));
   for (let k = 0; k <= body; k++) stops.push(mix(capStart, 1 - capEnd, k / body));

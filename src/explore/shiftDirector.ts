@@ -11,18 +11,34 @@ export type DirectorEvent = { type: 'raised'; raised: Raised } | { type: 'ignore
 
 const FIRST = 8, GAP = 25, GAP_SPREAD = 15, IGNORED = 40, REACH = 1.8, ON_SPOT = 0.05;
 
+const ANYTIME = SITUATIONS.filter(s => !s.when);
+
 const spot = (p: Point): Point => ({ x: p.x, z: p.z });
 
 /**
- * Decides which character of a store raises which situation for her, and when, one at a time. It moves nobody:
- * it only holds the customer of a situation where it stands. Those for a late arrival and for closing time come once.
+ * Decides which character of a store raises which situation for her, and when, one at a time; customers go before
+ * the staff. It moves nobody: it only holds the customer of a situation where it stands, and calls in the kinds of
+ * customer still needed. The situations for a late arrival and for closing time come once.
  */
 export class ShiftDirector {
   private current: Raised | null = null;
   private wait = FIRST;
-  private used = new Set<number>();
+  private spent = new Set<number>();
+  private told = new Set<number>();
+  private called: { after: number; guest: number | null } | null = null;
 
-  constructor(private layout: StoreLayout, private crowd: StoreCrowd, private staff: StoreStaff, private random: () => number) {}
+  /** `used` are the ids of the situations of earlier shifts that are not to come again yet. */
+  constructor(
+    private layout: StoreLayout, private crowd: StoreCrowd, private staff: StoreStaff, private random: () => number,
+    used: Iterable<number> = [],
+  ) {
+    for (const id of used) if (ANYTIME.some(s => s.id === id)) this.spent.add(id);
+  }
+
+  /** The ids of the situations used so far, to hand to the director of the next shift; those kept for a late arrival or closing time are not among them. */
+  get used(): number[] {
+    return [...this.spent];
+  }
 
   get raised(): Raised | null {
     return this.current;
@@ -31,6 +47,7 @@ export class ShiftDirector {
   /** Moves on by `dt` seconds, after the store has; `now.minute` is the minute of the day, `now.late` whether she punched in late. */
   update(dt: number, now: { minute: number; late: boolean }): DirectorEvent[] {
     const raised = this.current;
+    this.watchDoor();
     if (raised) {
       if (raised.customer !== undefined && !this.crowd.customers.some(c => c.id === raised.customer && c.state !== 'leaving')) {
         this.rest();
@@ -43,6 +60,7 @@ export class ShiftDirector {
       this.rest();
       return [{ type: 'ignored', raised }];
     }
+    this.inviteAhead();
     this.wait -= dt;
     if (this.wait > 0) return [];
     const next = this.choose(now);
@@ -73,29 +91,49 @@ export class ShiftDirector {
   }
 
   private choose(now: { minute: number; late: boolean }): Raised | null {
-    const fresh = (when: Situation['when']) => SITUATIONS.find(s => s.when === when && !this.used.has(s.id));
+    const fresh = (when: Situation['when']) => SITUATIONS.find(s => s.when === when && !this.told.has(s.id));
     const due = (now.late ? fresh('late') : undefined) ?? (now.minute >= SHIFT.closing ? fresh('closing') : undefined);
     if (due) return this.raise(due);
-    const anytime = SITUATIONS.filter(s => !s.when);
-    if (anytime.every(s => this.used.has(s.id))) for (const s of anytime) this.used.delete(s.id);
-    const unused = anytime.filter(s => !this.used.has(s.id));
-    while (unused.length) {
-      const raised = this.raise(unused.splice(Math.floor(this.random() * unused.length), 1)[0]);
-      if (raised) return raised;
+    const unused = this.unused();
+    for (const rows of [unused.filter(s => s.who === 'customer'), unused.filter(s => s.who !== 'customer')]) {
+      while (rows.length) {
+        const raised = this.raise(rows.splice(Math.floor(this.random() * rows.length), 1)[0]);
+        if (raised) return raised;
+      }
     }
     return null;
   }
 
-  /** Raises `s` when its character is there for it now; otherwise calls in the kind of customer it needs, if none is in the shop. */
+  /** The situations for any time that have not come up yet; all of them again once every one has. */
+  private unused(): Situation[] {
+    if (ANYTIME.every(s => this.spent.has(s.id))) this.spent.clear();
+    return ANYTIME.filter(s => !this.spent.has(s.id));
+  }
+
+  /** Raises `s` when its character is there for it now. */
   private raise(s: Situation): Raised | null {
     const found = this.character(s);
-    if (!found) {
-      if (s.kind && !this.crowd.customers.some(c => c.kind === s.kind)) this.crowd.invite(s.kind as CustomerKind);
-      return null;
-    }
+    if (!found) return null;
     if (found.customer !== undefined) this.crowd.hold(found.customer);
-    this.used.add(s.id);
+    (s.when ? this.told : this.spent).add(s.id);
     return this.current = { situation: s, ...found, age: 0 };
+  }
+
+  /** Calls in the kind of customer that a situation still to come needs, one such guest at a time. */
+  private inviteAhead() {
+    if (this.called) return;
+    const kinds = this.unused().flatMap(s => (s.kind ? [s.kind as CustomerKind] : []));
+    if (!kinds.length) return;
+    this.crowd.invite(kinds[Math.floor(this.random() * kinds.length)]);
+    this.called = { after: Math.max(0, ...this.crowd.customers.map(c => c.id)), guest: null };
+  }
+
+  /** Notes who came in on the last call, and forgets the call once that guest has left. */
+  private watchDoor() {
+    const call = this.called, { customers } = this.crowd;
+    if (!call) return;
+    if (call.guest === null) call.guest = customers.find(c => c.id > call.after)?.id ?? null;
+    else if (!customers.some(c => c.id === call.guest)) this.called = null;
   }
 
   private character(s: Situation): { customer?: number; at: Point } | null {

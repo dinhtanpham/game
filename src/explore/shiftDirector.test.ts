@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { distance, type Point } from '../engine/worldCoords';
 import { FAMILYMART_FURUKAWA } from './familyMartLayout';
 import { ShiftDirector, type DirectorEvent, type Raised } from './shiftDirector';
+import { SITUATIONS, type Situation } from './situations';
 import { StoreCrowd, type CrowdEvent } from './storeCrowd';
 import { tinyLayout } from './storeLayoutFixture';
 import { StoreNav } from './storeNav';
@@ -13,10 +14,12 @@ const L = FAMILYMART_FURUKAWA;
 const DT = 0.1, SLACK = 1e-6;
 const CALM = { minute: 600, late: false };
 
-function shop(seed = 11) {
-  const nav = new StoreNav(L);
-  const crowd = new StoreCrowd(L, nav, seededRandom(seed)), staff = new StoreStaff(L, nav, seededRandom(seed + 1));
-  return { crowd, staff, director: new ShiftDirector(L, crowd, staff, seededRandom(seed + 2)), time: 0, visits: [] as CrowdEvent[] };
+const NAV = new StoreNav(L);
+
+/** A store with nobody in it yet and its director, who takes the rows with the ids of `used` as used already. */
+function shop(seed = 11, used: number[] = []) {
+  const crowd = new StoreCrowd(L, NAV, seededRandom(seed)), staff = new StoreStaff(L, NAV, seededRandom(seed + 1));
+  return { crowd, staff, director: new ShiftDirector(L, crowd, staff, seededRandom(seed + 2), used), time: 0, visits: [] as CrowdEvent[] };
 }
 type Shop = ReturnType<typeof shop>;
 
@@ -52,6 +55,33 @@ function raisedBy(s: Shop, where: 'till' | 'shelf'): Raised {
     s.director.settle();
   }
   assert.fail(`no customer raised anything at the ${where}`);
+}
+
+const ANYTIME = SITUATIONS.filter(row => !row.when);
+const idsOf = (rows: Situation[]) => rows.map(row => row.id);
+const BY_CUSTOMERS = idsOf(ANYTIME.filter(row => row.who === 'customer')), NEEDING_A_KIND = ANYTIME.filter(row => row.kind);
+
+/** One shift from 09:00 to 15:00 in a shop that opens with four customers; she settles everything after 5 s. Gives the rows raised, in order. */
+function workShift(s: Shop, late = false): number[] {
+  const raised: number[] = [];
+  let settleAt = Infinity;
+  s.crowd.seed(4);
+  for (let second = 0; second < 360; second++) {
+    run(s, 1, { minute: 540 + second, late }, ([e]) => {
+      if (s.time >= settleAt) { s.director.settle(); settleAt = Infinity; }
+      if (e?.type === 'raised') { raised.push(e.raised.situation.id); settleAt = s.time + 5; }
+      return false;
+    });
+  }
+  s.director.close();
+  return raised;
+}
+
+/** Whether a customer in the shop could raise `row` right now. */
+function couldRaise(s: Shop, row: Situation): boolean {
+  return s.crowd.customers.some(c => (!row.kind || c.kind === row.kind) && (
+    row.at === 'shelf' ? c.state === 'browsing' && c.speed === 0 && atShelf(c) : c.state === 'paying' && atTill(c)
+  ));
 }
 
 const customer = (s: Shop, raised: Raised) => s.crowd.customers.find(c => c.id === raised.customer)!;
@@ -326,8 +356,74 @@ test('over an hour every character has its turn, and a kid and a grandpa are cal
   assert.ok(entered.has('kid') && entered.has('grandpa'), `only ${[...entered]} came in`);
 });
 
-test('a situation of the manager or the clerk goes with them as they walk', () => {
+test('customers go first: the staff and the fryer raise something only when no customer can', () => {
   const s = shop();
+  let byStaff = 0, byCustomers = 0;
+  run(s, 1800, CALM, ([e]) => {
+    if (e?.type !== 'raised') return false;
+    const used = new Set(s.director.used);
+    assert.ok(used.has(e.raised.situation.id));
+    if (e.raised.situation.who === 'customer') byCustomers++;
+    else {
+      byStaff++;
+      for (const row of ANYTIME) {
+        if (row.who === 'customer' && !used.has(row.id)) assert.ok(!couldRaise(s, row), `situation ${e.raised.situation.id} came up though ${row.id} could`);
+      }
+    }
+    s.director.settle();
+    return false;
+  });
+  assert.ok(byStaff >= 8 && byCustomers >= 20, `${byStaff} by the staff, ${byCustomers} by customers`);
+});
+
+test('the director calls in ahead the kind of customer a row still to come needs, and nobody once none does', () => {
+  const kid = ANYTIME.find(row => row.kind === 'kid')!;
+  const forKid = shop(11, idsOf(NEEDING_A_KIND.filter(row => row !== kid)));
+  run(forKid, 7.8);
+  assert.deepEqual(forKid.visits.map(e => e.type), []);
+  run(forKid, 120, CALM, () => forKid.visits.length > 0);
+  assert.deepEqual(forKid.visits.map(e => `${e.type} ${e.customer.kind}`), ['entered kid']);
+
+  const forNobody = shop(11, idsOf(NEEDING_A_KIND));
+  run(forNobody, 300, CALM, ([e]) => { if (e?.type === 'raised' && e.raised.situation.who !== 'clerk') forNobody.director.settle(); return false; });
+  const entered = forNobody.visits.filter(e => e.type === 'entered').map(e => e.customer.kind);
+  assert.ok(entered.length >= 8 && !entered.includes('kid'), `${entered} came in`);
+});
+
+test('the rows used are handed from one shift to the next, without those for a late arrival and closing time', () => {
+  const first = shop(31), early = workShift(first, true), used = first.director.used;
+  assert.deepEqual(early.slice(0, 1).map(id => SITUATIONS[id - 1].when), ['late']);
+  assert.deepEqual([...used].sort((a, b) => a - b), early.filter(id => !SITUATIONS[id - 1].when).sort((a, b) => a - b));
+
+  const second = shop(33, [...used, 7, 8, 99]), later = workShift(second, true);
+  assert.deepEqual(later.slice(0, 1).map(id => SITUATIONS[id - 1].when), ['late']);
+  assert.equal(later.filter(id => SITUATIONS[id - 1].when === 'closing').length, 1, `the second shift raised ${later}`);
+  const both = [...early, ...later].filter(id => !SITUATIONS[id - 1].when), once = both.slice(0, ANYTIME.length);
+  assert.ok(both.length > 12, `only ${both.length} situations in two shifts`);
+  assert.equal(new Set(once).size, once.length, `a row came twice among ${once}`);
+  assert.ok(second.director.used.every(id => ANYTIME.some(row => row.id === id)), `used ${second.director.used}`);
+});
+
+test('over forty shifts in a row every age check comes up in at least fifteen, and the usual customers still come in', () => {
+  const shifts = new Map<number, number>(), kinds = new Map<string, number>(), all: number[] = [];
+  let used: number[] = [];
+  for (let day = 0; day < 40; day++) {
+    const s = shop(100 + day * 7, used), raised = workShift(s);
+    for (const id of new Set(raised)) shifts.set(id, (shifts.get(id) ?? 0) + 1);
+    for (const e of s.visits) if (e.type === 'entered') kinds.set(e.customer.kind, (kinds.get(e.customer.kind) ?? 0) + 1);
+    all.push(...raised.filter(id => !SITUATIONS[id - 1].when));
+    used = s.director.used;
+  }
+  for (const id of [13, 14, 15, 16, 17]) assert.ok((shifts.get(id) ?? 0) >= 15, `situation ${id} came up in ${shifts.get(id) ?? 0} of 40 shifts`);
+  for (let from = 0; from < all.length; from += ANYTIME.length) {
+    const pass = all.slice(from, from + ANYTIME.length);
+    assert.equal(new Set(pass).size, pass.length, `a row came twice in one pass: ${pass}`);
+  }
+  assert.ok((kinds.get('office') ?? 0) >= 60 && (kinds.get('worker') ?? 0) >= 30, `came in: ${[...kinds].map(([kind, n]) => `${kind} ${n}`)}`);
+});
+
+test('a situation of the manager or the clerk goes with them as they walk', () => {
+  const s = shop(11, BY_CUSTOMERS);
   let followed = 0;
   for (let i = 0; i < 12 && followed < 2; i++) {
     const raised = nextRaised(s, 300), { who } = raised.situation;

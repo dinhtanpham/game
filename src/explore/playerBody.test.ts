@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { ARM_HANG, buildBody } from './playerBody';
+import { ARM_HANG, buildBody, HAND } from './playerBody';
 import { buildHead } from './playerHead';
 import { HEAD_HEIGHT, HEIGHT, RIG, SOLE } from './playerProportions';
 import type { PlayerMaterials } from './playerShapes';
@@ -73,11 +73,20 @@ test('her soles lie where the skeleton puts the ground', () => {
   for (const leg of legs) assert.ok(Math.abs(box(leg.shin).min.y + (RIG.hip[1] - RIG.thigh - SOLE)) < 0.002, `${box(leg.shin).min.y}`);
 });
 
-test('the grip point at the end of the forearm lies in her palm', () => {
-  for (const arm of arms) {
-    const { min, max } = box(arm.fore);
-    assert.ok(max.y > 0 && min.y < -RIG.forearm - 0.08 && min.y > -RIG.forearm - 0.15, `her hand ends at ${min.y}`);
-  }
+test('the grip point at the end of the forearm lies in the middle of her palm', () => {
+  assert.ok(Math.abs((HAND.wrist + HAND.knuckles) / 2 + RIG.forearm) < 0.002, `her palm runs from ${HAND.wrist} to ${HAND.knuckles}`);
+  arms.forEach((arm, i) => {
+    const side = i ? 1 : -1, grip = -RIG.forearm;
+    const { min } = box(arm.fore);
+    assert.ok(min.y < HAND.knuckles - 0.03 && min.y > HAND.knuckles - 0.07, `her fingers end at ${min.y}`);
+    const breadth = (y: number) => 0.2 - (firstFacingSurface(arm.fore, [0.002, y, 0.2], [0, 0, -1])?.distance ?? 0.2);
+    assert.ok(breadth(HAND.wrist) < 0.8 * breadth(grip), `her arm is ${breadth(HAND.wrist)} broad at the wrist and ${breadth(grip)} at the grip`);
+    assert.ok(breadth(HAND.knuckles + 0.02) > 0.9 * breadth(grip), `her hand is ${breadth(HAND.knuckles + 0.02)} broad by the knuckles`);
+    for (const from of [-side, side]) {
+      const skin = firstFacingSurface(arm.fore, [from * 0.2, grip, 0.002], [-from, 0, 0]);
+      assert.ok(skin && 0.2 - skin.distance > 0.008 && 0.2 - skin.distance < 0.02, `the grip point lies ${skin ? 0.2 - skin.distance : 'outside'} under her skin`);
+    }
+  });
 });
 
 test('her left side mirrors her right', () => {

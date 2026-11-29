@@ -7,6 +7,8 @@ import {
 
 /** The height at which her chest turns on her hips, and the turn about z that lets an arm hang clear of her side. */
 export const WAIST = 1.04, ARM_HANG = 0.11;
+/** Where her palm lies below the elbow, from the crease of the wrist to the knuckles; what she holds, she holds midway. */
+export const HAND = { wrist: -RIG.forearm + 0.0455, knuckles: -RIG.forearm - 0.0455 };
 
 const SHIRT = '#1a4856', SHIRT_DARK = '#0f3441', TROUSERS = '#1a1a1d', SEAM = '#27272b', CREAM = '#d9ceb9', SUEDE = '#c6b698', GUM = '#b06f3b';
 /** How far below the knee the underside of her sole lies. */
@@ -294,23 +296,24 @@ function upperArm(side: number) {
 
 /** Her right forearm and hand: the palm faces her thigh and the fingers curl a little towards it. */
 function forearm() {
+  const { wrist, knuckles } = HAND;
   const rows: [y: number, thick: number, wide: number, square: number][] = [
-    [0.012, 0.01, 0.01, 2], [0, 0.0293, 0.0293, 2], [-0.05, 0.0305, 0.032, 2], [-0.12, 0.026, 0.028, 2], [-0.185, 0.0175, 0.0235, 2.2],
-    [-0.205, 0.0165, 0.0235, 2.4], [-0.225, 0.0165, 0.029, 2.6], [-0.25, 0.0155, 0.0345, 2.8], [-0.275, 0.0135, 0.0355, 2.8],
-    [-0.288, 0.011, 0.034, 2.6], [-0.2945, 0.006, 0.03, 2.4], [-0.296, 0.0005, 0.02, 2],
+    [0.012, 0.01, 0.01, 2], [0, 0.0293, 0.0293, 2], [-0.05, 0.0305, 0.032, 2], [-0.115, 0.026, 0.028, 2], [wrist + 0.02, 0.0175, 0.0235, 2.2],
+    [wrist, 0.0165, 0.0235, 2.4], [wrist - 0.02, 0.0165, 0.029, 2.6], [wrist - 0.045, 0.0155, 0.0345, 2.8], [knuckles + 0.021, 0.0135, 0.0355, 2.8],
+    [knuckles + 0.008, 0.011, 0.034, 2.6], [knuckles + 0.0015, 0.006, 0.03, 2.4], [knuckles, 0.0005, 0.02, 2],
   ];
   const limb = surface(14, rows.length - 1, (u, v, out) => {
     const [y, thick, wide, n] = rows[Math.round(v * (rows.length - 1))], s = Math.sin(turn(u)), c = Math.cos(turn(u));
     const r = (Math.abs(s / thick) ** n + Math.abs(c / wide) ** n) ** (-1 / n);
-    out.set(r * s, y, -r * c - 0.002 * smooth(-0.2, -0.26, y));
+    out.set(r * s, y, -r * c - 0.002 * smooth(wrist + 0.005, wrist - 0.055, y));
   }, { color: SKIN });
   const parts = [limb];
   const fingers: [z: number, length: number, girth: number, curl: number][] = [
     [-0.028, 0.066, 0.0079, 0.9], [-0.0105, 0.074, 0.0082, 1], [0.007, 0.069, 0.0077, 1.12], [0.0235, 0.054, 0.0067, 1.3],
   ];
   for (const [z, length, girth, curl] of fingers) {
-    const points: Vec[] = [[0, -0.272, z], [0, -0.287, z]];
-    let x = 0, y = -0.287, bend = 0;
+    const points: Vec[] = [[0, knuckles + 0.024, z], [0, knuckles + 0.009, z]];
+    let x = 0, y = knuckles + 0.009, bend = 0;
     for (const [part, more] of [[0.4, 0.2], [0.33, 0.5], [0.27, 0.42]]) {
       bend += more * curl;
       x -= Math.sin(bend) * part * length;
@@ -319,7 +322,7 @@ function forearm() {
     }
     parts.push(tube(points, t => girth * (1 - 0.2 * t), 5, { ref: [0, 0, 1], rows: 6, caps: [0, 0.14], color: SKIN }));
   }
-  parts.push(tube([[-0.002, -0.213, -0.016], [-0.008, -0.236, -0.033], [-0.016, -0.262, -0.045], [-0.024, -0.286, -0.05]],
+  parts.push(tube([[-0.002, wrist - 0.008, -0.016], [-0.008, wrist - 0.031, -0.033], [-0.016, wrist - 0.057, -0.045], [-0.024, wrist - 0.081, -0.05]],
     t => 0.0105 - 0.003 * t, 5, { ref: [1, 0, 0], rows: 6, caps: [0.12, 0.16], color: SKIN }));
   return merge(parts);
 }

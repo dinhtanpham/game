@@ -124,7 +124,7 @@ test('the sideways place of a pedal is the one the bicycle is built with', () =>
   for (const side of [-1, 1]) assert.ok(Math.abs(pedalMiddle(bicycle, side).x - side * PEDAL_OUT) < 0.001, `${pedalMiddle(bicycle, side).x}`);
 });
 
-test('off the bicycle her joints are left exactly as the walk set them', () => {
+test('off the bicycle nothing of the riding pose is left in her joints', () => {
   const { skeleton } = standing(), before = angles(skeleton);
   skeleton.legs[0].rotation.z = 0.3;
   skeleton.elbows[1].rotation.y = 0.4;

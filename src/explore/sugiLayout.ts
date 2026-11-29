@@ -1,4 +1,4 @@
-import { fixtureRect, type Face, type Fixture, type Pose, type Sign, type StoreLayout } from './storeLayout';
+import { signOn, type Face, type Fixture, type Pose, type Sign, type StoreLayout } from './storeLayout';
 
 const NORTH = 0, EAST = Math.PI / 2, SOUTH = Math.PI, WEST = -Math.PI / 2;
 const BLUE = '#1d4ed8', RED = '#dc2626', GREEN = '#1f9d55', ROSE = '#d6457a', WHITE = '#ffffff';
@@ -22,16 +22,6 @@ const staffMedicine = [4.25, 5.75].map((x): Fixture => ({ kind: 'medicineShelf',
 const besideStaffDoor: Fixture = { kind: 'wall', x: 3.2, z: PARTITION, w: 0.6, d: 0.16, h: 3.2 };
 const westPosters: Fixture = { kind: 'posterWall', x: -7.22, z: 0.5, w: 0.06, d: 3.4, h: 1.3, y: 0.75, face: '+x', solid: false };
 const eastPosters: Fixture = { kind: 'posterWall', x: 7.22, z: 4.0, w: 0.06, d: 1.6, h: 1.3, y: 0.75, face: '-x', solid: false };
-
-function signOn(on: Fixture[], face: Face, text: string, width: number, height: number, background: string): Sign {
-  const rects = on.map(fixtureRect);
-  const minX = Math.min(...rects.map(r => r.minX)), maxX = Math.max(...rects.map(r => r.maxX));
-  const minZ = Math.min(...rects.map(r => r.minZ)), maxZ = Math.max(...rects.map(r => r.maxZ));
-  const top = Math.max(...on.map(f => (f.y ?? 0) + f.h));
-  const x = face === '+x' ? maxX + SIGN_GAP : face === '-x' ? minX - SIGN_GAP : (minX + maxX) / 2;
-  const z = face === '+z' ? maxZ + SIGN_GAP : face === '-z' ? minZ - SIGN_GAP : (minZ + maxZ) / 2;
-  return { text, x, y: top - height / 2, z, width, height, face, background, ink: WHITE };
-}
 
 /** A sign hung from the ceiling at height `y`, in the plane of the customers' side of `over`. */
 function signOver(over: Fixture[], face: Face, text: string, width: number, height: number, background: string, y = HUNG): Sign {

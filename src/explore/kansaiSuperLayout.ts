@@ -1,4 +1,4 @@
-import { fixtureRect, type Face, type Fixture, type Pose, type Sign, type StoreLayout } from './storeLayout';
+import { fixtureRect, signOn, type Face, type Fixture, type Pose, type Sign, type StoreLayout } from './storeLayout';
 
 const NORTH = 0, EAST = Math.PI / 2, SOUTH = Math.PI, WEST = -Math.PI / 2;
 const RED = '#c82828', YELLOW = '#eab308', WHITE = '#ffffff';
@@ -39,16 +39,7 @@ function span(on: Fixture[]) {
   return {
     minX: Math.min(...rects.map(r => r.minX)), maxX: Math.max(...rects.map(r => r.maxX)),
     minZ: Math.min(...rects.map(r => r.minZ)), maxZ: Math.max(...rects.map(r => r.maxZ)),
-    top: Math.max(...on.map(f => (f.y ?? 0) + f.h)),
   };
-}
-
-/** A sign on the front of `on`, flush with their top. */
-function signOn(on: Fixture[], face: Face, text: string, width: number, height: number, background: string): Sign {
-  const { minX, maxX, minZ, maxZ, top } = span(on);
-  const x = face === '+x' ? maxX + SIGN_GAP : face === '-x' ? minX - SIGN_GAP : (minX + maxX) / 2;
-  const z = face === '+z' ? maxZ + SIGN_GAP : face === '-z' ? minZ - SIGN_GAP : (minZ + maxZ) / 2;
-  return { text, x, y: top - height / 2, z, width, height, face, background, ink: WHITE };
 }
 
 /** A big sign on the wall that `on` stand against, above them, looking the way they face. */

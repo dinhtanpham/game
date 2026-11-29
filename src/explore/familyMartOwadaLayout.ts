@@ -1,5 +1,5 @@
 import { FAMILYMART_FURUKAWA } from './familyMartLayout';
-import { fixtureRect, type Face, type Fixture, type Sign, type StoreLayout } from './storeLayout';
+import { fixtureRect, signOn, type Fixture, type Sign, type StoreLayout } from './storeLayout';
 
 const NORTH = 0, EAST = Math.PI / 2, SOUTH = Math.PI, WEST = -Math.PI / 2;
 const GREEN = '#16a34a', BLUE = '#1a88cf', WHITE = '#ffffff';
@@ -17,16 +17,6 @@ const drinkCoolers = [-1.7, -0.3, 1.1, 2.5].map((z): Fixture => ({ kind: 'drinkC
 const beerCooler: Fixture = { kind: 'beerCooler', x: -4.625, z: -3.65, w: 2.25, d: 0.7, h: 2.15, face: '+z' };
 const atm: Fixture = { kind: 'atm', x: -5.4, z: 3.6, w: 0.7, d: 0.8, h: 1.6, face: '+x' };
 const gondolas = [-2.7, 0.1].map((x): Fixture => ({ kind: 'gondola', x, z: 1.1, w: 0.9, d: 2.4, h: 1.5 }));
-
-function signOn(on: Fixture[], face: Face, text: string, width: number, height: number, background: string): Sign {
-  const rects = on.map(fixtureRect);
-  const minX = Math.min(...rects.map(r => r.minX)), maxX = Math.max(...rects.map(r => r.maxX));
-  const minZ = Math.min(...rects.map(r => r.minZ)), maxZ = Math.max(...rects.map(r => r.maxZ));
-  const top = Math.max(...on.map(f => (f.y ?? 0) + f.h));
-  const x = face === '+x' ? maxX + SIGN_GAP : face === '-x' ? minX - SIGN_GAP : (minX + maxX) / 2;
-  const z = face === '+z' ? maxZ + SIGN_GAP : face === '-z' ? minZ - SIGN_GAP : (minZ + maxZ) / 2;
-  return { text, x, y: top - height / 2, z, width, height, face, background, ink: WHITE };
-}
 
 function plate(text: string, x: number, y: number, width: number, height: number, background: string): Sign {
   return { text, x, y, z: fixtureRect(partition).maxZ + SIGN_GAP, width, height, face: '+z', background, ink: WHITE };

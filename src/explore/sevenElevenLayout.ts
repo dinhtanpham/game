@@ -1,8 +1,8 @@
-import { fixtureRect, type Face, type Fixture, type Sign, type StoreLayout } from './storeLayout';
+import { signOn, type Face, type Fixture, type Sign, type StoreLayout } from './storeLayout';
 
 const NORTH = 0, EAST = Math.PI / 2, SOUTH = Math.PI, WEST = -Math.PI / 2;
 const ORANGE = '#e85d22', GREEN = '#15803d', RED = '#c8202a', WHITE = '#ffffff';
-const SIGN_GAP = 0.05, HUNG_SIGN_HEIGHT = 2.3, COUNTER_TOP = 0.96;
+const HUNG_SIGN_HEIGHT = 2.3, COUNTER_TOP = 0.96;
 
 const counter: Fixture = { kind: 'counter', x: 3.95, z: -0.075, w: 0.7, d: 3.35, h: COUNTER_TOP, face: '-x' };
 const register: Fixture = { kind: 'register', x: 3.95, z: 1.15, w: 0.45, d: 0.4, h: 0.35, y: COUNTER_TOP, solid: false, face: '-x' };
@@ -21,16 +21,6 @@ const iceCream: Fixture = { kind: 'iceCream', x: 1.05, z: 0.65, w: 0.9, d: 0.9, 
 const magazines: Fixture = { kind: 'magazines', x: -1.175, z: 2.75, w: 1.55, d: 0.5, h: 1.5, face: '-z' };
 const atm: Fixture = { kind: 'atm', x: 2.375, z: 2.7, w: 0.75, d: 0.6, h: 1.6, face: '-z' };
 const copier: Fixture = { kind: 'copier', x: -3.1, z: 2.4, w: 0.7, d: 0.9, h: 1.1, face: '+x' };
-
-function signOn(on: Fixture[], face: Face, text: string, width: number, height: number, background: string): Sign {
-  const rects = on.map(fixtureRect);
-  const minX = Math.min(...rects.map(r => r.minX)), maxX = Math.max(...rects.map(r => r.maxX));
-  const minZ = Math.min(...rects.map(r => r.minZ)), maxZ = Math.max(...rects.map(r => r.maxZ));
-  const top = Math.max(...on.map(f => (f.y ?? 0) + f.h));
-  const x = face === '+x' ? maxX + SIGN_GAP : face === '-x' ? minX - SIGN_GAP : (minX + maxX) / 2;
-  const z = face === '+z' ? maxZ + SIGN_GAP : face === '-z' ? minZ - SIGN_GAP : (minZ + maxZ) / 2;
-  return { text, x, y: top - height / 2, z, width, height, face, background, ink: WHITE };
-}
 
 function signOver(over: Fixture, face: Face, text: string, width: number, background: string): Sign {
   return { text, x: over.x, y: HUNG_SIGN_HEIGHT, z: over.z, width, height: 0.28, face, background, ink: WHITE };

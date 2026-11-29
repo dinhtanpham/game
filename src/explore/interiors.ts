@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { distance, type Point } from '../engine/worldCoords';
+import { FAMILYMART_FURUKAWA } from './familyMartLayout';
 import { homeFacing, homePoint } from './home';
 import { KANSAI_SUPER, SEVEN_ELEVEN } from './owadaDistrict';
 import { Solid } from './solid';
 import { STORE, storeFacing, storePoint } from './store';
+import { buildRoom } from './storeFixtures';
+import { clearOf, layoutBounds, layoutObstacles, type StoreLayout } from './storeLayout';
+import { disposeSigns, makeSigns } from './storeSigns';
 
 export type InteriorKind = 'home' | 'konbini' | 'supermarket' | 'drugstore';
 
@@ -16,6 +20,7 @@ export type BuildingEntrance = {
   exitHeading: number;
   accent: string;
   secondary: string;
+  layout?: StoreLayout;
 };
 
 export type ShopItem = {
@@ -103,6 +108,7 @@ export function buildEntrances(): BuildingEntrance[] {
       exitHeading: storeFacing + Math.PI,
       accent: '#16a34a',
       secondary: '#1a88cf',
+      layout: FAMILYMART_FURUKAWA,
     },
     {
       id: 'seven-eleven',
@@ -176,18 +182,11 @@ export type ActiveInterior = {
   spawn: Point;
   facing: number;
   spots: InteriorSpot[];
+  layout?: StoreLayout;
 };
 
-export function canStandInside(interior: ActiveInterior, point: Point, radius = 0.34): boolean {
-  const { bounds, obstacles } = interior;
-  if (
-    point.x < bounds.minX + radius || point.x > bounds.maxX - radius ||
-    point.z < bounds.minZ + radius || point.z > bounds.maxZ - radius
-  ) return false;
-  return !obstacles.some(box =>
-    point.x > box.minX - radius && point.x < box.maxX + radius &&
-    point.z > box.minZ - radius && point.z < box.maxZ + radius
-  );
+export function canStandInside(interior: ActiveInterior, point: Point, radius?: number): boolean {
+  return clearOf(interior.bounds, interior.obstacles, point, radius);
 }
 
 export function nearestInteriorSpot(interior: ActiveInterior, point: Point): InteriorSpot | null {
@@ -220,6 +219,7 @@ export function makeEntranceMarkers(entrances: BuildingEntrance[]): THREE.Group 
 }
 
 const interiorMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.06 });
+const LAMP_HEIGHT = 3.1, LAMP_REACH = 24;
 
 function addMarker(group: THREE.Group, x: number, z: number, color: string) {
   const ring = new THREE.Mesh(
@@ -243,11 +243,12 @@ export class InteriorScene {
   root = new THREE.Group();
   active: ActiveInterior | null = null;
   private light: THREE.PointLight;
+  private signs: THREE.Group | null = null;
 
   constructor(scene: THREE.Scene) {
     this.root.visible = false;
-    this.light = new THREE.PointLight('#fff6e5', 1.4, 24);
-    this.light.position.set(0, 3.1, 0);
+    this.light = new THREE.PointLight('#fff6e5', 1.4, LAMP_REACH);
+    this.light.position.set(0, LAMP_HEIGHT, 0);
     this.root.add(this.light);
     scene.add(this.root);
   }
@@ -255,9 +256,31 @@ export class InteriorScene {
   enter(entrance: BuildingEntrance): ActiveInterior {
     this.clearMesh();
     const solid = new Solid();
+    const { layout } = entrance;
+    this.light.position.y = layout ? layout.height - 0.1 : LAMP_HEIGHT;
+    this.light.distance = layout ? Math.max(LAMP_REACH, Math.hypot(layout.width, layout.depth)) : LAMP_REACH;
     let active: ActiveInterior;
 
-    if (entrance.kind === 'home') {
+    if (layout) {
+      const { door } = layout, till = layout.registers[0].customer;
+      this.signs = makeSigns(layout);
+      if (this.signs) this.root.add(this.signs);
+      addMarker(this.root, door.x, door.z, '#f59e0b');
+      addMarker(this.root, till.x, till.z, '#22c55e');
+
+      active = {
+        entrance,
+        layout,
+        bounds: layoutBounds(layout),
+        obstacles: layoutObstacles(layout),
+        spawn: { x: door.x, z: door.z },
+        facing: door.heading,
+        spots: [
+          { id: 'exit', label: 'Ra ngoài phố', point: { x: door.x, z: door.z }, radius: 1.35 },
+          { id: 'shop', label: `Mua sắm tại ${entrance.name}`, point: { x: till.x, z: till.z }, radius: 1.6 },
+        ],
+      };
+    } else if (entrance.kind === 'home') {
       const w = 6.6, d = 7.4, h = 3.1;
       // Wood plank floor + genkan entry tile.
       solid.box([w, 0.1, d], [0, 0, 0], '#c9a67c');
@@ -383,7 +406,7 @@ export class InteriorScene {
       };
     }
 
-    const mesh = new THREE.Mesh(solid.build(), interiorMaterial);
+    const mesh = new THREE.Mesh(layout ? buildRoom(layout) : solid.build(), interiorMaterial);
     mesh.receiveShadow = true;
     mesh.name = 'interior-mesh';
     this.root.add(mesh);
@@ -399,6 +422,8 @@ export class InteriorScene {
   }
 
   private clearMesh() {
+    if (this.signs) disposeSigns(this.signs);
+    this.signs = null;
     for (const child of [...this.root.children]) {
       if (child === this.light) continue;
       this.root.remove(child);

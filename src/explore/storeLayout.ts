@@ -9,6 +9,7 @@ export type FixtureKind =
 export type Fixture = { kind: FixtureKind; x: number; z: number; w: number; d: number; h: number; face?: Face; solid?: boolean; y?: number };
 export type Pose = Point & { heading: number };
 export type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
+/** A flat sign: (x, y, z) is the centre of its `width` × `height` plane, which looks along `face`; the text is shrunk to fit inside it, never stretched. */
 export type Sign = { text: string; x: number; y: number; z: number; width: number; height: number; face: Face; background: string; ink: string };
 /**
  * One store room, centred on the origin. `door` is just inside the entrance, looking into the room;

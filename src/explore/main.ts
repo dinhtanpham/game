@@ -325,6 +325,18 @@ async function explore() {
       }),
       walkScene: scene,
     });
+    const query = new URLSearchParams(location.search);
+    const start = entrances.find(e => e.id === query.get('enter'));
+    if (start) {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        enterInterior(start);
+        const at = query.get('at')?.split(',').map(Number);
+        if (at?.length === 3 && at.every(Number.isFinite)) {
+          point = { x: at[0], z: at[1] };
+          player.heading = input.yaw = at[2];
+        }
+      }));
+    }
   }
 
   let resolution = 1;

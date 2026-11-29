@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { HEAD_HEIGHT, HEIGHT, SOLE } from './playerProportions';
 import {
-  bell, clamp01, HAIR, merge, meshOf, mirrored, mix, profile, SKIN, smooth, surface, tinted, tube,
+  bell, clamp01, HAIR, merge, meshOf, mirrored, mix, profile, SKIN, smooth, superellipse, surface, tinted, tube,
   type PlayerMaterials, type Vec,
 } from './playerShapes';
 
@@ -45,7 +45,7 @@ function section(y: number) {
 function skull(angle: number, y: number, out: THREE.Vector3) {
   const { w, d, cz, n } = section(y);
   const s = Math.sin(angle), c = Math.cos(angle), power = c > 0 ? n : ROUND_BACK;
-  const r = (Math.abs(s / w) ** power + Math.abs(c / d) ** power) ** (-1 / power);
+  const r = superellipse(s, c, w, d, power);
   return out.set(r * s, y, cz - r * c);
 }
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RIG, SOLE } from './playerProportions';
 import {
-  bell, clamp01, merge, meshOf, mirrored, mix, profile, SKIN, smooth, surface, tinted, tube,
+  bell, clamp01, merge, meshOf, mirrored, mix, profile, SKIN, smooth, superellipse, surface, tinted, tube,
   type PlayerMaterials, type Vec,
 } from './playerShapes';
 
@@ -17,7 +17,7 @@ const FOOT = RIG.hip[1] - RIG.thigh - SOLE;
 /** A point of a level oval ring: `angle` round from straight ahead, half as wide as `w`, reaching `f` ahead and `b` behind. */
 function oval(angle: number, y: number, w: number, f: number, b: number, n: number, out: THREE.Vector3) {
   const s = Math.sin(angle), c = Math.cos(angle), d = (f + b) / 2;
-  const r = (Math.abs(s / w) ** n + Math.abs(c / d) ** n) ** (-1 / n);
+  const r = superellipse(s, c, w, d, n);
   return out.set(r * s, y, (b - f) / 2 - r * c);
 }
 
@@ -304,7 +304,7 @@ function forearm() {
   ];
   const limb = surface(14, rows.length - 1, (u, v, out) => {
     const [y, thick, wide, n] = rows[Math.round(v * (rows.length - 1))], s = Math.sin(turn(u)), c = Math.cos(turn(u));
-    const r = (Math.abs(s / thick) ** n + Math.abs(c / wide) ** n) ** (-1 / n);
+    const r = superellipse(s, c, thick, wide, n);
     out.set(r * s, y, -r * c - 0.002 * smooth(wrist + 0.005, wrist - 0.055, y));
   }, { color: SKIN });
   const parts = [limb];

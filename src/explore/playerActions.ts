@@ -1,3 +1,5 @@
+import { smooth } from './playerShapes';
+
 export type PlayerAction = 'scan' | 'carry' | 'shoo' | 'eat' | 'shout' | 'flee';
 
 /**
@@ -27,11 +29,6 @@ export const ACTIONS: Record<PlayerAction, { duration: number; loop: boolean }> 
 };
 
 const TURN = Math.PI * 2;
-
-function smooth(from: number, to: number, t: number) {
-  const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
-  return x * x * (3 - 2 * x);
-}
 
 /** 0 before `from`, 1 between `up` and `down`, 0 again after `to`. */
 function hold(from: number, up: number, down: number, to: number, t: number) {

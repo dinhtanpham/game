@@ -29,6 +29,11 @@ export function smooth(from: number, to: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
+/** How far a superellipse of half width `w`, half depth `d` and power `n` reaches in the direction with that sine and cosine. */
+export function superellipse(sin: number, cos: number, w: number, d: number, n: number) {
+  return (Math.abs(sin / w) ** n + Math.abs(cos / d) ** n) ** (-1 / n);
+}
+
 /** A bell around 0 that is 1 at 0 and about 0.37 at `width`. */
 export const bell = (x: number, width: number) => Math.exp(-((x / width) ** 2));
 

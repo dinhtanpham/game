@@ -6,9 +6,9 @@ import { ACTIONS, actionPose, type PlayerAction } from './playerActions';
 import { buildHead, JAW_OPEN, LID_SHUT } from './playerHead';
 import { RIG } from './playerProportions';
 import { HAIR, type PlayerMaterials } from './playerShapes';
+import { buildSkeleton, seatOnBicycle } from './playerSkeleton';
 import { seededRandom } from './surfaces';
 
-const ARM_HANG_ON_GRIPS = 0.08;
 const PONYTAIL_AT_REST = [{ x: -0.36, z: -0.2 }, { x: 0.14, z: -0.05 }, { x: 0.08, z: 0 }];
 
 function hairStreaks() {
@@ -38,13 +38,14 @@ function hairStreaks() {
 export class PlayerModel {
   root = new THREE.Group();
   heading = 0;
-  private upper = new THREE.Group();
-  private chest = new THREE.Group();
+  private skeleton = buildSkeleton();
+  private upper = this.skeleton.upper;
+  private chest = this.skeleton.chest;
   private torso: THREE.Group;
-  private legs: THREE.Group[] = [];
-  private knees: THREE.Group[] = [];
-  private arms: THREE.Group[] = [];
-  private elbows: THREE.Group[] = [];
+  private legs = this.skeleton.legs;
+  private knees = this.skeleton.knees;
+  private arms = this.skeleton.arms;
+  private elbows = this.skeleton.elbows;
   private head: ReturnType<typeof buildHead>;
   private shadow: THREE.Mesh;
   private phase = 0;
@@ -73,35 +74,23 @@ export class PlayerModel {
         ...printTextures(), transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       }),
     };
-    const joint = (parent: THREE.Object3D, x: number, y: number, ...parts: THREE.Object3D[]) => {
-      const group = new THREE.Group();
-      group.position.set(x, y, 0);
-      group.add(...parts);
-      parent.add(group);
-      return group;
-    };
-
     this.root.add(this.upper);
     this.root.scale.setScalar(RIG.scale);
     const body = buildBody(materials);
     this.head = buildHead(materials);
     this.torso = body.torso;
-    this.chest.position.y = WAIST;
     body.torso.position.y = -WAIST;
     this.head.group.position.y -= WAIST;
     this.chest.add(body.torso, this.head.group);
     this.upper.add(body.hips, this.chest);
 
-    for (const side of [-1, 1] as const) {
+    ([-1, 1] as const).forEach((side, i) => {
       const { upper, fore } = body.arm(side), { thigh, shin } = body.leg(side);
-      const arm = joint(this.chest, side * RIG.shoulder[0], RIG.shoulder[1] - WAIST, upper);
-      arm.rotation.z = side * ARM_HANG;
-      this.arms.push(arm);
-      this.elbows.push(joint(arm, side * 0.006, -RIG.upperArm, fore));
-      const leg = joint(this.upper, side * RIG.hip[0], RIG.hip[1], thigh);
-      this.legs.push(leg);
-      this.knees.push(joint(leg, 0, -RIG.thigh, shin));
-    }
+      this.arms[i].add(upper);
+      this.elbows[i].add(fore);
+      this.legs[i].add(thigh);
+      this.knees[i].add(shin);
+    });
 
     // Ground contact shadow disc.
     const canvas = document.createElement('canvas');
@@ -137,13 +126,6 @@ export class PlayerModel {
     if (!action) return;
     this.action = action;
     this.actionTime = 0;
-  }
-
-  private reach(forward: number, down: number, upperLength: number, lowerLength: number) {
-    const length = Math.min(Math.hypot(forward, down), (upperLength + lowerLength) * 0.995);
-    const bend = Math.PI - Math.acos(THREE.MathUtils.clamp((upperLength ** 2 + lowerLength ** 2 - length ** 2) / (2 * upperLength * lowerLength), -1, 1));
-    const lead = Math.acos(THREE.MathUtils.clamp((upperLength ** 2 + length ** 2 - lowerLength ** 2) / (2 * upperLength * length), -1, 1));
-    return { aim: Math.atan2(forward, down), lead, bend };
   }
 
   pose(
@@ -230,28 +212,7 @@ export class PlayerModel {
       this.head.jaw.rotation.x = JAW_OPEN * now.mouth * weight;
     }
 
-    if (this.riding > 0.001 && pedals.length === 2) {
-      const seat = this.riding;
-      this.upper.position.y = mix(this.upper.position.y, 0.035, seat);
-      this.upper.rotation.set(mix(this.upper.rotation.x, -0.07, seat), this.upper.rotation.y * (1 - seat), this.upper.rotation.z * (1 - seat));
-      for (let i = 0; i < 2; i++) {
-        const [, up, forward] = pedals[i];
-        const foot = this.reach(forward, RIG.hip[1] + this.upper.position.y - up, RIG.thigh, RIG.shin);
-        this.legs[i].rotation.x = mix(this.legs[i].rotation.x, foot.aim + foot.lead, seat);
-        this.knees[i].rotation.x = mix(this.knees[i].rotation.x, -foot.bend, seat);
-      }
-    }
-    for (let i = 0; i < 2; i++) {
-      const weight = this.riding;
-      this.elbows[i].rotation.y = 0;
-      if (weight < 0.001 || !hold[i]) continue;
-      const [right, up, forward] = hold[i];
-      const hand = this.reach(forward, RIG.shoulder[1] + this.upper.position.y - up, RIG.upperArm, RIG.forearm);
-      this.arms[i].rotation.x = mix(this.arms[i].rotation.x, hand.aim - hand.lead, weight);
-      this.arms[i].rotation.z = mix(this.arms[i].rotation.z, (i ? 1 : -1) * ARM_HANG_ON_GRIPS + Math.atan2(right - (i ? 1 : -1) * RIG.shoulder[0], 0.45), weight);
-      this.elbows[i].rotation.x = mix(this.elbows[i].rotation.x, hand.bend, weight);
-      this.elbows[i].rotation.y = (i ? 1 : -1) * 1.15 * weight;
-    }
+    seatOnBicycle(this.skeleton, this.riding, hold, pedals);
     this.blinkAndSwingPonytail(pace, dt, altitude);
     this.root.updateMatrixWorld(true);
   }

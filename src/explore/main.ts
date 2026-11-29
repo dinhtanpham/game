@@ -6,7 +6,7 @@ import { makeHud } from './hud';
 import { bikeLabels, bikeSpot, bikeStands, type BikeSpot } from './bikeItem';
 import { makeHome } from './home';
 import {
-  buildEntrances, buyShopItem, canStandInside, createWallet, InteriorScene,
+  buildEntrances, buyShopItem, cameraReach, canStandInside, createWallet, InteriorScene,
   makeEntranceMarkers, nearestEntrance, nearestInteriorSpot, SHOP_CATALOG,
 } from './interiors';
 import { Minimap } from './minimap';
@@ -437,14 +437,7 @@ async function explore() {
     desired.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     let reach = targetDist, overVehicle = false;
     if (interior.active) {
-      const { bounds } = interior.active;
-      for (let d = 0.25; d < targetDist + 0.01; d += 0.15) {
-        eye.copy(anchor).addScaledVector(desired, d);
-        if (eye.x < bounds.minX + 0.15 || eye.x > bounds.maxX - 0.15 || eye.z < bounds.minZ + 0.15 || eye.z > bounds.maxZ - 0.15 || eye.y > 2.85) {
-          reach = Math.max(0.45, d - 0.18);
-          break;
-        }
-      }
+      reach = cameraReach(interior.active, anchor, desired, targetDist);
     } else {
       for (let d = 0.25; d < targetDist + 0.01; d += 0.19) {
         eye.copy(anchor).addScaledVector(desired, d);

@@ -6,7 +6,7 @@ import { KANSAI_SUPER, SEVEN_ELEVEN } from './owadaDistrict';
 import { Solid } from './solid';
 import { STORE, storeFacing, storePoint } from './store';
 import { buildRoom } from './storeFixtures';
-import { clearOf, layoutBounds, layoutObstacles, type StoreLayout } from './storeLayout';
+import { clearOf, fixtureRect, layoutBounds, layoutObstacles, type StoreLayout } from './storeLayout';
 import { StoreLife, type StoreLifeOptions } from './storeLife';
 import { disposeSigns, makeSigns } from './storeSigns';
 
@@ -201,6 +201,26 @@ export function nearestInteriorSpot(interior: ActiveInterior, point: Point): Int
     }
   }
   return best;
+}
+
+const EYE_STEP = 0.15, EYE_MARGIN = 0.15, EYE_BACK = 0.18, EYE_CEILING = 2.85, EYE_NEAREST = 0.45, EYE_BY_FIXTURE = 0.24;
+
+/** How far the camera may sit from `anchor` along `direction` (a unit vector) inside `interior`, up to `max`. */
+export function cameraReach(interior: ActiveInterior, anchor: { x: number; y: number; z: number }, direction: { x: number; y: number; z: number }, max: number): number {
+  const { bounds, layout } = interior;
+  const solids = layout ? layout.fixtures.filter(f => f.solid !== false).map(f => ({ top: (f.y ?? 0) + f.h, rect: fixtureRect(f) })) : [];
+  for (let d = 0.25; d < max + 0.01; d += EYE_STEP) {
+    const x = anchor.x + direction.x * d, y = anchor.y + direction.y * d, z = anchor.z + direction.z * d;
+    const hidden = solids.some(({ top, rect }) =>
+      top > y && x > rect.minX - EYE_MARGIN && x < rect.maxX + EYE_MARGIN && z > rect.minZ - EYE_MARGIN && z < rect.maxZ + EYE_MARGIN
+    );
+    if (hidden) return Math.max(EYE_BY_FIXTURE, d - EYE_BACK);
+    if (
+      x < bounds.minX + EYE_MARGIN || x > bounds.maxX - EYE_MARGIN ||
+      z < bounds.minZ + EYE_MARGIN || z > bounds.maxZ - EYE_MARGIN || y > EYE_CEILING
+    ) return Math.max(EYE_NEAREST, d - EYE_BACK);
+  }
+  return max;
 }
 
 /** Builds glowing GTA-style ground entrance markers outside enterable doors. */

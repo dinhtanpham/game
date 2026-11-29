@@ -7,6 +7,7 @@ import { Solid } from './solid';
 import { STORE, storeFacing, storePoint } from './store';
 import { buildRoom } from './storeFixtures';
 import { clearOf, layoutBounds, layoutObstacles, type StoreLayout } from './storeLayout';
+import { StoreLife, type StoreLifeOptions } from './storeLife';
 import { disposeSigns, makeSigns } from './storeSigns';
 
 export type InteriorKind = 'home' | 'konbini' | 'supermarket' | 'drugstore';
@@ -242,10 +243,11 @@ function addMarker(group: THREE.Group, x: number, z: number, color: string) {
 export class InteriorScene {
   root = new THREE.Group();
   active: ActiveInterior | null = null;
+  life: StoreLife | null = null;
   private light: THREE.PointLight;
   private signs: THREE.Group | null = null;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, private options: StoreLifeOptions = {}) {
     this.root.visible = false;
     this.light = new THREE.PointLight('#fff6e5', 1.4, LAMP_REACH);
     this.light.position.set(0, LAMP_HEIGHT, 0);
@@ -267,6 +269,7 @@ export class InteriorScene {
       if (this.signs) this.root.add(this.signs);
       addMarker(this.root, door.x, door.z, '#f59e0b');
       addMarker(this.root, till.x, till.z, '#22c55e');
+      this.life = new StoreLife(this.root, layout, this.options);
 
       active = {
         entrance,
@@ -415,6 +418,11 @@ export class InteriorScene {
     return active;
   }
 
+  /** Moves the people of the room on by `dt` seconds; a room without a layout has none. */
+  update(player: Point, elapsed: number, dt: number): void {
+    this.life?.update(player, elapsed, dt);
+  }
+
   leave() {
     this.root.visible = false;
     this.active = null;
@@ -422,6 +430,8 @@ export class InteriorScene {
   }
 
   private clearMesh() {
+    this.life?.dispose();
+    this.life = null;
     if (this.signs) disposeSigns(this.signs);
     this.signs = null;
     for (const child of [...this.root.children]) {

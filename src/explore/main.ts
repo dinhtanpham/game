@@ -25,6 +25,7 @@ import {
 import { WorldMap } from './worldMap';
 import { WalkInput } from './walkInput';
 import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
+import { SoundManager } from '../audio/soundManager';
 import type { Point } from '../engine/worldCoords';
 
 const hud = makeHud(document.getElementById('app')!);
@@ -104,7 +105,8 @@ async function explore() {
   const outdoorObjects = scene.children.filter(obj => !keepVisible.has(obj));
 
   const player = new PlayerModel(scene);
-  const interior = new InteriorScene(scene);
+  const sound = new SoundManager();
+  const interior = new InteriorScene(scene, { software, chime: () => sound.chime() });
   const wallet = createWallet();
   hud.setWallet(wallet);
 
@@ -321,6 +323,7 @@ async function explore() {
         interior: interior.active?.entrance.id ?? null,
         driving: drivenVehicle?.kind.label ?? null,
         yen: wallet.yen,
+        customers: interior.life?.crowd.customers.length ?? 0,
         ...renderer.info.render, resolution, fps,
       }),
       walkScene: scene,
@@ -564,6 +567,7 @@ async function explore() {
       if (player.visible) {
         player.pose(point, speed, elapsed, dt, !jump.grounded ? 'jump' : 'walk', [], [], jump.altitude);
       }
+      interior.update(point, elapsed, dt);
     }
 
     renderer.render(scene, camera);

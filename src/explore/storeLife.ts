@@ -1,0 +1,139 @@
+import * as THREE from 'three';
+import type { Point } from '../engine/worldCoords';
+import { caption } from './home';
+import { Person, PeopleMeshes } from './people';
+import { StoreCrowd, type Customer, type CustomerKind } from './storeCrowd';
+import type { StoreLayout } from './storeLayout';
+import { StoreNav } from './storeNav';
+import { StoreStaff } from './storeStaff';
+
+/** `software` halves the customers for a slow renderer; `chime` rings when one comes in; `random` makes a run repeatable. */
+export type StoreLifeOptions = { software?: boolean; chime?: () => void; random?: () => number };
+
+const CHIME_GAP = 8, BUBBLE_TIME = 2, BUBBLE_HEIGHT = 2.1;
+const WELCOME = 'いらっしゃいませ！', THANKS = 'ありがとうございました！';
+
+/** Two outfits per kind of customer, as [top, trousers, shoes, unused, hair, build]. */
+const LOOKS: Record<CustomerKind, string[][]> = {
+  office: [['#262b3a', '#262b3a', '#1f1c1b', '', '#1f1c1c', 'broad'], ['#3a3338', '#3a3338', '#2a2422', '', '#2e2522']],
+  student: [['#1f2a4a', '#1f2a4a', '#2a2422', '', '#1c1a1b', 'broad'], ['#24305a', '#24305a', '#e9e4d8', '', '#2a211e']],
+  granny: [['#8a6aa8', '#5b5750', '#b29c8e', '', '#c9c6c2'], ['#d99aa8', '#6a6258', '#b29c8e', '', '#d4d1cc']],
+  worker: [['#c8b58c', '#b8a47a', '#3c3630', '', '#231f1e', 'broad'], ['#bfae8a', '#a8966f', '#4a4038', '', '#2c2623', 'broad']],
+  parent: [['#f2c94c', '#5d6b7a', '#e4dac5', '', '#3b2c25'], ['#8fd0e0', '#4d4a52', '#d9d1b9', '', '#2e2522']],
+  tipsy: [['#8a8d92', '#8a8d92', '#2a2422', '', '#2b2726', 'broad'], ['#777b82', '#777b82', '#33291f', '', '#4a4744', 'broad']],
+};
+
+function customerFigure({ kind, seed }: Customer): Person {
+  const person = new Person(seed, false, LOOKS[kind][seed % 2]);
+  if (kind === 'worker') {
+    person.accessory('#f2c230', [0, 1.66, 0.004], [0.215, 0.15, 0.225], 'round');
+    person.accessory('#f2c230', [0, 1.64, -0.11], [0.16, 0.014, 0.07]);
+  } else if (kind === 'tipsy') {
+    person.accessory('#c8322c', [0.012, 1.355, -0.118], [0.045, 0.035, 0.02]);
+    person.accessory('#c8322c', [0.03, 1.28, -0.116], [0.045, 0.13, 0.02]);
+    person.accessory('#c8322c', [0.054, 1.17, -0.11], [0.045, 0.12, 0.02]);
+  }
+  return person;
+}
+
+function clerkFigure(): Person {
+  const person = new Person(2, false, ['#13535b', '#1b1b1e', '#e6dfd0', '', '#2a2523']);
+  person.accessory('#2f9c57', [-0.082, 1.324, -0.1], [0.07, 0.016, 0.01]);
+  person.accessory('#f3f1ea', [-0.082, 1.312, -0.1], [0.07, 0.008, 0.01]);
+  person.accessory('#3f8ecb', [-0.082, 1.3, -0.1], [0.07, 0.016, 0.01]);
+  return person;
+}
+
+function managerFigure(): Person {
+  const person = new Person(4, false, ['#f1f0ea', '#2b2d33', '#1f1c1b', '', '#4a4644', 'broad']);
+  person.accessory('#27324a', [0, 1.355, -0.118], [0.045, 0.035, 0.02]);
+  person.accessory('#27324a', [0, 1.22, -0.116], [0.05, 0.25, 0.02]);
+  person.accessory('#ffffff', [0.088, 1.3, -0.108], [0.07, 0.03, 0.012]);
+  return person;
+}
+
+/** The people of one store, drawn: its customers, the clerk and the manager, with the door chime and the clerk's greetings. */
+export class StoreLife {
+  readonly crowd: StoreCrowd;
+  readonly staff: StoreStaff;
+  private meshes: PeopleMeshes;
+  private figures = new Map<number, Person>();
+  private clerk = clerkFigure();
+  private manager = managerFigure();
+  private bubbles: Record<'welcome' | 'thanks', THREE.Sprite> | null = null;
+  private spoken: THREE.Sprite | null = null;
+  private silentAt = 0;
+  private chimedAt = -Infinity;
+  private chime?: () => void;
+
+  constructor(private root: THREE.Object3D, layout: StoreLayout, options: StoreLifeOptions = {}) {
+    const random = options.random ?? Math.random;
+    const max = options.software ? Math.ceil(layout.maxCustomers / 2) : layout.maxCustomers;
+    const nav = new StoreNav(layout);
+    this.crowd = new StoreCrowd(layout, nav, random, max);
+    this.staff = new StoreStaff(layout, nav, random);
+    this.chime = options.chime;
+    this.meshes = new PeopleMeshes(root, max + 2);
+    this.crowd.seed(Math.ceil(max / 2));
+    for (const customer of this.crowd.customers) this.figures.set(customer.id, customerFigure(customer));
+    if (typeof document === 'undefined') return;
+    this.bubbles = { welcome: caption(WELCOME, 1.7), thanks: caption(THANKS, 1.7) };
+    for (const bubble of Object.values(this.bubbles)) {
+      bubble.visible = false;
+      root.add(bubble);
+    }
+  }
+
+  /** Moves everyone on by `dt` seconds and draws them; customers step aside for `player`. */
+  update(player: Point, elapsed: number, dt: number): void {
+    const { crowd, staff } = this, { clerk, manager } = staff;
+    staff.update(dt, crowd.customers.filter(c => c.state === 'queueing' || c.state === 'paying').length);
+    for (const { type, customer } of crowd.update(dt, player, register => staff.staffed(register))) {
+      if (type === 'left') {
+        this.figures.delete(customer.id);
+        continue;
+      }
+      if (type === 'entered') {
+        this.figures.set(customer.id, customerFigure(customer));
+        if (elapsed - this.chimedAt >= CHIME_GAP) {
+          this.chimedAt = elapsed;
+          this.chime?.();
+        }
+      }
+      this.say(type === 'entered' ? 'welcome' : 'thanks', elapsed);
+    }
+    const shown: Person[] = [];
+    for (const customer of crowd.customers) {
+      const person = this.figures.get(customer.id)!;
+      person.heading = customer.heading;
+      person.pose(customer.shown, customer.speed, elapsed + customer.id, dt);
+      shown.push(person);
+    }
+    this.clerk.heading = clerk.heading;
+    this.clerk.pose({ x: clerk.x, z: clerk.z }, clerk.speed, elapsed, dt);
+    this.manager.heading = manager.heading;
+    this.manager.pose({ x: manager.x, z: manager.z }, manager.speed, elapsed, dt);
+    this.meshes.update([...shown, this.clerk, this.manager]);
+    if (this.spoken) {
+      this.spoken.visible = elapsed < this.silentAt;
+      this.spoken.position.set(clerk.x, BUBBLE_HEIGHT, clerk.z);
+    }
+  }
+
+  /** Takes everything this put under the root off it again and frees it. */
+  dispose(): void {
+    this.meshes.dispose();
+    for (const bubble of this.bubbles ? Object.values(this.bubbles) : []) {
+      this.root.remove(bubble);
+      bubble.material.map?.dispose();
+      bubble.material.dispose();
+    }
+  }
+
+  private say(line: 'welcome' | 'thanks', elapsed: number) {
+    if (!this.bubbles) return;
+    if (this.spoken) this.spoken.visible = false;
+    this.spoken = this.bubbles[line];
+    this.silentAt = elapsed + BUBBLE_TIME;
+  }
+}

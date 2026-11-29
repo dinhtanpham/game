@@ -30,6 +30,17 @@ google-chrome --headless=new --no-sandbox --use-angle=swiftshader --enable-unsaf
   "http://localhost:5199/?quality=low&enter=familymart-work"
 ```
 
+That recipe stops the page after about 15 s of its own time, before the shop has filled and anyone has queued.
+For a busy room use `scripts/screenshot.mjs`, which lets the page run in real time before it takes the picture:
+
+```sh
+node scripts/screenshot.mjs "http://localhost:5199/?quality=low&enter=familymart-work&at=-5,1.5,-1.57" /tmp/fm-counter.png 45
+```
+
+Its arguments are the URL, the PNG to write and the seconds to wait (20 by default). It needs only Node and
+`google-chrome` (set `CHROME` to run another browser), writes a 1280 × 720 picture and prints the errors and warnings
+of the page's console.
+
 Views of the work FamilyMart worth checking after a change to its room: the door (no `at`), the counter `at=-5,1.5,-1.57`,
 the aisles towards the drink coolers `at=-1,2.5,0` and the back room `at=7.6,2,0`. Each picture takes about 20–40 s.
 Open every picture and look at it. Do not commit screenshots.

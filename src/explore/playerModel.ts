@@ -11,7 +11,7 @@ import { seededRandom } from './surfaces';
 // The turn about z that her arms had when the reach for the bicycle's grips was fitted.
 const GRIP_HANG = 0.08;
 // How her ponytail hangs at rest: each link's turn about x (negative swings it out behind her) and about z.
-const TAIL_REST = [[-0.3, -0.2], [0.14, -0.05], [0.1, 0]];
+const TAIL_REST = [[-0.36, -0.2], [0.14, -0.05], [0.08, 0]];
 
 /** Fine light and dark streaks that run along her hair. */
 function hairTexture() {

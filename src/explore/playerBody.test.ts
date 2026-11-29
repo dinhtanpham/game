@@ -196,3 +196,20 @@ test('with the arm raised the top of the sleeve bends from the chest to the arm,
     }
   }
 });
+
+test('however the arm is raised, each sleeve stays inside the sphere it is culled by', () => {
+  for (const side of [-1, 1] as const) {
+    const arm = buildBody(materials).arm(side), sleeve = arm.upper.children[0] as THREE.Mesh;
+    const joint = new THREE.Group();
+    joint.add(arm.upper);
+    for (const swing of [0, 2, 3.1]) {
+      joint.rotation.set(swing, 0, side * ARM_HANG);
+      arm.followShoulder(joint.quaternion);
+      const sphere = sleeve.geometry.boundingSphere, position = sleeve.geometry.getAttribute('position'), point = new THREE.Vector3();
+      assert.ok(sphere, `her ${side > 0 ? 'right' : 'left'} sleeve has no sphere of its own`);
+      let outside = 0;
+      for (let k = 0; k < position.count; k++) outside = Math.max(outside, point.fromBufferAttribute(position, k).distanceTo(sphere.center) - sphere.radius);
+      assert.ok(outside <= 0, `with the arm at ${swing} rad her ${side > 0 ? 'right' : 'left'} sleeve leaves its sphere of radius ${sphere.radius.toFixed(3)} by ${(outside * 1000).toFixed(1)} mm`);
+    }
+  }
+});

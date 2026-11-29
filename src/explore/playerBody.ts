@@ -258,7 +258,7 @@ function shoe(side: number) {
   return merge(parts).rotateY(-side * 0.07).translate(side * 0.009, -KNEE_TO_SOLE, 0);
 }
 
-const SLEEVE_COLUMNS = 16;
+const SLEEVE_COLUMNS = 16, SLEEVE_REACH_HOWEVER_TURNED = 0.25;
 const SLEEVE_RINGS: [tilt: number, outerX: number, outerY: number, radius: number, follow: number, shade: number][] = [
   [74, -0.036, 0.043, 0, 0, 0], [74, -0.036, 0.043, 0.048, 0, 0], [66, -0.004, 0.043, 0.05, 0.14, 0], [58, 0.01, 0.0365, 0.05, 0.28, 0],
   [50, 0.022, 0.0285, 0.05, 0.4, 0], [41, 0.033, 0.019, 0.05, 0.56, 0], [31, 0.043, 0.006, 0.05, 0.72, 0], [20, 0.05, -0.008, 0.05, 0.86, 0],
@@ -269,17 +269,16 @@ const SLEEVE_RINGS: [tilt: number, outerX: number, outerY: number, radius: numbe
 
 function rightSleeve() {
   const dark = new THREE.Color('#0a2630'), tint = new THREE.Color(), last = SLEEVE_RINGS.length - 1;
-  const geometry = surface(SLEEVE_COLUMNS, last, (u, v, out) => {
+  return surface(SLEEVE_COLUMNS, last, (u, v, out) => {
     const row = Math.round(v * last), [tilt, outerX, outerY, radius] = SLEEVE_RINGS[row];
     const lean = THREE.MathUtils.degToRad(tilt), reach = (SLEEVE_RINGS[row || 1][3] - radius * Math.sin(turn(u)));
     out.set(outerX - reach * Math.cos(lean), outerY - reach * Math.sin(lean), -radius * 1.05 * Math.cos(turn(u)));
   }, { color: (_, u, v) => tint.set(SHIRT).lerp(dark, SLEEVE_RINGS[Math.round(v * last)][5]) });
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -0.05, 0), 0.25);
-  return geometry;
 }
 
 function sleeveFollowing(geometry: THREE.BufferGeometry) {
   const position = geometry.getAttribute('position'), normal = geometry.getAttribute('normal');
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -0.05, 0), SLEEVE_REACH_HOWEVER_TURNED);
   const atRest = [Float32Array.from(position.array), Float32Array.from(normal.array)];
   const last = new THREE.Quaternion(), back = new THREE.Quaternion(), still = new THREE.Quaternion(), part = new THREE.Quaternion(), point = new THREE.Vector3();
   return (turned: THREE.Quaternion) => {

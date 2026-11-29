@@ -2,6 +2,7 @@ import { distance, type Point } from '../engine/worldCoords';
 import { turn } from './people';
 import { canStandIn, type Pose, type StoreLayout } from './storeLayout';
 import type { StoreNav } from './storeNav';
+import { advance, headingTo, TURN } from './storeWalk';
 
 export type CustomerKind = 'office' | 'student' | 'granny' | 'worker' | 'parent' | 'tipsy';
 export type CustomerState = 'entering' | 'browsing' | 'queueing' | 'paying' | 'leaving';
@@ -17,16 +18,12 @@ export const WALK_SPEED: Record<CustomerKind, number> = { office: 1.5, student: 
 
 const SHARES: [CustomerKind, number][] = [['office', 30], ['student', 20], ['granny', 15], ['worker', 15], ['parent', 15], ['tipsy', 5]];
 const RUSH_HOURS = [8, 12, 17, 18];
-const STEP = 0.1, TURN = 10, LOOKS = 130, DOOR_CLEAR = 0.8, NEAR = 0.9, ASIDE = 0.28, ASIDE_FOR_HER = 0.45, AHEAD = 0.05;
+const STEP = 0.1, LOOKS = 130, DOOR_CLEAR = 0.8, NEAR = 0.9, ASIDE = 0.28, ASIDE_FOR_HER = 0.45, AHEAD = 0.05;
 
 export function arrivalsPerMinute(hour: number): number {
   const h = Math.floor(hour);
   if (RUSH_HOURS.includes(h)) return 6;
   return h >= 7 && h <= 21 ? 3 : 1;
-}
-
-function headingTo(from: Point, to: Point): number {
-  return Math.atan2(to.x - from.x, from.z - to.z);
 }
 
 type Shopper = { customer: Customer; path: Point[]; timer: number; shelvesLeft: number; browse: number; queue: number; register: number };
@@ -65,7 +62,7 @@ export class StoreCrowd {
     this.arrive(dt, events);
     this.closeUp();
     for (const s of [...this.shoppers]) {
-      this.move(s, dt);
+      advance(s.customer, s.path, WALK_SPEED[s.customer.kind], dt);
       if (!s.path.length) this.stand(s, dt, staffed, events);
     }
   }
@@ -91,23 +88,6 @@ export class StoreCrowd {
       const s = this.shoppers.find(o => o.queue === slot);
       if (s && !this.shoppers.some(o => o.queue === slot - 1) && this.walk(s, queue[slot - 1])) s.queue = slot - 1;
     }
-  }
-
-  private move(s: Shopper, dt: number) {
-    const c = s.customer, ahead = s.path.find(p => distance(c, p) > 0);
-    if (ahead) c.heading = turn(c.heading, headingTo(c, ahead), TURN, dt);
-    let reach = WALK_SPEED[c.kind] * dt;
-    while (s.path.length && reach > 0) {
-      const next = s.path[0], gap = distance(c, next);
-      if (gap <= reach) {
-        c.x = next.x; c.z = next.z;
-        s.path.shift();
-      } else {
-        c.x += (next.x - c.x) * reach / gap; c.z += (next.z - c.z) * reach / gap;
-      }
-      reach -= gap;
-    }
-    c.speed = s.path.length ? WALK_SPEED[c.kind] : 0;
   }
 
   private stand(s: Shopper, dt: number, staffed: (register: number) => boolean, events: CrowdEvent[]) {

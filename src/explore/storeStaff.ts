@@ -2,19 +2,16 @@ import { distance, type Point } from '../engine/worldCoords';
 import { turn } from './people';
 import type { Pose, StoreLayout } from './storeLayout';
 import type { StoreNav } from './storeNav';
+import { advance, TURN } from './storeWalk';
 
 /** `post` is the clerk at the till, `working` a stop at a shelf, `backroom` the manager in the office. */
 export type StaffState = 'post' | 'walking' | 'working' | 'backroom';
 /** `speed` is the walking pace in m/s, 0 while standing. */
 export type StaffMember = { role: 'clerk' | 'manager'; x: number; z: number; heading: number; speed: number; state: StaffState };
 
-const STEP = 0.1, TURN = 10;
+const STEP = 0.1;
 const CLERK_PACE = 1.6, MANAGER_PACE = 1.2;
 const IDLE = 12, RESTOCK = 6, FIRST_OFFICE = 3, OFFICE = 10, ROUND = 3;
-
-function headingTo(from: Point, to: Point): number {
-  return Math.atan2(to.x - from.x, from.z - to.z);
-}
 
 type Walker = { member: StaffMember; pace: number; path: Point[]; to: Pose; timer: number };
 
@@ -92,19 +89,8 @@ export class StoreStaff {
   }
 
   private arrive(w: Walker, dt: number): boolean {
-    const m = w.member, ahead = w.path.find(p => distance(m, p) > 0);
-    if (ahead) m.heading = turn(m.heading, headingTo(m, ahead), TURN, dt);
-    let reach = w.pace * dt;
-    while (w.path.length && reach > 0) {
-      const next = w.path[0], gap = distance(m, next);
-      if (gap <= reach) {
-        m.x = next.x; m.z = next.z;
-        w.path.shift();
-      } else {
-        m.x += (next.x - m.x) * reach / gap; m.z += (next.z - m.z) * reach / gap;
-      }
-      reach -= gap;
-    }
+    const m = w.member;
+    advance(m, w.path, w.pace, dt);
     const there = distance(m, w.to) === 0;
     if (!w.path.length && !there) this.send(w, w.to);
     m.speed = w.path.length ? w.pace : 0;

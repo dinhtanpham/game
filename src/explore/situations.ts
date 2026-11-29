@@ -1,0 +1,193 @@
+/** Who raises a situation: a customer, the manager, the other clerk, or the fryer's timer. */
+export type Who = 'customer' | 'manager' | 'clerk' | 'fryer';
+export type Gesture = 'scan' | 'carry' | 'shoo' | 'eat' | 'shout' | 'flee';
+/**
+ * One button of a card: `label` is the button and `reply` what happens, both Vietnamese. `endure` fills the meter,
+ * `vent` empties it, `stars` are added; `handsOver` is what the customer of an age check leaves with.
+ */
+export type Choice = {
+  label: string; reply: string;
+  endure?: number; vent?: number; stars?: number; gesture?: Gesture;
+  effect?: 'punchOut' | 'freeForAll';
+  handsOver?: 'alcohol' | 'tobacco' | 'tea' | 'candy' | 'nothing';
+};
+/**
+ * Something that happens on her shift: `line` is what the character says, `right` the proper way out and `wrong` one
+ * or two ways to misbehave. `kind` is the `CustomerKind` that raises it, any customer when absent; `when` keeps it for
+ * a late arrival or for closing time; `ageCheck` rows come up at the till's age button, `minor` when the customer is under 20.
+ */
+export type Situation = {
+  id: number; who: Who; kind?: string; at?: 'till' | 'shelf'; when?: 'late' | 'closing';
+  ageCheck?: boolean; minor?: boolean; line: string; right: Choice; wrong: Choice[];
+};
+
+/** The eighteen situations of a shift. No choice hands alcohol or tobacco to a minor, and none costs her anything. */
+export const SITUATIONS: Situation[] = [
+  {
+    id: 1, who: 'customer', at: 'till',
+    line: 'Nhanh lên cô ơi! Tôi đang vội lắm rồi đây này!',
+    right: { label: 'Xin lỗi, tính thật nhanh', reply: '「すみません！」 Tay quét nhanh như gió. Khách đi luôn, không kịp cả cảm ơn.', endure: 6, gesture: 'scan' },
+    wrong: [
+      { label: 'Quét thật chậm từng món', reply: 'Tít......... tít......... Xoay từng món tìm mã vạch. Khách xem đồng hồ lần thứ chín.', vent: 12, stars: 1, gesture: 'scan' },
+      { label: 'Dựng biển “Quầy tạm nghỉ”', reply: 'Cạch! Biển “Quầy tạm nghỉ” dựng ngay trước mũi khách. Vội thì... chịu khó đợi nhé.', vent: 18, stars: 2 },
+    ],
+  },
+  {
+    id: 2, who: 'customer', at: 'till',
+    line: '(ném xấp tiền cái xoạch lên quầy) Đấy! Tính đi!',
+    right: { label: 'Nhặt lên, cảm ơn', reply: 'Nhặt từng tờ, vuốt cho phẳng, cúi đầu: 「ありがとうございます」. Nhịn, lại nhịn.', endure: 7 },
+    wrong: [
+      { label: 'Thối lại toàn xu 1 yên', reply: '“Một... hai... ba...” Đếm to từng xu 1 yên. Tới xu 437 thì quên, đếm lại từ đầu nhé.', vent: 15, stars: 1 },
+    ],
+  },
+  {
+    id: 3, who: 'customer', at: 'till',
+    line: 'Hộp bento này dở quá, tôi mới ăn có một nửa. Trả lại tiền cho tôi!',
+    right: { label: 'Xin lỗi, hoàn tiền', reply: 'Cúi đầu 「申し訳ございません」, hoàn đủ tiền. Khách cầm luôn nửa hộp còn lại về.', endure: 7 },
+    wrong: [
+      { label: 'Ăn nốt nửa hộp trước mặt khách', reply: '“Để em kiểm tra ạ.” Ăn sạch nửa hộp còn lại. “Ngon mà! Hết đồ để trả rồi ạ.”', vent: 16, stars: 1, gesture: 'eat' },
+    ],
+  },
+  {
+    id: 4, who: 'customer', at: 'shelf',
+    line: 'Sao ở đây không bán takoyaki mới nướng? Tiện lợi gì mà chẳng tiện tí nào!',
+    right: { label: 'Xin lỗi rối rít', reply: '“Xin lỗi quý khách, xin lỗi, xin lỗi ạ...” Cúi đầu bảy lần, khách vẫn cằn nhằn.', endure: 6 },
+    wrong: [
+      { label: 'Chỉ sang 7-Eleven', reply: 'Chỉ tay ra cửa, cười thật tươi: “7-Eleven bên kia đường ạ. Quý khách đi thong thả!”', vent: 12, stars: 1 },
+    ],
+  },
+  {
+    id: 5, who: 'customer', kind: 'tipsy', at: 'shelf',
+    line: 'Ê cô em... hức... tủ bia ở đâu, dắt anh đi xem nào!',
+    right: { label: 'Cười trừ', reply: '“Dạ... tủ bia ở cuối cửa hàng ạ.” Cười méo xệch, lùi dần ba bước. Nhịn.', endure: 8 },
+    wrong: [
+      { label: 'Cầm chổi lùa ra cửa', reply: 'Xoẹt xoẹt! Lùa như lùa lá khô ra tận cửa. “Hức... hôm nay gió to ghê.”', vent: 20, stars: 2, gesture: 'shoo' },
+    ],
+  },
+  {
+    id: 6, who: 'manager',
+    line: 'Kệ onigiri chưa thẳng hàng! Lệch hẳn hai mi-li-mét kia kìa!',
+    right: { label: 'Xếp lại ngay ngắn', reply: 'Căn từng cái onigiri thẳng tắp như duyệt binh. Quản lý gật gù: “Tạm được.”', endure: 6, gesture: 'carry' },
+    wrong: [
+      { label: 'Xếp thành tháp mặt cười', reply: 'Chồng onigiri thành tháp, thêm hai mắt và cái miệng cười toe. Khách xúm lại chụp ảnh.', vent: 14, stars: 1, gesture: 'carry' },
+    ],
+  },
+  {
+    id: 7, who: 'manager', when: 'closing',
+    line: 'Hôm nay em ở lại thêm hai tiếng nhé. Cửa hàng đang thiếu người!',
+    right: { label: '“Dạ vâng...”', reply: '“Dạ vâng...” Quản lý hài lòng đi mất. May mà đồng hồ vẫn cho hết ca lúc 15:00.', endure: 8 },
+    wrong: [
+      { label: '“Không ạ!” rồi bấm thẻ về', reply: '“Không ạ!” Tít! Bấm thẻ cái rụp, vẫy tay chào: 「お疲れ様でした！」', vent: 25, stars: 2, effect: 'punchOut' },
+      { label: 'Đeo tai nghe, giả vờ không nghe', reply: 'Đeo tai nghe, lắc lư theo nhạc. Quản lý nhắc thêm ba lần rồi... bỏ cuộc.', vent: 15, stars: 1 },
+    ],
+  },
+  {
+    id: 8, who: 'manager', when: 'late',
+    line: 'Mấy giờ rồi hả? Ca bắt đầu từ 09:00 cơ mà! Em có biết xem đồng hồ không đấy?',
+    right: { label: 'Cúi đầu xin lỗi', reply: 'Cúi gập người: 「申し訳ございません」. Nghe giảng thêm năm phút về cách xem đồng hồ.', endure: 7 },
+    wrong: [
+      { label: '“Xe đạp em hỏng giỏ”', reply: '“Xe đạp em hỏng giỏ ạ.” Rồi đi thẳng. Quản lý đứng hình: cái giỏ thì liên quan gì?!', vent: 15, stars: 1 },
+    ],
+  },
+  {
+    id: 9, who: 'fryer',
+    line: 'Píp píp píp! Tới giờ chiên mẻ Famichiki mới rồi!',
+    right: { label: 'Chiên đúng lúc vàng giòn', reply: 'Vớt ra đúng lúc vàng ruộm, xếp đầy tủ nóng. Thơm nức mũi mà không được ăn miếng nào.', endure: 6 },
+    wrong: [
+      { label: 'Chiên xong tự ăn hết mẻ', reply: 'Giòn rụm! Một miếng, hai miếng... hết cả mẻ. Tủ nóng trống trơn, bụng thì ấm.', vent: 18, stars: 2, gesture: 'eat' },
+    ],
+  },
+  {
+    id: 10, who: 'clerk',
+    line: 'Sàn bẩn rồi kìa. Cậu lau đi nhé, tớ đang bận... ngắm tủ kem.',
+    right: { label: 'Lau giúp', reply: 'Lau sạch bóng cả cửa hàng. Đồng nghiệp giơ ngón cái rồi... ngắm tủ kem tiếp.', endure: 7 },
+    wrong: [
+      { label: 'Đùn lại', reply: 'Dúi cây lau nhà vào tay đồng nghiệp: “Oẳn tù tì cậu thua rồi nhé!” Đã oẳn lần nào đâu.', vent: 10, stars: 1 },
+      { label: 'Đổ nước, trượt giày khắp cửa hàng', reply: 'Ào! Sàn thành sân băng. Trượt một vòng quanh kệ bánh, xoay hai vòng rồi cúi chào.', vent: 20, stars: 2 },
+    ],
+  },
+  {
+    id: 11, who: 'customer', at: 'till',
+    line: 'Hàng dài tới tận tủ kem rồi! Sao chỉ mở có mỗi một quầy thế hả cô?',
+    right: { label: 'Tính tiền liên tục', reply: 'Tít tít tít tít! Mười hai khách liền một hơi. Tay mỏi nhừ, miệng vẫn 「ありがとうございました」.', endure: 8, gesture: 'scan' },
+    wrong: [
+      { label: 'Cầm micro: “Hôm nay miễn phí!”', reply: '“A lô! Hôm nay tất cả MIỄN PHÍ ạ!” Cả hàng reo lên, ùa hết ra các kệ.', vent: 25, stars: 2, gesture: 'shout', effect: 'freeForAll' },
+    ],
+  },
+  {
+    id: 12, who: 'customer', at: 'shelf',
+    line: '(lật tạp chí sột soạt, đứng đọc chùa cả tiếng rồi) Hê hê... tập này hay ghê...',
+    right: { label: 'Nhắc khéo', reply: '“Quý khách ơi, tạp chí này để bán ạ...” Khách ừ một tiếng rồi lật sang trang mới.', endure: 5 },
+    wrong: [
+      { label: 'Đứng đọc chung, bình luận to', reply: 'Ghé vai đọc cùng: “Ô, hung thủ là ông quản gia kìa!” Khách gập tạp chí, mặt xị xuống.', vent: 12, stars: 1 },
+    ],
+  },
+  {
+    id: 13, who: 'customer', kind: 'grandpa', at: 'till', ageCheck: true,
+    line: 'Tôi tám mươi hai tuổi rồi! Nhìn tôi mà còn bắt bấm nút “Đủ 20 tuổi” à?!',
+    right: { label: 'Xin lỗi, bấm giúp cụ', reply: '“Cháu xin lỗi cụ ạ.” Bấm giúp một cái. Cụ ôm chai sake về, vẫn còn lầm bầm.', endure: 6, handsOver: 'alcohol' },
+    wrong: [
+      { label: '“Trông bác trẻ quá, cho xem giấy tờ”', reply: '“Trông bác trẻ quá, cho cháu xem giấy tờ ạ.” Cụ ngớ ra, rồi vuốt tóc, rút thẻ ra khoe.', vent: 12, stars: 1, handsOver: 'alcohol' },
+      { label: 'Hỏi năm sinh, bấm máy tính thật chậm', reply: '“Năm nay trừ năm sinh của cụ...” Bấm máy tính từng số một. “Ra 82 ạ. Vừa đủ tuổi!”', vent: 15, stars: 1, handsOver: 'alcohol' },
+    ],
+  },
+  {
+    id: 14, who: 'customer', kind: 'granny', at: 'till', ageCheck: true,
+    line: 'Ối, bà mua chai rượu mơ mà bấm nhầm nút “Chưa đủ 20 tuổi”. Máy kêu tít tít kìa cháu!',
+    right: { label: 'Hướng dẫn bà bấm lại', reply: 'Mở khóa máy, chỉ bà bấm nút bên cạnh. “Xong rồi bà ạ.” Bà dúi cho một viên kẹo.', endure: 5, handsOver: 'alcohol' },
+    wrong: [
+      { label: '“Bà gọi phụ huynh tới nhé”', reply: '“Máy bảo bà chưa đủ tuổi, cháu chịu ạ. Bà gọi phụ huynh tới nhé.” Bà cười rung cả vai.', vent: 12, stars: 1, handsOver: 'nothing' },
+    ],
+  },
+  {
+    id: 15, who: 'customer', kind: 'student', at: 'till', ageCheck: true, minor: true,
+    line: '(đồng phục học sinh, râu giả dán lệch, giọng ồm ồm) E hèm. Cho tôi một lon bia.',
+    right: { label: 'Từ chối lịch sự', reply: '“Xin lỗi em, chưa đủ 20 tuổi thì chị không bán được.” Cậu nhóc gãi đầu, tự bóc râu.', endure: 6, handsOver: 'nothing' },
+    wrong: [
+      { label: 'Đưa trà lúa mạch bọc túi giấy', reply: 'Bọc lon trà lúa mạch vào túi giấy, nháy mắt: “Hàng đặc biệt đấy.” Cậu nhóc hí hửng ôm về.', vent: 14, stars: 1, handsOver: 'tea' },
+      { label: 'Cầm micro thông báo', reply: '“A lô, bạn học sinh ở quầy 1 đang mua bia ạ!” Râu giả rơi cái bẹp, cậu nhóc chạy biến.', vent: 18, stars: 2, gesture: 'shout', handsOver: 'nothing' },
+    ],
+  },
+  {
+    id: 16, who: 'customer', kind: 'kid', at: 'till', ageCheck: true, minor: true,
+    line: '(giơ mảnh giấy nhàu) Chị ơi, bố em bảo mua thuốc lá số 57 ạ.',
+    right: { label: 'Từ chối, gửi giấy nhắn cho bố', reply: '“Cái này chị không bán cho em được.” Viết giấy nhắn cho bố, dặn bé cầm thật chắc.', endure: 5, handsOver: 'nothing' },
+    wrong: [
+      { label: 'Đưa kẹo điếu thuốc kèm giấy nhắn', reply: 'Đưa hộp kẹo hình điếu thuốc, kẹp tờ giấy: “Bố tự đi mà mua!” Bé ngậm kẹo, hớn hở về.', vent: 15, stars: 1, handsOver: 'candy' },
+    ],
+  },
+  {
+    id: 17, who: 'customer', kind: 'parent', at: 'till', ageCheck: true,
+    line: 'Hả, hỏi giấy tờ tôi á? Trời ơi, tôi ba mươi lăm rồi đấy! Em hỏi lại lần nữa xem nào!',
+    right: { label: 'Xem giấy tờ, cảm ơn', reply: 'Xem thẻ, gật đầu: “Đủ tuổi rồi ạ, cảm ơn chị.” Chị xách bia về, chân như đi trên mây.', endure: 5, handsOver: 'alcohol' },
+    wrong: [
+      { label: 'Hỏi giấy tờ thêm hai lần nữa', reply: '“Chị cho em xem lại ạ... Lần nữa ạ.” Chị sướng rơn. Cả hàng phía sau thở dài.', vent: 12, stars: 1, handsOver: 'alcohol' },
+    ],
+  },
+  {
+    id: 18, who: 'manager', ageCheck: true,
+    line: 'Hôm nay ai mua rượu bia, thuốc lá cũng phải hỏi tuổi, rõ chưa? À, lấy cho tôi bao số 57.',
+    right: { label: 'Bán cho quản lý', reply: '“Dạ, số 57 đây ạ.” Quản lý cầm bao thuốc đi. Quy định chắc là chừa quản lý ra.', endure: 6, handsOver: 'tobacco' },
+    wrong: [
+      { label: '“Quy định ạ. Cho em xem giấy tờ”', reply: '“Quy định ạ. Cho em xem giấy tờ.” Quản lý vỗ túi: quên ví rồi. “Vậy em không bán được ạ.”', vent: 20, stars: 2, handsOver: 'nothing' },
+    ],
+  },
+];
+
+/** Something she can get up to on shift without anyone asking. */
+export type Mischief = { id: 'snack' | 'nap' | 'mic' | 'walkout'; label: string; reply: string; vent: number; stars: number; gesture?: Gesture };
+
+/** The free mischief of a shift: eating off the shelf, a nap in the back room, the microphone, and walking out. */
+export const MISCHIEF: Mischief[] = [
+  { id: 'snack', label: 'Ăn vụng đồ trên kệ', reply: 'Lấy onigiri trên kệ, khỏi quét mã, khỏi trả tiền. Ăn một cái, bỏ túi một cái.', vent: 10, stars: 1, gesture: 'eat' },
+  { id: 'nap', label: 'Ngủ trên thùng hàng', reply: 'Nằm lên thùng mì ly, kéo tạp dề che mặt. Khò... Nửa tiếng trôi qua êm ru.', vent: 12, stars: 1 },
+  { id: 'mic', label: 'Cầm micro phát thanh', reply: '“A lô a lô! Hôm nay cửa hàng có... cô nhân viên dễ thương nhất Kadoma ạ!”', vent: 15, stars: 2, gesture: 'shout' },
+  { id: 'walkout', label: 'Bỏ ra ngoài giữa ca', reply: 'Thẻ vẫn bấm, người thì ra phố hóng gió. Lương vẫn chạy đều nhé.', vent: 10, stars: 1 },
+];
+
+/** The card when the manager catches her: `meek` clears the stars, `talkBack` keeps two and buys a head start. */
+export const CAUGHT: { line: string; meek: Choice; talkBack: Choice } = {
+  line: 'Bắt được rồi nhé! Em vừa bày trò gì thế hả?!',
+  meek: { label: 'Dạ...', reply: '“Dạ... em xin lỗi ạ.” Quản lý mắng thêm một tràng rồi cho qua. Sao bay sạch.', endure: 5 },
+  talkBack: { label: 'Cãi lại', reply: '“Tại quản lý xếp ca kỳ quá chứ ạ!” Quản lý há hốc mồm ba giây. Chạy thôi!', vent: 15, gesture: 'flee' },
+};

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { ARM_HANG, buildBody, HAND } from './playerBody';
+import { ARM_HANG, BALL_OF_FOOT, buildBody, HAND, KNEE_TO_SOLE } from './playerBody';
 import { buildHead } from './playerHead';
 import { HEAD_HEIGHT, HEIGHT, RIG, SOLE } from './playerProportions';
 import type { PlayerMaterials } from './playerShapes';
@@ -85,7 +85,18 @@ test('the grip point at the end of the forearm lies in the middle of her palm', 
     for (const from of [-side, side]) {
       const skin = firstFacingSurface(arm.fore, [from * 0.2, grip, 0.002], [-from, 0, 0]);
       assert.ok(skin && 0.2 - skin.distance > 0.008 && 0.2 - skin.distance < 0.02, `the grip point lies ${skin ? 0.2 - skin.distance : 'outside'} under her skin`);
+      if (from === -side) assert.ok(Math.abs(0.2 - skin.distance - HAND.palm) < 0.0015, `the skin of her palm is ${0.2 - skin.distance} from the forearm's axis`);
     }
+  });
+});
+
+test('the ball of her foot lies on the sole, between the middle of the shoe and the toe', () => {
+  legs.forEach((leg, i) => {
+    const side = i ? 1 : -1, { min, max } = new THREE.Box3().setFromObject(leg.shin.children[0]);
+    const sole = firstFacingSurface(leg.shin, [side * BALL_OF_FOOT.out, -1, -BALL_OF_FOOT.ahead], [0, 1, 0]);
+    assert.ok(sole && Math.abs(sole.point.y + KNEE_TO_SOLE) < 0.003, `her sole is at ${sole?.point.y} under the ball`);
+    const fromToe = (-BALL_OF_FOOT.ahead - min.z) / 0.26;
+    assert.ok(Math.abs(min.y + KNEE_TO_SOLE) < 0.001 && max.z < 0.1 && fromToe > 0.25 && fromToe < 0.38, `the ball lies ${fromToe} of a 26 cm shoe from its toe`);
   });
 });
 

@@ -7,11 +7,17 @@ import {
 
 /** The height at which her chest turns on her hips, and the turn about z that lets an arm hang clear of her side. */
 export const WAIST = 1.04, ARM_HANG = 0.11;
-/** Where her palm lies below the elbow, from the crease of the wrist to the knuckles; what she holds, she holds midway. */
-export const HAND = { wrist: -RIG.forearm + 0.0455, knuckles: -RIG.forearm - 0.0455 };
+/**
+ * Where her palm lies below the elbow, from the crease of the wrist to the knuckles, and how far its skin is from the
+ * forearm's axis on the side that faces her thigh; what she holds, she holds midway.
+ */
+export const HAND = { wrist: -RIG.forearm + 0.0455, knuckles: -RIG.forearm - 0.0455, palm: 0.0155 };
+/** How far below the knee the underside of her sole lies; the foot inside the shoe ends RIG.shin below the knee. */
+export const KNEE_TO_SOLE = RIG.hip[1] - RIG.thigh - SOLE;
+/** Where the ball of her foot lies from the shin's axis: `ahead` of it and `out` from it. */
+export const BALL_OF_FOOT = { ahead: 0.115, out: 0.017 };
 
 const SHIRT = '#1a4856', SHIRT_DARK = '#0f3441', TROUSERS = '#1a1a1d', SEAM = '#27272b', CREAM = '#d9ceb9', SUEDE = '#c6b698', GUM = '#b06f3b';
-const KNEE_TO_SOLE = RIG.hip[1] - RIG.thigh - SOLE;
 
 function ovalRingPoint(angle: number, y: number, w: number, f: number, b: number, n: number, out: THREE.Vector3) {
   const s = Math.sin(angle), c = Math.cos(angle), d = (f + b) / 2;

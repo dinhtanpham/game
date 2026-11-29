@@ -106,6 +106,7 @@ async function explore() {
 
   const player = new PlayerModel(scene);
   const sound = new SoundManager();
+  for (const gesture of ['pointerdown', 'keydown']) window.addEventListener(gesture, () => sound.unlock(), { once: true });
   const interior = new InteriorScene(scene, { software, chime: () => sound.chime() });
   const wallet = createWallet();
   hud.setWallet(wallet);

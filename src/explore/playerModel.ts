@@ -280,6 +280,10 @@ export class PlayerModel {
     scene.add(this.root, this.shadow);
   }
 
+  get visible() {
+    return this.root.visible;
+  }
+
   set visible(value: boolean) {
     this.root.visible = value;
     this.shadow.visible = value;

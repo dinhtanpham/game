@@ -12,6 +12,7 @@ export type StoreLifeOptions = { software?: boolean; chime?: () => void; random?
 
 const CHIME_GAP = 8, BUBBLE_TIME = 2, BUBBLE_HEIGHT = 2.1, BUBBLE_WIDTH = 1.7, AT_TILL = 1.6;
 const WELCOME = 'いらっしゃいませ！', THANKS = 'ありがとうございました！';
+const KID_SCALE = 0.62;
 
 /** Two outfits per kind of customer, as [top, trousers, shoes, unused, hair, build]. */
 const LOOKS: Record<CustomerKind, string[][]> = {
@@ -21,6 +22,8 @@ const LOOKS: Record<CustomerKind, string[][]> = {
   worker: [['#c8b58c', '#b8a47a', '#3c3630', '', '#231f1e', 'broad'], ['#bfae8a', '#a8966f', '#4a4038', '', '#2c2623', 'broad']],
   parent: [['#f2c94c', '#5d6b7a', '#e4dac5', '', '#3b2c25'], ['#8fd0e0', '#4d4a52', '#d9d1b9', '', '#2e2522']],
   tipsy: [['#8a8d92', '#8a8d92', '#2a2422', '', '#2b2726', 'broad'], ['#777b82', '#777b82', '#33291f', '', '#4a4744', 'broad']],
+  grandpa: [['#8b6f4e', '#5b5750', '#4a4038', '', '#c9c6c2', 'broad'], ['#6f7f63', '#4f4a44', '#3c3630', '', '#d4d1cc', 'broad']],
+  kid: [['#f2542d', '#2f5fa8', '#f3f1ea', '', '#2a211e'], ['#ffd23f', '#2f8f6b', '#e9e4d8', '', '#1c1a1b']],
 };
 
 function customerFigure({ kind, seed }: Customer): Person {
@@ -32,6 +35,8 @@ function customerFigure({ kind, seed }: Customer): Person {
     person.accessory('#c8322c', [0.012, 1.355, -0.118], [0.045, 0.035, 0.02]);
     person.accessory('#c8322c', [0.03, 1.28, -0.116], [0.045, 0.13, 0.02]);
     person.accessory('#c8322c', [0.054, 1.17, -0.11], [0.045, 0.12, 0.02]);
+  } else if (kind === 'kid') {
+    person.root.scale.multiplyScalar(KID_SCALE);
   }
   return person;
 }

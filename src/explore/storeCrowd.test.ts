@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distance, type Point } from '../engine/worldCoords';
 import { FAMILYMART_FURUKAWA } from './familyMartLayout';
-import { arrivalsPerMinute, StoreCrowd, type CrowdEvent } from './storeCrowd';
+import { arrivalsPerMinute, StoreCrowd, WALK_SPEED, type CrowdEvent } from './storeCrowd';
 import { canStandIn } from './storeLayout';
 import { StoreNav } from './storeNav';
 import { seededRandom } from './surfaces';
@@ -159,4 +159,250 @@ test('people in the queue face the one ahead, and the first faces the till', () 
   assert.equal(standingIn(0), second, 'the second customer has moved up');
   faces(0, L.registers[0].customer);
   faces(1, L.queue[0]);
+});
+
+const firstTill = (register: number) => register === 0;
+
+/** Runs `c` until a customer stands paying at the first till, and gives that customer. */
+function payingAtTill(c: StoreCrowd) {
+  const till = L.registers[0].customer;
+  for (let t = 0; t < 120; t += 0.05) {
+    run(c, 0.05, 0.05, null, firstTill);
+    const paying = c.customers.find(p => p.state === 'paying' && p.speed === 0 && distance(p, till) === 0);
+    if (paying) return paying;
+  }
+  assert.fail('nobody came to pay within 120 s');
+}
+
+const eventsOf = (events: CrowdEvent[], id: number) => events.filter(e => e.customer.id === id).map(e => e.type);
+
+/** Runs `c` until a customer comes in at the door, and gives that customer. */
+function firstIn(c: StoreCrowd) {
+  for (let t = 0; t < 60; t += 0.05) {
+    const entered = run(c, 0.05, 0.05, null, firstTill).find(e => e.type === 'entered');
+    if (entered) return entered.customer;
+  }
+  assert.fail('nobody came in within 60 s');
+}
+
+test('grandpas walk slowly and children quickly', () => {
+  assert.equal(WALK_SPEED.grandpa, 0.8);
+  assert.equal(WALK_SPEED.kid, 1.3);
+});
+
+test('an invited kid is the next customer to come in, and only that one', () => {
+  const c = crowd(); c.invite('kid');
+  const entered = run(c, 120, 0.05, null, () => true).filter(e => e.type === 'entered');
+  assert.ok(entered.length >= 3, `entered ${entered.length}`);
+  assert.deepEqual(entered.map(e => e.customer.kind === 'kid'), entered.map((_, i) => i === 0));
+});
+
+test('only the last invitation is kept', () => {
+  const c = crowd(); c.invite('kid'); c.invite('tipsy');
+  const entered = run(c, 120, 0.05, null, () => true).filter(e => e.type === 'entered');
+  assert.equal(entered[0].customer.kind, 'tipsy');
+  assert.ok(entered.every(e => e.customer.kind !== 'kid'));
+});
+
+test('without an invitation no kid ever comes in, and grandpas do', () => {
+  const c = crowd(); c.hour = 12; c.seed(8);
+  const kinds = new Set(c.customers.map(p => p.kind));
+  for (const e of run(c, 600, 0.05, null, () => true)) kinds.add(e.customer.kind);
+  assert.ok(!kinds.has('kid'));
+  assert.ok(kinds.has('grandpa'));
+});
+
+test('a customer held at the till stays there paying, and pays and leaves once released', () => {
+  const c = crowd(), p = payingAtTill(c), at = { x: p.x, z: p.z };
+  c.hold(p.id);
+  const held = run(c, 60, 0.05, null, firstTill);
+  assert.ok(c.customers.includes(p));
+  assert.equal(p.state, 'paying');
+  assert.deepEqual({ x: p.x, z: p.z }, at);
+  assert.equal(p.speed, 0);
+  assert.deepEqual(eventsOf(held, p.id), []);
+  c.release(p.id);
+  assert.deepEqual(eventsOf(run(c, 30, 0.05, null, firstTill), p.id), ['paid', 'left']);
+});
+
+test('while a customer is held at the first till the queue behind waits, and nobody walks through that spot', () => {
+  const c = crowd(); c.hour = 12; c.seed(6);
+  const p = payingAtTill(c);
+  c.hold(p.id);
+  for (let i = 0; i < 1200; i++) {
+    const events = run(c, 0.05, 0.05, null, firstTill);
+    assert.ok(events.every(e => e.type !== 'paid'));
+    for (const other of c.customers) {
+      if (other === p) continue;
+      assert.notEqual(other.state, 'paying', `customer ${other.id} went to pay`);
+      assert.ok(distance(other, p) >= 0.6, `customer ${other.id} is ${distance(other, p)} m from the held one`);
+    }
+  }
+  const waiting = c.customers.filter(o => o.state === 'queueing' && o.speed === 0);
+  assert.ok(waiting.length >= 2, `${waiting.length} wait in the queue`);
+  assert.ok(waiting.some(o => distance(o, L.queue[0]) === 0));
+  c.release(p.id);
+  const after = run(c, 30, 0.05, null, firstTill);
+  assert.ok(after.some(e => e.type === 'paid' && e.customer !== p), 'the queue moves again');
+});
+
+test('a customer held in the queue or at a shelf keeps its place to itself, and shops on once released', () => {
+  for (const state of ['queueing', 'browsing'] as const) {
+    const c = crowd(); c.hour = 12; c.seed(6);
+    run(c, 40, 0.05, null, () => false);
+    const p = c.customers.find(o => o.state === state && o.speed === 0 && (state === 'browsing' || distance(o, L.queue[1]) === 0));
+    assert.ok(p, `nobody stands ${state}`);
+    const at = { x: p.x, z: p.z };
+    c.hold(p.id);
+    for (let i = 0; i < 1200; i++) {
+      run(c, 0.05, 0.05, null, firstTill);
+      assert.equal(p.state, state);
+      assert.deepEqual({ x: p.x, z: p.z }, at);
+      for (const other of c.customers) {
+        if (other !== p && other.speed === 0) assert.ok(distance(other, p) >= 0.6, `customer ${other.id} stands ${distance(other, p)} m from the held one`);
+      }
+    }
+    c.release(p.id);
+    assert.deepEqual(eventsOf(run(c, 120, 0.05, null, firstTill), p.id), ['paid', 'left'], `held ${state}`);
+  }
+});
+
+test('a held customer who is sent out leaves without paying', () => {
+  const c = crowd(), p = payingAtTill(c);
+  c.hold(p.id);
+  run(c, 5, 0.05, null, firstTill);
+  c.sendOut(p.id);
+  assert.equal(p.state, 'leaving');
+  const events = run(c, 30, 0.05, null, firstTill);
+  assert.deepEqual(eventsOf(events, p.id), ['left']);
+  assert.ok(!c.customers.includes(p));
+  assert.ok(run(c, 120, 0.05, null, firstTill).some(e => e.type === 'paid'), 'the till serves the next one');
+});
+
+test('customers sent out leave from whatever they were doing', () => {
+  for (const seed of [3, 7, 11]) {
+    const c = new StoreCrowd(L, new StoreNav(L), seededRandom(seed)); c.hour = 12; c.seed(6);
+    run(c, 25 + seed, 0.05, null, firstTill);
+    const sent = c.customers.map(p => ({ id: p.id, state: p.state }));
+    assert.ok(new Set(sent.map(s => s.state)).size >= 3, `seed ${seed} has customers ${sent.map(s => s.state).join(', ')}`);
+    for (const { id } of sent) c.sendOut(id);
+    const events = run(c, 40, 0.05, null, firstTill);
+    for (const { id, state } of sent) assert.deepEqual(eventsOf(events, id), ['left'], `seed ${seed}: customer ${id}, who was ${state}`);
+  }
+});
+
+test('sending out the head of the queue lets the next one move up at once', () => {
+  const c = crowd(); c.hour = 12; c.seed(6);
+  run(c, 40, 0.05, null, () => false);
+  const standingIn = (slot: number) => c.customers.find(p => p.state === 'queueing' && p.speed === 0 && distance(p, L.queue[slot]) === 0);
+  const head = standingIn(0), second = standingIn(1);
+  assert.ok(head && second, 'two customers stand in the queue');
+  c.sendOut(head.id);
+  run(c, 2, 0.05, null, () => false);
+  assert.ok(c.customers.includes(head), 'the one sent out is still on the way to the door');
+  assert.equal(standingIn(0), second);
+});
+
+test('a walking customer who is held stops, and walks on once released', () => {
+  const c = crowd(), walker = firstIn(c);
+  run(c, 0.5, 0.05, null, firstTill);
+  assert.ok(walker.speed > 0);
+  c.hold(walker.id);
+  assert.equal(walker.speed, 0);
+  const at = { x: walker.x, z: walker.z };
+  run(c, 10, 0.05, null, firstTill);
+  assert.deepEqual({ x: walker.x, z: walker.z, speed: walker.speed, state: walker.state }, { ...at, speed: 0, state: 'entering' });
+  c.release(walker.id);
+  run(c, 0.05, 0.05, null, firstTill);
+  assert.ok(walker.speed > 0 && distance(walker, at) > 0);
+});
+
+/** A nav that finds no way while `lost`, and remembers what it was asked. */
+class FlakyNav extends StoreNav {
+  lost = false;
+  readonly asked: { who: Point; from: Point; path: Point[] | null }[] = [];
+
+  override path(from: Point, to: Point): Point[] | null {
+    const path = this.lost ? null : super.path(from, to);
+    this.asked.push({ who: from, from: { x: from.x, z: from.z }, path: path && [...path] });
+    return path;
+  }
+}
+
+test('a customer sent out where no way to the door is found turns back at the next waypoint and leaves by the door', () => {
+  const nav = new FlakyNav(L), c = new StoreCrowd(L, nav, seededRandom(7)), walker = firstIn(c);
+  const way = nav.asked.at(-1)!.path!, shelf = way.at(-1)!;
+  run(c, 1, 0.05, null, firstTill);
+  assert.ok(walker.speed > 0 && !way.some(p => distance(walker, p) === 0), 'the customer is between two waypoints on the way to a shelf');
+
+  nav.lost = true;
+  c.sendOut(walker.id);
+  nav.lost = false;
+  assert.equal(walker.state, 'leaving');
+
+  const left = run(c, 30, 0.05, null, firstTill).filter(e => e.customer === walker);
+  assert.deepEqual(left.map(e => e.type), ['left']);
+  assert.equal(distance(walker, L.door), 0);
+  const back = nav.asked.find(a => a.who === walker && a.path)!;
+  assert.ok(way.some(p => p !== shelf && p.x === back.from.x && p.z === back.from.z), 'the way out was found at a waypoint before the shelf');
+});
+
+test('scattering sends everyone in line back to a shelf, and they all pay and leave later', () => {
+  const c = crowd(); c.hour = 12; c.seed(8);
+  const inLine = () => c.customers.filter(p => p.state === 'queueing' || p.state === 'paying');
+  for (let t = 0; t < 120 && inLine().length < 4; t += 0.05) run(c, 0.05, 0.05, null, firstTill);
+  const scattered = inLine();
+  assert.ok(scattered.length >= 4, `${scattered.length} in line`);
+  c.scatter();
+  run(c, 0.05, 0.05, null, firstTill);
+  assert.deepEqual(scattered.map(p => p.state), scattered.map(() => 'browsing'));
+  const events = run(c, 300, 0.05, null, firstTill);
+  for (const p of scattered) assert.deepEqual(eventsOf(events, p.id), ['paid', 'left'], `customer ${p.id}`);
+});
+
+test('a held customer scatters only when released', () => {
+  const c = crowd(), p = payingAtTill(c), at = { x: p.x, z: p.z };
+  c.hold(p.id);
+  c.scatter();
+  run(c, 5, 0.05, null, firstTill);
+  assert.equal(p.state, 'paying');
+  assert.deepEqual({ x: p.x, z: p.z }, at);
+  c.release(p.id);
+  run(c, 0.05, 0.05, null, firstTill);
+  assert.equal(p.state, 'browsing');
+  assert.deepEqual(eventsOf(run(c, 300, 0.05, null, firstTill), p.id), ['paid', 'left']);
+});
+
+test('while the shop is frozen nobody moves or comes in, and afterwards it runs on', () => {
+  const c = crowd(); c.hour = 12; c.seed(5);
+  run(c, 20, 0.05, null, firstTill);
+  assert.ok(c.customers.some(p => p.speed > 0), 'somebody is walking');
+  const before = c.customers.map(p => ({ id: p.id, x: p.x, z: p.z, state: p.state }));
+  c.freeze(5);
+  for (let i = 0; i < 98; i++) {
+    assert.deepEqual(run(c, 0.05, 0.05, null, firstTill), []);
+    assert.deepEqual(c.customers.map(p => ({ id: p.id, x: p.x, z: p.z, state: p.state })), before);
+    assert.ok(c.customers.every(p => p.speed === 0));
+  }
+  const after = run(c, 120, 0.05, null, firstTill);
+  for (const type of ['entered', 'paid', 'left']) assert.ok(after.some(e => e.type === type), `nobody ${type} after the freeze`);
+});
+
+test('arrivals wait out a freeze', () => {
+  const c = crowd(); c.hour = 12;
+  c.freeze(60);
+  assert.deepEqual(run(c, 59, 0.05, null, () => true), []);
+  assert.equal(c.customers.length, 0);
+  assert.ok(run(c, 30, 0.05, null, () => true).some(e => e.type === 'entered'));
+});
+
+test('holding, releasing or sending out a customer who is not there does nothing', () => {
+  const plain = crowd(), poked = crowd();
+  for (const c of [plain, poked]) { c.seed(4); run(c, 30, 0.05, null, firstTill); }
+  poked.hold(999); poked.sendOut(998); poked.release(997);
+  for (let i = 0; i < 1200; i++) {
+    const events = run(plain, 0.05, 0.05, null, firstTill);
+    assert.deepEqual(run(poked, 0.05, 0.05, null, firstTill), events);
+    assert.deepEqual(poked.customers, plain.customers);
+  }
 });

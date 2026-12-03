@@ -52,7 +52,8 @@ export class StoreStaff {
 
   /** Whether someone is behind `register` to take payment. */
   staffed(register: number): boolean {
-    return this.tended.has(register) || (register === 0 && this.clerk.state === 'post');
+    const cashiers = this.layout.crew?.tills ?? 1;
+    return this.tended.has(register) || (register > 0 && register < cashiers) || (register === 0 && this.clerk.state === 'post');
   }
 
   /** Tells whether she herself stands behind `register`, which is then staffed. */

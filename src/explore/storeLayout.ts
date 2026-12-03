@@ -1,4 +1,5 @@
 import { distance, type Point } from '../engine/worldCoords';
+import type { CustomerKind } from './storeCrowd';
 
 export type Face = '+x' | '-x' | '+z' | '-z';
 export type FixtureKind =
@@ -31,6 +32,12 @@ export type StoreLayout = {
   maxCustomers: number;
   /** Where she can misbehave while she works: the shelf to eat from, the crates to nap on, the microphone. */
   spots?: { snack: Point; nap: Point; mic: Point };
+  /** Who works here besides the clerk and the manager: cashiers on the tills from 1 up to `tills - 1`, and `extra` people at their posts. */
+  crew?: { tills?: number; extra?: { look: 'pharmacist'; at: Pose }[] };
+  /** Where she stands to shop, when the place beside the first till is in the way. */
+  shop?: Point;
+  /** The shares of each kind of customer, in place of the usual ones for any kind it names. */
+  mix?: Partial<Record<CustomerKind, number>>;
 };
 
 export const WALL_MARGIN = 0.18, BODY = 0.34;

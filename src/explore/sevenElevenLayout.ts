@@ -100,4 +100,5 @@ export const SEVEN_ELEVEN_LAYOUT: StoreLayout = {
   ],
   restock: [{ x: 1.95, z: -0.5, heading: WEST }, { x: -1.95, z: -0.05, heading: EAST }, { x: 0.4, z: -1.75, heading: NORTH }],
   maxCustomers: 5,
+  mix: { office: 20, student: 15, worker: 28, tipsy: 12, granny: 8, grandpa: 10, parent: 7 },
 };

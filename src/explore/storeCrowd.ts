@@ -235,12 +235,13 @@ export class StoreCrowd {
   }
 
   private kind(): CustomerKind {
-    let pick = this.random() * 100;
-    for (const [kind, share] of SHARES) {
+    const { mix } = this.layout, shares = SHARES.map(([kind, share]): [CustomerKind, number] => [kind, mix?.[kind] ?? share]);
+    let pick = this.random() * shares.reduce((sum, [, share]) => sum + share, 0);
+    for (const [kind, share] of shares) {
       if (pick < share) return kind;
       pick -= share;
     }
-    return SHARES[0][0];
+    return shares.find(([, share]) => share > 0)?.[0] ?? SHARES[0][0];
   }
 
   private lookTime(): number {

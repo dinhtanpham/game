@@ -118,4 +118,6 @@ export const SUGI_LAYOUT: StoreLayout = {
     { x: 1.45, z: -0.8, heading: WEST },
   ],
   maxCustomers: 7,
+  crew: { extra: [{ look: 'pharmacist', at: { x: 5.9, z: -4.0, heading: SOUTH } }] },
+  mix: { office: 14, student: 14, granny: 25, grandpa: 12, worker: 6, parent: 26, tipsy: 3 },
 };

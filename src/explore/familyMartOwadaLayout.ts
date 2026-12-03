@@ -91,4 +91,5 @@ export const FAMILYMART_OWADA: StoreLayout = {
   ],
   restock: [{ x: 0.1, z: -0.8, heading: SOUTH }, { x: -2.7, z: -0.8, heading: SOUTH }, { x: 4.35, z: 1.55, heading: EAST }],
   maxCustomers: 7,
+  mix: { office: 40, student: 28, granny: 8, grandpa: 6, worker: 8, parent: 7, tipsy: 3 },
 };

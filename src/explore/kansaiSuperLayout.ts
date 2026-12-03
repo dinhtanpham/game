@@ -142,4 +142,6 @@ export const KANSAI_SUPER_LAYOUT: StoreLayout = {
     { x: -5.45, z: -4.4, heading: EAST }, { x: 5.05, z: -3.6, heading: WEST },
   ],
   maxCustomers: 14,
+  crew: { tills: 4 },
+  mix: { office: 12, student: 6, granny: 22, grandpa: 14, worker: 8, parent: 30, tipsy: 2, kid: 6 },
 };

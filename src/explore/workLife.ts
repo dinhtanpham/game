@@ -8,7 +8,7 @@ import { ShiftDirector, type Raised } from './shiftDirector';
 import { CAUGHT, MISCHIEF, type Choice, type Gesture, type Mischief, type Who } from './situations';
 import type { StoreCrowd } from './storeCrowd';
 import type { StoreLayout } from './storeLayout';
-import type { StoreStaff } from './storeStaff';
+import { CHASE_STARS, type StoreStaff } from './storeStaff';
 
 export type SpotId = 'exit' | 'shop' | 'rest' | 'clock' | 'nap' | 'mic' | 'snack';
 /** What her life tells the game to show: `pick` of a `choice` applies the choice at `index` of `labels`, once, and gives what follows. */
@@ -22,7 +22,7 @@ export type LifeEvent =
 /** The work store as it is built each time she walks in. */
 export type WorkStore = { layout: StoreLayout; crowd: StoreCrowd; staff: StoreStaff };
 
-const CHASE_STARS = 3, TALK_BACK_STARS = 2, HEAD_START = 3, BURST_STILL = 2, TILL_REACH = 1, NAP = 30, JUST_IN = 2;
+const TALK_BACK_STARS = 2, HEAD_START = 3, BURST_STILL = 2, TILL_REACH = 1, NAP = 30, JUST_IN = 2;
 
 const WHO: Record<Who, { title: string; name: string }> = {
   customer: { title: 'Khách hàng', name: 'khách' },
@@ -53,6 +53,9 @@ export class WorkLife {
   private today: number;
   private walkedOut = false;
   private cornered = false;
+  /** Counts the catches, so that the card of an earlier one stays dead. */
+  private catches = 0;
+  private told: number[];
 
   /** A `save` puts the clock, the shift, the meter and `wallet` back as they were; the stars are not kept. */
   constructor(private wallet: WalletState, save: Save | null, private random: () => number) {
@@ -60,6 +63,7 @@ export class WorkLife {
     this.shift = new Shift(save?.shift);
     this.mood = new Mood(save?.mood);
     this.used = [...save?.used ?? []];
+    this.told = save && save.shift.day === save.clock.day ? [...save.told ?? []] : [];
     this.today = save ? save.shift.day : this.clock.day;
     if (!save) return;
     wallet.yen = save.yen;
@@ -100,6 +104,7 @@ export class WorkLife {
       this.hear(this.shift.update({ day: this.clock.day, minute: 0 }), events);
       this.mood.newDay();
       this.today = this.clock.day;
+      this.told = [];
     }
     this.hear(this.shift.update(this.clock), events);
     const store = this.store;
@@ -146,7 +151,8 @@ export class WorkLife {
   /** A chaser reached her, in the store or on the street: she answers meekly, or talks back and gets a head start. */
   caught(): LifeEvent[] {
     this.cornered = true;
-    return [this.card(WHO.manager.title, CAUGHT.line, [CAUGHT.meek, CAUGHT.talkBack], () => this.cornered, choice => {
+    const catchId = ++this.catches;
+    return [this.card(WHO.manager.title, CAUGHT.line, [CAUGHT.meek, CAUGHT.talkBack], () => this.cornered && this.catches === catchId, choice => {
       this.cornered = false;
       const events = this.act(choice);
       if (choice === CAUGHT.meek) this.wanted.clear();
@@ -187,6 +193,7 @@ export class WorkLife {
     return {
       v: 1, clock: this.clock.state(), shift: this.shift.state(), mood: this.mood.state(),
       yen: this.wallet.yen, items: { ...this.wallet.items }, used: this.director ? this.director.used : [...this.used],
+      ...(this.toldToday().length ? { told: this.toldToday() } : {}),
     };
   }
 
@@ -201,7 +208,7 @@ export class WorkLife {
 
   /** Runs the one director of this shift, made the first time she is in the store while working. */
   private direct(dt: number, store: WorkStore, events: LifeEvent[]) {
-    this.director ??= new ShiftDirector(store.layout, store.crowd, store.staff, this.random, this.used);
+    this.director ??= new ShiftDirector(store.layout, store.crowd, store.staff, this.random, this.used, this.told);
     for (const e of this.director.update(dt, { minute: this.clock.minute, late: this.shift.late })) {
       const who = WHO[e.raised.situation.who];
       if (e.type === 'raised') events.push(toast(`${who.title} đang gọi kìa!`));
@@ -210,6 +217,11 @@ export class WorkLife {
         events.push(toast(`Lờ ${who.name} luôn, coi như không nghe thấy gì.`), ...this.vent(MOOD.ignored));
       }
     }
+  }
+
+  /** The ids of the late and closing rows already told this shift. */
+  private toldToday(): number[] {
+    return this.director ? this.director.told : this.told;
   }
 
   private near(player: Point): Raised | null {
@@ -241,6 +253,7 @@ export class WorkLife {
       this.used = this.director.used;
       this.director = null;
     }
+    this.told = [];
     this.walkedOut = false;
     return [{ type: 'slip', slip, lightDays: this.mood.lightDays }];
   }

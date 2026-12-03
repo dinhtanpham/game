@@ -283,6 +283,8 @@ test('a save whose rows used are not a list of whole numbers is no save', () => 
     'fractional id': (s) => { s.used = [3, 4.5]; },
     'id as text': (s) => { s.used = [3, '4']; },
     'id null': (s) => { s.used = [null]; },
+    'told as number': (s) => { s.told = 20; },
+    'told id as text': (s) => { s.told = ['20']; },
   };
   for (const [name, spoil] of Object.entries(spoils)) assert.equal(spoilt(spoil), null, name);
 });

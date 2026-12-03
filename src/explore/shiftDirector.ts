@@ -24,22 +24,28 @@ export class ShiftDirector {
   private current: Raised | null = null;
   private wait = FIRST;
   private spent = new Set<number>();
-  private told = new Set<number>();
+  private toldRows = new Set<number>();
   private called: { after: number; guest: number | null } | null = null;
   private rows: Situation[];
 
   /** `used` are the ids of the situations of earlier shifts that are not to come again yet. */
   constructor(
     private layout: StoreLayout, private crowd: StoreCrowd, private staff: StoreStaff, private random: () => number,
-    used: Iterable<number> = [],
+    used: Iterable<number> = [], told: Iterable<number> = [],
   ) {
     this.rows = ANYTIME.filter(s => s.who !== 'fryer' || layout.registers.length > 1);
     for (const id of used) if (ANYTIME.some(s => s.id === id)) this.spent.add(id);
+    for (const id of told) if (SITUATIONS.some(s => s.id === id && s.when)) this.toldRows.add(id);
   }
 
   /** The ids of the situations used so far, to hand to the director of the next shift; those kept for a late arrival or closing time are not among them. */
   get used(): number[] {
     return [...this.spent];
+  }
+
+  /** The ids of the rows for a late arrival or closing time already told this shift. */
+  get told(): number[] {
+    return [...this.toldRows];
   }
 
   get raised(): Raised | null {
@@ -106,7 +112,7 @@ export class ShiftDirector {
   }
 
   private choose(now: { minute: number; late: boolean }): Raised | null {
-    const fresh = (when: Situation['when']) => SITUATIONS.find(s => s.when === when && !this.told.has(s.id));
+    const fresh = (when: Situation['when']) => SITUATIONS.find(s => s.when === when && !this.toldRows.has(s.id));
     const due = (now.late ? fresh('late') : undefined) ?? (now.minute >= SHIFT.closing ? fresh('closing') : undefined);
     const first = due && this.raise(due);
     if (first) return first;
@@ -131,7 +137,7 @@ export class ShiftDirector {
     const found = this.character(s);
     if (!found) return null;
     if (found.customer !== undefined) this.crowd.hold(found.customer);
-    (s.when ? this.told : this.spent).add(s.id);
+    (s.when ? this.toldRows : this.spent).add(s.id);
     return this.current = { situation: s, ...found, age: 0 };
   }
 

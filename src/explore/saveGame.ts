@@ -4,8 +4,8 @@ import type { ShiftState } from './shift';
 
 export const SAVE_KEY = 'kadoma-life-v1';
 
-/** What is remembered between visits: the clock, the shift, the mood, the wallet and, in `used`, the ids of the situations not to come again yet. */
-export type Save = { v: 1; clock: ClockState; shift: ShiftState; mood: MoodState; yen: number; items: Record<string, number>; used?: number[] };
+/** What is remembered between visits: the clock, the shift, the mood, the wallet, in `used` the ids of the situations not to come again yet and in `told` those of the late and closing rows already told this shift. */
+export type Save = { v: 1; clock: ClockState; shift: ShiftState; mood: MoodState; yen: number; items: Record<string, number>; used?: number[]; told?: number[] };
 /** The part of `localStorage` the save needs. */
 export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -60,8 +60,9 @@ export function loadSave(store: Store): Save | null {
     const clock = clockOf(data.clock), mood = moodOf(data.mood), items = itemsOf(data.items);
     const shift = clock && shiftOf(data.shift, clock.day);
     const used = data.used === undefined ? undefined : usedOf(data.used);
-    if (!clock || !shift || !mood || !items || used === null) return null;
-    return { v: 1, clock, shift, mood, yen: data.yen, items, ...(used && { used }) };
+    const told = data.told === undefined ? undefined : usedOf(data.told);
+    if (!clock || !shift || !mood || !items || used === null || told === null) return null;
+    return { v: 1, clock, shift, mood, yen: data.yen, items, ...(used && { used }), ...(told && { told }) };
   } catch {
     return null;
   }

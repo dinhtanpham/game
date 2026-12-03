@@ -15,7 +15,9 @@ export type StaffMember = { role: 'clerk' | 'manager'; x: number; z: number; hea
 const STEP = 0.1;
 const CLERK_PACE = 1.6, MANAGER_PACE = 1.2;
 const IDLE = 12, RESTOCK = 6, FIRST_OFFICE = 3, OFFICE = 10, ROUND = 3;
-const CHASE_STARS = 3, ALL_STARS = 5;
+/** From this many stars the manager chases her instead of walking up to scold her. */
+export const CHASE_STARS = 3;
+const ALL_STARS = 5;
 const SCOLD_PACE = 1.6, MANAGER_CHASE = 3.2, CLERK_CHASE = 3.0;
 const SCOLD_RANGE = 1.3, CHASE_RANGE = 0.7, CATCH_RANGE = 0.9, CATCH_TIME = 0.5, SIGHT = 12;
 const REPLAN = 0.5, AROUND = 0.25, AROUND_MAX = 1;

@@ -825,3 +825,55 @@ test('while the game is paused nothing moves: not the clock, the situation, the 
   assert.deepEqual(state(street), { ...street.life.save(), stars: 1 });
   assert.equal(street.life.clock.minute, 500);
 });
+
+test('a card of a catch she walked away from stays dead when the manager catches her again', () => {
+  const d = day(), { life } = d;
+  enter(d);
+  life.wanted.set(3);
+  const [first] = run(d, 60, events => events.some(isCard)).filter(isCard);
+  leave(d);
+  enter(d);
+  life.wanted.set(3);
+  const [second] = run(d, 60, events => events.some(isCard)).filter(isCard);
+  assert.ok(second, 'he caught her a second time');
+  const before = state(d);
+  assert.deepEqual(first.pick(0), []);
+  assert.deepEqual(state(d), before);
+  assert.notDeepEqual(second.pick(0), []);
+  assert.equal(life.wanted.stars, 0);
+});
+
+test('what falls due while the game is paused comes as soon as it runs again', () => {
+  const d = day(), { life } = d;
+  until(d, SHIFT.ping - 1);
+  for (let i = 0; i < 600; i++) assert.deepEqual(life.update(1, STREET, true), []);
+  assert.deepEqual(step(d), [CALL]);
+
+  const w = day();
+  punchedIn(w);
+  const raised = nextRaised(w);
+  w.at = FLOOR;
+  run(w, 39 - Math.ceil(raised.age));
+  for (let i = 0; i < 600; i++) assert.deepEqual(w.life.update(1, FLOOR, true), []);
+  assert.equal(w.life.raised, raised);
+  const after = run(w, 3);
+  assert.equal(w.life.raised, null);
+  assert.ok(after.some(e => e.type === 'toast' && e.text.startsWith('Lờ ')), 'the ignored toast came after the pause');
+});
+
+test('after a reload the manager does not speak again of a late arrival he has already told her of', () => {
+  const d = day();
+  punchedIn(d, 570);
+  const late = nextRaised(d, 30);
+  assert.equal(late.situation.when, 'late');
+  pick(d, card(d, late), 0);
+  const kept = loadSave(saved(d));
+  assert.ok(kept);
+  const again = day(kept, 9);
+  enter(again, FLOOR, 61);
+  for (let i = 0; i < 4; i++) {
+    const next = nextRaised(again);
+    assert.notEqual(next.situation.when, 'late', `the late row came again after the reload`);
+    pick(again, card(again, next), 0);
+  }
+});

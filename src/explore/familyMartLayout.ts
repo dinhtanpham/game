@@ -99,4 +99,5 @@ export const FAMILYMART_FURUKAWA: StoreLayout = {
   ],
   restock: [{ x: -1.6, z: 0.6, heading: WEST }, { x: 2.0, z: 0.6, heading: EAST }, { x: -0.8, z: -1.3, heading: EAST }],
   maxCustomers: 8,
+  spots: { snack: { x: 4.9, z: -1.1 }, nap: { x: 7.4, z: -3.5 }, mic: { x: -8.2, z: 2.4 } },
 };

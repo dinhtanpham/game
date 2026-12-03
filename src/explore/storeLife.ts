@@ -13,6 +13,7 @@ export type StoreLifeOptions = { software?: boolean; chime?: () => void; random?
 const CHIME_GAP = 8, BUBBLE_TIME = 2, BUBBLE_HEIGHT = 2.1, BUBBLE_WIDTH = 1.7, AT_TILL = 1.6;
 const WELCOME = 'いらっしゃいませ！', THANKS = 'ありがとうございました！';
 const KID_SCALE = 0.62;
+const MARK_HEIGHT = 2.7, MARK_BOB = 0.08, MARK_WIDTH = 1.1;
 
 /** Two outfits per kind of customer, as [top, trousers, shoes, unused, hair, build]. */
 const LOOKS: Record<CustomerKind, string[][]> = {
@@ -72,6 +73,8 @@ export class StoreLife {
   private chime?: () => void;
   private till: Point;
   private greeted = false;
+  private marker: THREE.Sprite | null = null;
+  private marked: Point | null = null;
 
   constructor(private root: THREE.Object3D, layout: StoreLayout, options: StoreLifeOptions = {}) {
     const random = options.random ?? Math.random;
@@ -91,6 +94,17 @@ export class StoreLife {
       bubble.visible = false;
       root.add(bubble);
     }
+    this.marker = caption('!', MARK_WIDTH, '#f2c230f0', '#3b3128');
+    this.marker.material.depthTest = false;
+    this.marker.renderOrder = 10;
+    this.marker.visible = false;
+    root.add(this.marker);
+  }
+
+  /** A bobbing "!" over `at`, where a situation waits for her; null hides it. */
+  mark(at: Point | null): void {
+    this.marked = at && { x: at.x, z: at.z };
+    if (this.marker && !at) this.marker.visible = false;
   }
 
   /** Moves everyone on by `dt` seconds and draws them; customers step aside for `player`, and the clerk waits on her at the till. */
@@ -126,6 +140,10 @@ export class StoreLife {
     this.manager.heading = manager.heading;
     this.manager.pose({ x: manager.x, z: manager.z }, manager.speed, elapsed, dt);
     this.meshes.update([...shown, this.clerk, this.manager]);
+    if (this.marker && this.marked) {
+      this.marker.visible = true;
+      this.marker.position.set(this.marked.x, MARK_HEIGHT + Math.sin(elapsed * 5) * MARK_BOB, this.marked.z);
+    }
     if (this.spoken) {
       this.spoken.visible = elapsed < this.silentAt;
       this.spoken.position.set(clerk.x, BUBBLE_HEIGHT, clerk.z);
@@ -135,7 +153,7 @@ export class StoreLife {
   /** Takes everything this put under the root off it again and frees it. */
   dispose(): void {
     this.meshes.dispose();
-    for (const bubble of this.bubbles ? Object.values(this.bubbles) : []) {
+    for (const bubble of [...this.bubbles ? Object.values(this.bubbles) : [], ...this.marker ? [this.marker] : []]) {
       this.root.remove(bubble);
       bubble.material.map?.dispose();
       bubble.material.dispose();

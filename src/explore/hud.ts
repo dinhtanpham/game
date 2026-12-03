@@ -37,7 +37,7 @@ export function makeHud(app: HTMLElement) {
     <button class="walk-prompt" id="walk-prompt" type="button" hidden><kbd>F</kbd><span></span></button>
     <div class="walk-toast" id="walk-toast" role="status" hidden></div>
     <div class="walk-keys" aria-hidden="true">
-      <span><kbd>W A S D</kbd> Đi / Lái xe</span><span><kbd>Space</kbd> Nhảy / Phanh</span><span><kbd>F</kbd> Vào nhà · Mua sắm · Lấy xe</span><span><kbd>E</kbd> Xe đạp</span><span><kbd>M</kbd> Bản đồ</span>
+      <span><kbd>W A S D</kbd> Đi / Lái xe</span><span><kbd>Space</kbd> Nhảy / Phanh</span><span><kbd>F</kbd> Vào nhà · Mua sắm · Lấy xe · Trả lời "!"</span><span><kbd>E</kbd> Xe đạp</span><span><kbd>M</kbd> Bản đồ</span>
     </div>
     <div class="walk-joystick" id="walk-joystick" aria-label="Cần điều khiển di chuyển" hidden><span></span></div>
     <button class="walk-jump" type="button" id="walk-jump" hidden>Nhảy</button>
@@ -56,6 +56,11 @@ export function makeHud(app: HTMLElement) {
           <div><dt>Bản đồ, chọn điểm đến</dt><dd>M, rồi bấm vào nơi muốn đến</dd></div>
           <div><dt>Xoay camera</dt><dd>Kéo chuột trên màn hình</dd></div>
           <div><dt>Về điểm xuất phát</dt><dd>R</dd></div>
+          <div><dt>Ca làm ở FamilyMart</dt><dd>09:00–15:00; 08:30 điện thoại báo, bấm thẻ ở máy chấm công trong kho</dd></div>
+          <div><dt>Ai đó hiện dấu "!"</dt><dd>Tới gần rồi bấm F: chọn làm đúng hay làm bậy</dd></div>
+          <div><dt>Thanh Uất ức</dt><dd>Làm bậy cho nhẹ người; tới 100 thì bấm "Xả hết!"</dd></div>
+          <div><dt>Sao truy nã</dt><dd>Quản lý mắng rồi đuổi; khuất mắt 20 giây thì mất một sao</dd></div>
+          <div><dt>Ngủ sang ngày mới</dt><dd>Tới giường ở Nhà mình</dd></div>
         </dl>
         <dl class="walk-touch-help">
           <div><dt>Đi bộ / Lái xe</dt><dd>Kéo cần ở góc trái</dd></div>
@@ -64,6 +69,11 @@ export function makeHud(app: HTMLElement) {
           <div><dt>Lấy xe đạp ra đi / cất xe</dt><dd>Nút xe đạp ở góc trên</dd></div>
           <div><dt>Bản đồ, chọn điểm đến</dt><dd>Chạm bản đồ nhỏ, rồi chạm nơi muốn đến</dd></div>
           <div><dt>Xoay camera</dt><dd>Vuốt trên màn hình</dd></div>
+          <div><dt>Ca làm ở FamilyMart</dt><dd>09:00–15:00; 08:30 điện thoại báo, bấm thẻ ở máy chấm công trong kho</dd></div>
+          <div><dt>Ai đó hiện dấu "!"</dt><dd>Tới gần rồi chạm thanh gợi ý: chọn làm đúng hay làm bậy</dd></div>
+          <div><dt>Thanh Uất ức</dt><dd>Làm bậy cho nhẹ người; tới 100 thì bấm "Xả hết!"</dd></div>
+          <div><dt>Sao truy nã</dt><dd>Quản lý mắng rồi đuổi; khuất mắt 20 giây thì mất một sao</dd></div>
+          <div><dt>Ngủ sang ngày mới</dt><dd>Tới giường ở Nhà mình</dd></div>
         </dl>
         <a href="?mode=bike">Chơi chế độ xe đạp</a>
       </form>

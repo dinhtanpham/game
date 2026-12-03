@@ -21,6 +21,7 @@ The dev server reads three extra query parameters (development builds only):
 - `enter=<entrance id>` walks straight into that building after the first frame, for example `enter=familymart-work`.
 - `room=<stem>` walks instead into a room built from the `StoreLayout` that `src/explore/<stem>Layout.ts` exports, whether or not
   an entrance uses that layout yet, for example `room=familyMart`.
+- `clock=HH:MM` sets her day's clock at start, for example `clock=08:29` for the phone call a few seconds later.
 - `at=<x>,<z>,<heading>` then stands at that point of the room and looks along that heading (radians; 0 looks to `-z`, `1.57` to `+x`).
 
 Start the dev server, take the picture with headless Chrome, then stop the server:
@@ -59,3 +60,12 @@ a player with a graphics card sees:
 ```sh
 node scripts/screenshot.mjs "http://localhost:5199/?look=face&quality=high" /tmp/her-face.png 40
 ```
+
+## Her working day
+
+`window.walkLife` (development builds only) is the `WorkLife` that runs her day, and `window.walkShow(events)` shows what it
+returns, so a script can drive the day before a picture: `walkShow(walkLife.interact({ x: 8.2, z: 2 }, 'clock'))` punches her
+in while she is in the work FamilyMart, `walkLife.clock.minute = 899.8` brings the payslip, `walkLife.wanted.set(4)` sets the
+stars, `walkShow(walkLife.caught())` opens the card of being caught. `walkActions.standAt(x, z, heading)` moves her inside a
+room. Headless Chrome draws a few frames a second, so the game clock runs slower there than a minute a second.
+Her save is the `kadoma-life-v1` key of `localStorage`.

@@ -29,6 +29,8 @@ export type StoreLayout = {
   staffDoor: Pose; timeClock: Pose; office: Pose;
   patrol: Pose[]; restock: Pose[];
   maxCustomers: number;
+  /** Where she can misbehave while she works: the shelf to eat from, the crates to nap on, the microphone. */
+  spots?: { snack: Point; nap: Point; mic: Point };
 };
 
 export const WALL_MARGIN = 0.18, BODY = 0.34;

@@ -1,4 +1,5 @@
 import './walk.css';
+import './life.css';
 import * as THREE from 'three';
 import { bike, Bicycle } from './bicycle';
 import { loadDistrict, WalkableDistrict } from './district';
@@ -9,6 +10,7 @@ import {
   buildEntrances, buyShopItem, cameraReach, canStandInside, createWallet, InteriorScene,
   makeEntranceMarkers, nearestEntrance, nearestInteriorSpot, SHOP_CATALOG,
 } from './interiors';
+import { makeLifeHud } from './lifeHud';
 import { Minimap } from './minimap';
 import { Navigation } from './navigation';
 import { stretches } from './route';
@@ -25,10 +27,16 @@ import {
 import { WorldMap } from './worldMap';
 import { WalkInput } from './walkInput';
 import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
+import { clearSave, loadSave, writeSave } from './saveGame';
+import { SHIFT } from './shift';
+import { WorkLife, type LifeEvent, type SpotId } from './workLife';
 import { SoundManager } from '../audio/soundManager';
 import type { Point } from '../engine/worldCoords';
 
 const hud = makeHud(document.getElementById('app')!);
+const lifeHud = makeLifeHud(document.getElementById('app')!);
+const WORK = 'familymart-work', SAVE_EVERY = 5;
+const LIFE_SPOTS = new Set<SpotId>(['clock', 'snack', 'nap', 'mic']);
 
 async function explore() {
   const data = await loadDistrict();
@@ -81,7 +89,7 @@ async function explore() {
   const neighbours = new Neighbours(scene);
   const entrances = buildEntrances();
   scene.add(makeEntranceMarkers(entrances));
-  const paused = () => hud.dialog.open || hud.map.open || hud.shopDialog.open;
+  const paused = () => hud.dialog.open || hud.map.open || hud.shopDialog.open || lifeHud.dialogs.some(d => d.open);
   const navigation = new Navigation(scene, stretches(data.roads, p => walkable.inside(p, 0.3)), p => walkable.canStand(p, 0.3));
   const worldMap = new WorldMap(hud.map, hud.mapCanvas, minimap, (destination, name) => {
     if (interior.active) leaveInterior();
@@ -90,7 +98,7 @@ async function explore() {
   }, visitArea);
   for (const button of hud.mapButtons) button.addEventListener('click', () => worldMap.toggle());
   window.addEventListener('keydown', event => {
-    if (event.code === 'KeyM' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !hud.dialog.open && !hud.shopDialog.open) {
+    if (event.code === 'KeyM' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !hud.dialog.open && !hud.shopDialog.open && !lifeHud.dialogs.some(d => d.open)) {
       event.preventDefault();
       worldMap.toggle();
     }
@@ -114,7 +122,63 @@ async function explore() {
   for (const gesture of gestures) window.addEventListener(gesture, unlockSound);
   const interior = new InteriorScene(scene, { software, chime: () => sound.chime() });
   const wallet = createWallet();
+  const life = new WorkLife(wallet, loadSave(localStorage), Math.random);
   hud.setWallet(wallet);
+  const work = entrances.find(e => e.id === WORK)!;
+  let restarting = false, savedAt = 0;
+  const persist = () => {
+    if (!restarting) writeSave(localStorage, life.save());
+  };
+  /** Shows what her day says: toasts, the phone, the choice card, the payslip, her gestures. */
+  function show(events: LifeEvent[]) {
+    for (const e of events) {
+      if (e.type === 'toast') hud.toast(e.text);
+      else if (e.type === 'phone') {
+        lifeHud.phone(e.text, e.route ? {
+          label: 'Chỉ đường',
+          run: () => {
+            if (interior.active) return;
+            navigation.go(point, work.exitPoint, work.name);
+            minimap.setRoute(navigation.route);
+          },
+        } : undefined);
+        sound.chime();
+      } else if (e.type === 'gesture') player.play(e.gesture);
+      else if (e.type === 'choice') lifeHud.choose(e.title, e.line, e.labels, index => {
+        show(e.pick(index));
+        persist();
+      });
+      else if (e.type === 'slip') {
+        lifeHud.slip(e.slip, e.lightDays);
+        persist();
+      } else lifeHud.light();
+    }
+    if (events.length) hud.setWallet(wallet);
+  }
+  lifeHud.burst.addEventListener('click', () => show(life.burst()));
+  lifeHud.mute.addEventListener('click', () => {
+    sound.muted = !sound.muted;
+    lifeHud.mute.setAttribute('aria-pressed', String(sound.muted));
+  });
+  lifeHud.restart.addEventListener('click', () => {
+    if (!confirm('Chơi lại từ đầu? Ngày, tiền, túi đồ và thanh Uất ức sẽ về như lúc mới chơi.')) return;
+    restarting = true;
+    clearSave(localStorage);
+    location.reload();
+  });
+  window.addEventListener('pagehide', persist);
+  const inWork = () => interior.active?.entrance.id === WORK && interior.life !== null;
+  /** "Ca 09:00–15:00 · còn 2h10", or what stands in for it before and after. */
+  function shiftText(): string {
+    const minute = life.clock.minute, phase = life.shift.phase;
+    if (phase === 'working') {
+      const left = Math.max(0, Math.ceil(SHIFT.end - minute));
+      return `Ca 09:00–15:00 · còn ${Math.floor(left / 60)}h${String(left % 60).padStart(2, '0')}`;
+    }
+    if (phase === 'done' || minute >= SHIFT.end) return 'Hết ca hôm nay';
+    if (minute < SHIFT.ping) return 'Ca hôm nay 09:00–15:00';
+    return minute < SHIFT.start ? 'Ca 09:00 · tới bấm thẻ nhé!' : 'Ca 09:00 · trễ rồi, đi mau!';
+  }
 
   let riding = false, bikeHeading = walkable.facing, rolled = 0, crank = 0, pedalling = false;
   let spot: BikeSpot = 'home', shown = 1;
@@ -164,12 +228,17 @@ async function explore() {
     follow.set(point.x, 1.29, point.z);
     cameraDistance = 3.2;
     hud.toast(`Đã vào ${entrance.name}`);
+    if (entrance.id === WORK && interior.life) {
+      const { crowd, staff } = interior.life;
+      life.enterStore({ layout: active.layout!, crowd, staff });
+    }
   }
 
   function leaveInterior() {
     const active = interior.active;
     if (!active) return;
     if (hud.shopDialog.open) hud.shopDialog.close();
+    const told = active.entrance.id === WORK ? life.leaveStore() : [];
     interior.leave();
     setOutdoorVisible(true);
     point = { ...active.entrance.exitPoint };
@@ -178,6 +247,7 @@ async function explore() {
     follow.set(point.x, 1.29, point.z);
     cameraDistance = 4.6;
     hud.toast(`Đã rời khỏi ${active.entrance.name}`);
+    show(told);
   }
 
   function exitDrivenVehicle() {
@@ -202,17 +272,15 @@ async function explore() {
     if (paused()) return;
     if (interior.active) {
       const spotInside = nearestInteriorSpot(interior.active, point);
+      const handled = inWork() || spotInside?.id === 'rest' ? life.interact(point, spotInside?.id ?? null) : null;
+      if (handled) {
+        show(handled);
+        persist();
+        return;
+      }
       if (!spotInside) return;
       if (spotInside.id === 'exit') {
         leaveInterior();
-      } else if (spotInside.id === 'rest') {
-        if (wallet.yen < 5000) {
-          wallet.yen = Math.min(5000, wallet.yen + 500);
-          hud.setWallet(wallet);
-          hud.toast('Đã nghỉ ngơi tại nhà! (+¥500 tiền tiêu vặt)');
-        } else {
-          hud.toast('Đã nghỉ ngơi thoải mái tại nhà.');
-        }
       } else if (spotInside.id === 'shop' && interior.active.entrance.kind !== 'home') {
         const catalog = SHOP_CATALOG[interior.active.entrance.kind];
         hud.openShop(interior.active.entrance.name, catalog, wallet, item => {
@@ -255,7 +323,7 @@ async function explore() {
   let point = { ...walkable.spawn }, vx = 0, vz = 0, yaw = walkable.facing, pitch = 0.19;
   let cameraDistance = 4.6, cameraLift = 0, elapsed = 0;
   let steer = yaw, held: number | null = null;
-  const input = new WalkInput(view, hud.joystick, hud.sprint, hud.jump, [hud.dialog, hud.map, hud.shopDialog], reset, onJump, onInteract);
+  const input = new WalkInput(view, hud.joystick, hud.sprint, hud.jump, [hud.dialog, hud.map, hud.shopDialog, ...lifeHud.dialogs], reset, onJump, onInteract);
   hud.reset.addEventListener('click', reset);
 
   function reset() {
@@ -323,6 +391,11 @@ async function explore() {
           if (found) enterInterior(found);
         },
         leaveInterior,
+        standAt: (x: number, z: number, heading = player.heading) => {
+          point = { x, z };
+          follow.set(x, 1.29, z);
+          player.heading = input.yaw = yaw = heading;
+        },
       },
       walkInfo: () => ({
         x: point.x, z: point.z, altitude: jump.altitude,
@@ -333,8 +406,12 @@ async function explore() {
         ...renderer.info.render, resolution, fps,
       }),
       walkScene: scene,
+      walkLife: life,
+      walkShow: show,
     });
     const query = new URLSearchParams(location.search);
+    const time = query.get('clock')?.match(/^(\d{1,2}):(\d{2})$/);
+    if (time) life.clock.minute = Math.min(23 * 60 + 59, Number(time[1]) * 60 + Number(time[2]));
     const start = entrances.find(e => e.id === query.get('enter'));
     if (start) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -516,7 +593,8 @@ async function explore() {
   function updatePrompt() {
     if (interior.active) {
       const spotInside = nearestInteriorSpot(interior.active, point);
-      hud.setPrompt(spotInside ? spotInside.label : null);
+      const told = inWork() ? life.prompt(point, spotInside?.id ?? null) : null;
+      hud.setPrompt(told ?? (spotInside && !LIFE_SPOTS.has(spotInside.id) ? spotInside.label : null));
       return;
     }
     if (drivenVehicle) {
@@ -616,7 +694,20 @@ async function explore() {
       if (player.visible) {
         player.pose(point, speed, elapsed, dt, !jump.grounded ? 'jump' : 'walk', [], [], jump.altitude);
       }
-      interior.update(point, elapsed, dt);
+      if (!paused()) {
+        if (interior.life) interior.life.crowd.hour = life.clock.hour;
+        interior.update(point, elapsed, dt);
+      }
+    }
+    show(life.update(dt, point, paused()));
+    interior.life?.mark(inWork() ? life.raised?.at ?? null : null);
+    lifeHud.setClock(life.clock.day, life.clock.label());
+    lifeHud.setShift(shiftText());
+    lifeHud.setMood(life.mood.value, life.mood.canBurst);
+    lifeHud.setStars(life.wanted.stars);
+    if (elapsed - savedAt > SAVE_EVERY) {
+      savedAt = elapsed;
+      persist();
     }
 
     renderer.render(scene, camera);

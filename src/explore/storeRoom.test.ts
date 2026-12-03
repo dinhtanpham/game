@@ -25,7 +25,7 @@ test('the work FamilyMart opens on its own layout with a till to shop at', () =>
   assert.deepEqual(room.spawn, beside(FAMILYMART_FURUKAWA, FAMILYMART_FURUKAWA.door, 0.8));
   assert.ok(distance(room.spawn, FAMILYMART_FURUKAWA.door) >= 0.7, `she comes in ${distance(room.spawn, FAMILYMART_FURUKAWA.door)} m from the door pose`);
   assert.equal(canStandInside(room, room.spawn), true);
-  assert.deepEqual(room.spots.map(s => s.point), [room.spawn, beside(FAMILYMART_FURUKAWA, FAMILYMART_FURUKAWA.registers[0].customer, 1.1)]);
+  assert.deepEqual(room.spots.slice(0, 2).map(s => s.point), [room.spawn, beside(FAMILYMART_FURUKAWA, FAMILYMART_FURUKAWA.registers[0].customer, 1.1)]);
   assert.equal(canStandInside(room, { x: -2.6, z: -1.3 }), false);   // giữa kệ 1
   assert.equal(nearestInteriorSpot(room, FAMILYMART_FURUKAWA.registers[0].customer)?.id, 'shop');
   assert.equal(nearestInteriorSpot(room, room.spawn)?.id, 'exit');
@@ -115,4 +115,42 @@ test('the camera of an old room reaches as far as it always did', () => {
     }
   }
   assert.ok(reaches.has(CAMERA_DISTANCE) && reaches.has(0.45) && reaches.size > 4, `${reaches.size} different reaches`);
+});
+
+test('the work FamilyMart has her time clock, and a snack shelf, crates and a microphone to misbehave at', () => {
+  const room = enter('familymart-work'), { timeClock, spots } = FAMILYMART_FURUKAWA;
+  assert.ok(spots, 'the layout names its spots');
+  const at = { clock: timeClock, snack: spots.snack, nap: spots.nap, mic: spots.mic };
+  for (const [id, point] of Object.entries(at)) {
+    const spot = room.spots.find(s => s.id === id);
+    assert.ok(spot, id);
+    assert.deepEqual(spot.point, { x: point.x, z: point.z }, id);
+    assert.equal(canStandInside(room, spot.point), true, id);
+    assert.equal(nearestInteriorSpot(room, spot.point)?.id, id, id);
+  }
+  assert.equal(room.spots.find(s => s.id === 'clock')!.radius, 1.0);
+  for (const id of ['snack', 'nap', 'mic']) assert.equal(room.spots.find(s => s.id === id)!.radius, 0.9, id);
+});
+
+test('the old rooms have no time clock and nothing to misbehave at, and home is "Nhà mình" with a bed to sleep in', () => {
+  const interior = new InteriorScene(new THREE.Scene());
+  for (const e of buildEntrances().filter(e => e.id !== 'familymart-work')) {
+    const room = interior.enter(e);
+    for (const id of ['clock', 'snack', 'nap', 'mic']) assert.equal(room.spots.some(s => s.id === id), false, `${e.id} ${id}`);
+  }
+  const home = buildEntrances().find(e => e.id === 'home')!;
+  assert.equal(home.name, 'Nhà mình');
+  assert.equal(interior.enter(home).spots.find(s => s.id === 'rest')?.label, 'Ngủ tới sáng mai');
+});
+
+test('the "!" over a situation leaves nothing behind when the store is left', () => {
+  const interior = new InteriorScene(new THREE.Scene());
+  interior.enter(buildEntrances().find(e => e.id === 'familymart-work')!);
+  const before = new Set(interior.root.children);
+  interior.life!.mark({ x: 0, z: 0 });
+  interior.life!.mark(null);
+  interior.life!.mark({ x: 1, z: 1 });
+  interior.leave();
+  assert.ok(interior.root.children.every(child => before.has(child) || child.type === 'PointLight'));
+  assert.equal(interior.root.children.length, 1);
 });

@@ -8,6 +8,7 @@ import { STORE, storeFacing, storePoint } from './store';
 import { buildRoom } from './storeFixtures';
 import { beside, clearOf, fixtureRect, layoutBounds, layoutObstacles, type StoreLayout } from './storeLayout';
 import { StoreLife, type StoreLifeOptions } from './storeLife';
+import type { SpotId } from './workLife';
 import { disposeSigns, makeSigns } from './storeSigns';
 
 export type InteriorKind = 'home' | 'konbini' | 'supermarket' | 'drugstore';
@@ -93,7 +94,7 @@ export function buildEntrances(): BuildingEntrance[] {
     {
       id: 'home',
       kind: 'home',
-      name: 'Nhà người yêu',
+      name: 'Nhà mình',
       point: homePoint(0, 1.1),
       exitPoint: homePoint(0, 1.8),
       exitHeading: homeFacing + Math.PI,
@@ -170,7 +171,7 @@ export function nearestEntrance(point: Point, entrances: BuildingEntrance[], max
 type RectObstacle = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 export type InteriorSpot = {
-  id: 'exit' | 'shop' | 'rest';
+  id: SpotId;
   label: string;
   point: Point;
   radius: number;
@@ -185,6 +186,8 @@ export type ActiveInterior = {
   spots: InteriorSpot[];
   layout?: StoreLayout;
 };
+
+const SPOT_NAMES = { snack: 'Kệ đồ ăn', nap: 'Thùng hàng', mic: 'Micro' } as const;
 
 export function canStandInside(interior: ActiveInterior, point: Point, radius?: number): boolean {
   return clearOf(interior.bounds, interior.obstacles, point, radius);
@@ -321,6 +324,10 @@ export class InteriorScene {
         spots: [
           { id: 'exit', label: 'Ra ngoài phố', point: entry, radius: 1.35 },
           { id: 'shop', label: `Mua sắm tại ${entrance.name}`, point: till, radius: 1.6 },
+          { id: 'clock', label: 'Máy chấm công', point: { x: layout.timeClock.x, z: layout.timeClock.z }, radius: 1.0 },
+          ...(['snack', 'nap', 'mic'] as const).flatMap(id => layout.spots
+            ? [{ id, label: SPOT_NAMES[id], point: { ...layout.spots[id] }, radius: 0.9 }]
+            : []),
         ],
       };
     } else if (entrance.kind === 'home') {
@@ -378,7 +385,7 @@ export class InteriorScene {
         facing: 0,
         spots: [
           { id: 'exit', label: 'Ra khỏi nhà', point: { x: 0, z: 2.85 }, radius: 1.35 },
-          { id: 'rest', label: 'Nghỉ ngơi tại nhà', point: { x: -1.05, z: -2.0 }, radius: 1.45 },
+          { id: 'rest', label: 'Ngủ tới sáng mai', point: { x: -1.05, z: -2.0 }, radius: 1.45 },
         ],
       };
     } else {

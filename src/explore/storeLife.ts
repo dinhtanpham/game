@@ -3,12 +3,14 @@ import { distance, type Point } from '../engine/worldCoords';
 import { caption } from './home';
 import { Person, PeopleMeshes } from './people';
 import { StoreCrowd, type Customer, type CustomerKind } from './storeCrowd';
-import type { StoreLayout } from './storeLayout';
+import type { Pose, StoreLayout } from './storeLayout';
 import { StoreNav } from './storeNav';
 import { StoreStaff } from './storeStaff';
 
-/** `software` halves the customers for a slow renderer; `chime` rings when she or a customer comes in; `random` makes a run repeatable. */
-export type StoreLifeOptions = { software?: boolean; chime?: () => void; random?: () => number };
+/** `software` halves the customers for a slow renderer; `chime` rings the store's own door chime when she or a customer comes in; `random` makes a run repeatable. */
+export type StoreLifeOptions = { software?: boolean; chime?: (brand?: StoreLayout['brand']) => void; random?: () => number };
+
+type Brand = StoreLayout['brand'];
 
 const CHIME_GAP = 8, BUBBLE_TIME = 2, BUBBLE_HEIGHT = 2.1, BUBBLE_WIDTH = 1.7, AT_TILL = 1.6;
 const WELCOME = 'いらっしゃいませ！', THANKS = 'ありがとうございました！';
@@ -42,20 +44,61 @@ function customerFigure({ kind, seed }: Customer): Person {
   return person;
 }
 
-function clerkFigure(): Person {
-  const person = new Person(2, false, ['#13535b', '#1b1b1e', '#e6dfd0', '', '#2a2523']);
-  person.accessory('#2f9c57', [-0.082, 1.324, -0.1], [0.07, 0.016, 0.01]);
-  person.accessory('#f3f1ea', [-0.082, 1.312, -0.1], [0.07, 0.008, 0.01]);
-  person.accessory('#3f8ecb', [-0.082, 1.3, -0.1], [0.07, 0.016, 0.01]);
+/** Coloured bands across the chest, from the top down. */
+function bands(person: Person, colours: string[], width = 0.07, x = -0.082) {
+  colours.forEach((colour, i) => person.accessory(colour, [x, 1.324 - i * 0.012, -0.1], [width, 0.012, 0.01]));
+}
+
+/** An apron over the front of the body, with its neck strap. */
+function apron(person: Person, colour: string) {
+  person.accessory(colour, [0, 1.02, -0.112], [0.3, 0.52, 0.016]);
+  person.accessory(colour, [0, 1.33, -0.108], [0.16, 0.06, 0.014]);
+}
+
+/** A long white coat open over the front. */
+function whiteCoat(person: Person) {
+  person.accessory('#f7f7f2', [-0.075, 1.05, -0.112], [0.12, 0.62, 0.016]);
+  person.accessory('#f7f7f2', [0.075, 1.05, -0.112], [0.12, 0.62, 0.016]);
+  person.accessory('#cfd6dd', [0.088, 1.3, -0.122], [0.06, 0.03, 0.01]);
+}
+
+/** A clerk in the uniform of `brand`. */
+function clerkFigure(brand: Brand = 'familymart', seed = 2): Person {
+  if (brand === 'seven') {
+    const person = new Person(seed, false, ['#f4f3ee', '#2a2b30', '#2a2422', '', '#2a2523']);
+    bands(person, ['#e85d22', '#15803d', '#c8202a'], 0.3, 0);
+    return person;
+  }
+  if (brand === 'kansai') {
+    const person = new Person(seed, false, ['#f4f3ee', '#2a2b30', '#2a2422', '', '#2a2523']);
+    apron(person, '#c82828');
+    return person;
+  }
+  if (brand === 'sugi') {
+    const person = new Person(seed, false, ['#1d4ed8', '#2a2b30', '#e6dfd0', '', '#2a2523']);
+    person.accessory('#ffffff', [-0.082, 1.31, -0.1], [0.07, 0.03, 0.01]);
+    return person;
+  }
+  const person = new Person(seed, false, ['#13535b', '#1b1b1e', '#e6dfd0', '', '#2a2523']);
+  bands(person, ['#2f9c57', '#f3f1ea', '#3f8ecb']);
   return person;
 }
 
-/** The manager in his white shirt, tie and name badge. */
-export function managerFigure(): Person {
+/** The pharmacist: a white coat over a blue shirt. */
+function pharmacistFigure(): Person {
+  const person = new Person(6, false, ['#c9d8ee', '#3a3d44', '#e6dfd0', '', '#2a2523']);
+  whiteCoat(person);
+  return person;
+}
+
+/** The manager in his white shirt, tie and name badge; at Kansai Super with an apron, at Sugi in a white coat. */
+export function managerFigure(brand: Brand = 'familymart'): Person {
   const person = new Person(4, false, ['#f1f0ea', '#2b2d33', '#1f1c1b', '', '#4a4644', 'broad']);
   person.accessory('#27324a', [0, 1.355, -0.118], [0.045, 0.035, 0.02]);
   person.accessory('#27324a', [0, 1.22, -0.116], [0.05, 0.25, 0.02]);
-  person.accessory('#ffffff', [0.088, 1.3, -0.108], [0.07, 0.03, 0.012]);
+  if (brand === 'kansai') apron(person, '#7a1d1d');
+  if (brand === 'sugi') whiteCoat(person);
+  person.accessory('#ffffff', [0.088, 1.3, -0.124], [0.07, 0.03, 0.012]);
   return person;
 }
 
@@ -65,13 +108,17 @@ export class StoreLife {
   readonly staff: StoreStaff;
   private meshes: PeopleMeshes;
   private figures = new Map<number, Person>();
-  private clerk = clerkFigure();
-  private manager = managerFigure();
+  private clerk: Person;
+  private manager: Person;
+  /** The fixed cashiers and the extras, each standing at its post. */
+  private posted: { person: Person; at: Pose }[] = [];
+  private brand: Brand;
+  private shown = 0;
   private bubbles: Record<'welcome' | 'thanks', THREE.Sprite> | null = null;
   private spoken: THREE.Sprite | null = null;
   private silentAt = 0;
   private chimedAt = -Infinity;
-  private chime?: () => void;
+  private chime?: (brand?: Brand) => void;
   private till: Point;
   private greeted = false;
   private marker: THREE.Sprite | null = null;
@@ -84,8 +131,14 @@ export class StoreLife {
     this.crowd = new StoreCrowd(layout, nav, random, max);
     this.staff = new StoreStaff(layout, nav, random);
     this.chime = options.chime;
+    this.brand = layout.brand;
+    this.clerk = clerkFigure(layout.brand);
+    this.manager = managerFigure(layout.brand);
+    const tills = Math.min(layout.crew?.tills ?? 1, layout.registers.length);
+    for (let r = 1; r < tills; r++) this.posted.push({ person: clerkFigure(layout.brand, 10 + r), at: layout.registers[r].staff });
+    for (const extra of layout.crew?.extra ?? []) this.posted.push({ person: pharmacistFigure(), at: extra.at });
     this.till = layout.registers[0].customer;
-    this.meshes = new PeopleMeshes(root, max + 2);
+    this.meshes = new PeopleMeshes(root, max + 2 + this.posted.length);
     this.crowd.seed(Math.ceil(max / 2));
     for (const customer of this.crowd.customers) this.figures.set(customer.id, customerFigure(customer));
     if (typeof document === 'undefined') return;
@@ -140,7 +193,13 @@ export class StoreLife {
     this.clerk.pose({ x: clerk.x, z: clerk.z }, clerk.speed, elapsed, dt);
     this.manager.heading = manager.heading;
     this.manager.pose({ x: manager.x, z: manager.z }, manager.speed, elapsed, dt);
-    this.meshes.update([...shown, this.clerk, this.manager]);
+    for (const { person, at } of this.posted) {
+      person.heading = at.heading;
+      person.pose(at, 0, elapsed + at.x, dt);
+    }
+    const drawn = [...shown, this.clerk, this.manager, ...this.posted.map(p => p.person)];
+    this.shown = drawn.length;
+    this.meshes.update(drawn);
     if (this.marker && this.marked) {
       this.marker.visible = true;
       this.marker.position.set(this.marked.x, MARK_HEIGHT + Math.sin(elapsed * 5) * MARK_BOB, this.marked.z);
@@ -149,6 +208,11 @@ export class StoreLife {
       this.spoken.visible = elapsed < this.silentAt;
       this.spoken.position.set(clerk.x, BUBBLE_HEIGHT, clerk.z);
     }
+  }
+
+  /** How many people were drawn on the last update. */
+  get drawn(): number {
+    return this.shown;
   }
 
   /** Takes everything this put under the root off it again and frees it. */
@@ -164,7 +228,7 @@ export class StoreLife {
   private ring(elapsed: number) {
     if (elapsed - this.chimedAt < CHIME_GAP) return;
     this.chimedAt = elapsed;
-    this.chime?.();
+    this.chime?.(this.brand);
   }
 
   private say(line: 'welcome' | 'thanks', elapsed: number) {

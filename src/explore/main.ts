@@ -123,7 +123,7 @@ async function explore() {
     for (const gesture of gestures) window.removeEventListener(gesture, unlockSound);
   };
   for (const gesture of gestures) window.addEventListener(gesture, unlockSound);
-  const interior = new InteriorScene(scene, { software, chime: () => sound.chime() });
+  const interior = new InteriorScene(scene, { software, chime: brand => sound.chime(brand) });
   const wallet = createWallet();
   const life = new WorkLife(wallet, loadSave(localStorage), Math.random);
   hud.setWallet(wallet);

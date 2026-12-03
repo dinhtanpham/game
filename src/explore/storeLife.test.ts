@@ -114,3 +114,21 @@ test('going in and out leaves nothing behind', () => {
     assert.equal(interior.root.children.length, baseline);
   }
 });
+
+test('each store draws its own staff: fixed cashiers and extras come with them, and nothing stays after dispose', async () => {
+  const { KANSAI_SUPER_LAYOUT } = await import('./kansaiSuperLayout');
+  const { SUGI_LAYOUT } = await import('./sugiLayout');
+  const { SEVEN_ELEVEN_LAYOUT } = await import('./sevenElevenLayout');
+  const { FAMILYMART_OWADA } = await import('./familyMartOwadaLayout');
+  for (const layout of [FAMILYMART_FURUKAWA, SEVEN_ELEVEN_LAYOUT, FAMILYMART_OWADA, KANSAI_SUPER_LAYOUT, SUGI_LAYOUT]) {
+    const root = new THREE.Group(), before = root.children.length;
+    const brands: string[] = [];
+    const life = new StoreLife(root, layout, { random: seededRandom(4), chime: brand => brands.push(brand ?? '') });
+    life.update(layout.door, 0, 0.05);
+    const crew = 2 + Math.max(0, (layout.crew?.tills ?? 1) - 1) + (layout.crew?.extra?.length ?? 0);
+    assert.equal(life.drawn, life.crowd.customers.length + crew, layout.id);
+    assert.deepEqual(brands, [layout.brand], layout.id);
+    life.dispose();
+    assert.equal(root.children.length, before, layout.id);
+  }
+});

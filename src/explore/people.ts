@@ -44,14 +44,14 @@ export class Person {
   private running = 0;
   private riding = 0;
 
-  /** `look` dresses a named character: [top, trousers, shoes, unused, hair]. */
+  /** `look` dresses a named character: [top, trousers, shoes, unused, hair, build]; a build of 'broad' squares the shoulders. */
   constructor(index: number, player = false, look?: string[]) {
     // The player wears the convenience-store staff outfit: teal T-shirt, wide black trousers and cream trainers.
     const [jacket, trousers, shoes, bag] = player ? ['#1c6272', '#1b1c20', '#efe6d0', ''] : look ?? outfits[index % outfits.length];
     const skin = player ? '#ecc4a6' : complexions[index % complexions.length];
     const hair = player ? '#1a1718' : look?.[4] ?? hairColors[(index + 1) % hairColors.length];
     // Every other passer-by is a woman: narrower in the shoulder, longer in the hair.
-    const slight = player || !!look || index % 2 === 0;
+    const slight = player || (look ? look[5] !== 'broad' : index % 2 === 0);
     const pivot = (parent: THREE.Object3D, x: number, y: number, z = 0) => {
       const joint = new THREE.Object3D();
       joint.position.set(x, y, z);
@@ -153,6 +153,15 @@ export class Person {
     }
   }
 
+  /** Adds one more shape to the upper body, placed and sized in the body's own metres. */
+  accessory(color: string, at: [number, number, number], size: [number, number, number], shape: 'box' | 'round' = 'box'): void {
+    const object = new THREE.Object3D();
+    object.position.set(...at);
+    object.scale.set(...size);
+    this.upper.add(object);
+    this.parts.push({ object, color: new THREE.Color(color), shape });
+  }
+
   /** Two-bone reach in the body's vertical plane: angles that put the end of the limb `forward` and `down` from its root. */
   private reach(forward: number, down: number, upperLength: number, lowerLength: number) {
     const length = Math.min(Math.hypot(forward, down), (upperLength + lowerLength) * 0.995);
@@ -222,16 +231,17 @@ export class PeopleMeshes {
   private tube: THREE.InstancedMesh;
   private taper: THREE.InstancedMesh;
   private ring: THREE.InstancedMesh;
-  private contact: THREE.InstancedMesh;
+  private contact: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
+  private material = new THREE.MeshLambertMaterial();
   private shadowTransform = new THREE.Matrix4();
 
-  constructor(scene: THREE.Scene, capacity: number) {
+  /** Where there is no canvas to paint on, the soft shadow under each body is left out. */
+  constructor(private parent: THREE.Object3D, capacity: number) {
     const extra = 48;
-    const material = new THREE.MeshLambertMaterial();
     // A limb one metre long and one across, its ends rounded off; `foot` is how wide the lower end is.
     const limb = (foot: number) => new THREE.LatheGeometry([[0, 0.5], [0.3, 0.49], [0.46, 0.44], [0.5, 0.36], [0.5 * foot, -0.38], [0.45 * foot, -0.46], [0.28 * foot, -0.5], [0, -0.5]]
       .map(([x, y]) => new THREE.Vector2(x, y)), 12);
-    const mesh = (geometry: THREE.BufferGeometry, count: number) => new THREE.InstancedMesh(geometry, material, count);
+    const mesh = (geometry: THREE.BufferGeometry, count: number) => new THREE.InstancedMesh(geometry, this.material, count);
     this.round = mesh(new THREE.SphereGeometry(0.5, 12, 8), capacity * 17 + extra);
     this.box = mesh(new THREE.BoxGeometry(), capacity * 4 + extra);
     this.tube = mesh(limb(1), capacity * 5 + extra);
@@ -243,8 +253,9 @@ export class PeopleMeshes {
       mesh.frustumCulled = false;
       mesh.count = 0;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      scene.add(mesh);
+      parent.add(mesh);
     }
+    if (typeof document === 'undefined') return;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 32;
     const ctx = canvas.getContext('2d')!;
@@ -262,7 +273,7 @@ export class PeopleMeshes {
     this.contact.count = 0;
     this.contact.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.contact.renderOrder = 1;
-    scene.add(this.contact);
+    parent.add(this.contact);
   }
 
   private get meshes() {
@@ -281,12 +292,27 @@ export class PeopleMeshes {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    this.contact.count = people.length;
+    const { contact } = this;
+    if (!contact) return;
+    contact.count = people.length;
     people.forEach(({ root }, index) => {
       this.shadowTransform.makeTranslation(root.position.x, 0.052, root.position.z);
-      this.contact.setMatrixAt(index, this.shadowTransform);
+      contact.setMatrixAt(index, this.shadowTransform);
     });
-    this.contact.instanceMatrix.needsUpdate = true;
+    contact.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Takes the meshes off their parent and frees their geometry, material and shadow texture. */
+  dispose(): void {
+    const { contact } = this;
+    for (const mesh of contact ? [...this.meshes, contact] : this.meshes) {
+      this.parent.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.dispose();
+    }
+    this.material.dispose();
+    contact?.material.map?.dispose();
+    contact?.material.dispose();
   }
 }
 

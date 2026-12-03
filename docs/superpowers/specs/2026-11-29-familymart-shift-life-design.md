@@ -291,3 +291,20 @@ chung một mặt bằng.
 - Kích thước và vị trí chính xác của từng món đồ; lời thoại cụ thể; con số cân bằng trong khoảng đã nêu.
 - Âm thanh từng chuỗi; hiệu ứng ăn mừng.
 - Dùng lại mini-game xe đạp hay không (mục 6.4).
+
+## 11. Ghi chú sau giai đoạn 1 (chuyển sang các giai đoạn sau)
+
+Giai đoạn 1 đã xong trên nhánh `devin/phase1-living-familymart`. Những việc bản rà soát cuối để lại cho
+kế hoạch các giai đoạn sau:
+
+- **Giai đoạn 2:** dừng `interior.update` khi hộp thoại hoặc bản đồ đang mở, cùng lúc với đồng hồ; thêm nút
+  tắt tiếng cho chế độ đi bộ (chuông cửa là âm thanh đầu tiên của chế độ này); nối `StoreCrowd.hour` với đồng
+  hồ và xác nhận cách làm tròn giờ trong `arrivalsPerMinute`; sự kiện `paid` hiện mang khách đã ở trạng thái
+  `leaving`, cần một cách "giữ khách ở quầy" khi gắn tình huống; nhân viên chưa né ai.
+- **Giai đoạn 3:** nhân vật chính trước đây chưa từng được đặt tư thế trong chế độ đi bộ (thiếu getter
+  `visible`, đã sửa ở giai đoạn 1); mọi nhận xét về dáng đi, tỉ lệ của cô ấy bắt đầu từ bây giờ.
+- **Giai đoạn 4:** đưa đồng phục nhân viên và bảng kiểu khách vào `StoreLayout` (hiện nằm cứng trong
+  `storeLife.ts` và `storeStaff.ts`); tách bảng vẽ đồ đạc khỏi `storeFixtures.ts` trước khi thêm loại mới;
+  lưu sẵn hình khối phòng nếu điện thoại bị khựng khi vào cửa; đổi hàng chờ của `StoreNav` sang heap cho phòng
+  26 × 18 m của Kansai Super; phòng 7-Eleven cũ đặt camera chỉ cách cô ấy khoảng 1 m lúc mới vào.
+- **Chưa kiểm trên máy thật:** tiếng chuông trên iPhone; tốc độ khung hình trên điện thoại.

@@ -30,12 +30,15 @@ import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
 import { clearSave, loadSave, writeSave } from './saveGame';
 import { SHIFT } from './shift';
 import { WorkLife, type LifeEvent, type SpotId } from './workLife';
+import { managerFigure } from './storeLife';
+import { CHASE_STARS } from './storeStaff';
+import { StreetChase } from './streetChase';
 import { SoundManager } from '../audio/soundManager';
 import type { Point } from '../engine/worldCoords';
 
 const hud = makeHud(document.getElementById('app')!);
 const lifeHud = makeLifeHud(document.getElementById('app')!);
-const WORK = 'familymart-work', SAVE_EVERY = 5;
+const WORK = 'familymart-work', SAVE_EVERY = 5, CHASE_DELAY = 2, HEAD_START = 3;
 const LIFE_SPOTS = new Set<SpotId>(['clock', 'snack', 'nap', 'mic']);
 
 async function explore() {
@@ -84,7 +87,7 @@ async function explore() {
   if (software) addBakedShadows(scene, data, lightDirection);
   const camera = new THREE.PerspectiveCamera(56, 1, 0.09, 540);
   const minimap = new Minimap(hud.minimap, hud.coordinates, data);
-  const people = new PeopleMeshes(scene, MAX_PEDESTRIANS + 4);
+  const people = new PeopleMeshes(scene, MAX_PEDESTRIANS + 5);
   scene.add(makeHome(data));
   const neighbours = new Neighbours(scene);
   const entrances = buildEntrances();
@@ -167,6 +170,32 @@ async function explore() {
     location.reload();
   });
   window.addEventListener('pagehide', persist);
+  const chase = new StreetChase(), chaser = managerFigure();
+  let chaseAt: number | null = null;
+  const pillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 0.9, 26, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+  );
+  pillar.position.set(work.point.x, 13, work.point.z);
+  scene.add(pillar);
+  function stopChase() {
+    chase.stop();
+    chaseAt = null;
+  }
+  /** He caught her on the street: the card of being caught, after which talking back lets her run on 3 s ahead of him. */
+  function caughtOnStreet(): LifeEvent[] {
+    return life.caught().map(e => e.type !== 'choice' ? e : {
+      ...e,
+      pick: (index: number) => {
+        const told = e.pick(index);
+        if (told.length && life.wanted.stars > 0 && !interior.active) {
+          chase.start(chase.runner, work.exitPoint);
+          chase.stall(HEAD_START);
+        }
+        return told;
+      },
+    });
+  }
   const inWork = () => interior.active?.entrance.id === WORK && interior.life !== null;
   /** "Ca 09:00–15:00 · còn 2h10", or what stands in for it before and after. */
   function shiftText(): string {
@@ -216,6 +245,7 @@ async function explore() {
   });
 
   function enterInterior(entrance: (typeof entrances)[number]) {
+    stopChase();
     if (riding) setRiding(false);
     if (drivenVehicle) exitDrivenVehicle();
     const active = interior.enter(entrance);
@@ -248,6 +278,7 @@ async function explore() {
     cameraDistance = 4.6;
     hud.toast(`Đã rời khỏi ${active.entrance.name}`);
     show(told);
+    if (active.entrance.id === WORK && life.wanted.stars >= CHASE_STARS) chaseAt = elapsed + CHASE_DELAY;
   }
 
   function exitDrivenVehicle() {
@@ -328,6 +359,7 @@ async function explore() {
 
   function reset() {
     if (interior.active) leaveInterior();
+    stopChase();
     if (drivenVehicle) exitDrivenVehicle();
     point = { ...walkable.spawn };
     vx = vz = 0;
@@ -675,7 +707,26 @@ async function explore() {
         player.pose(point, speed, elapsed, dt, stance, hold, pedals, jump.altitude);
       }
       const walkers = pedestrians.update(point, elapsed, dt);
-      people.update([...neighbours.update(point, elapsed, dt), ...walkers]);
+      if (!paused()) {
+        if (chaseAt !== null && elapsed >= chaseAt) {
+          chaseAt = null;
+          chase.start(work.exitPoint, work.exitPoint);
+        }
+        if (chase.active && life.wanted.stars === 0) chase.stop();
+        const state = chase.update(dt, point, p => walkable.canStand(p, 0.3));
+        if (state === 'caught') show(caughtOnStreet());
+        else if (state === 'gaveUp') {
+          show(life.escaped());
+          hud.toast('Quản lý bỏ cuộc rồi!');
+        }
+      }
+      const chasing = chase.active ? [chaser] : [];
+      if (chase.active) {
+        chaser.heading = chase.runner.heading;
+        chaser.pose(chase.runner, chase.runner.speed, elapsed, dt);
+      }
+      people.update([...neighbours.update(point, elapsed, dt), ...walkers, ...chasing]);
+      pillar.visible = life.shift.canPunchIn(life.clock);
       traffic.update(point, walkers.map(({ root }) => ({ x: root.position.x, z: root.position.z })), elapsed, dt);
       railway.update(elapsed);
       sun.target.position.set(Math.round(point.x / 3) * 3, 0, Math.round(point.z / 3) * 3);
@@ -690,6 +741,7 @@ async function explore() {
       }
     } else {
       hud.bikeState.textContent = interior.active.entrance.name;
+      pillar.visible = false;
       player.visible = cameraDistance > 0.8;
       if (player.visible) {
         player.pose(point, speed, elapsed, dt, !jump.grounded ? 'jump' : 'walk', [], [], jump.altitude);

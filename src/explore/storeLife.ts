@@ -50,7 +50,8 @@ function clerkFigure(): Person {
   return person;
 }
 
-function managerFigure(): Person {
+/** The manager in his white shirt, tie and name badge. */
+export function managerFigure(): Person {
   const person = new Person(4, false, ['#f1f0ea', '#2b2d33', '#1f1c1b', '', '#4a4644', 'broad']);
   person.accessory('#27324a', [0, 1.355, -0.118], [0.045, 0.035, 0.02]);
   person.accessory('#27324a', [0, 1.22, -0.116], [0.05, 0.25, 0.02]);

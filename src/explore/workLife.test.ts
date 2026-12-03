@@ -877,3 +877,30 @@ test('after a reload the manager does not speak again of a late arrival he has a
     pick(again, card(again, next), 0);
   }
 });
+
+test('at home she eats one thing she bought: the meter eases by 4 and no yen goes', () => {
+  const d = day(), { life, wallet } = d;
+  wallet.items = { famichiki: 2, mask: 1 };
+  const before = life.mood.value, yen = wallet.yen;
+  const told = life.interact(STREET, 'eat')!;
+  assert.deepEqual(told.map(e => e.type), ['gesture', 'toast']);
+  assert.deepEqual(told[0], { type: 'gesture', gesture: 'eat' });
+  assert.deepEqual(wallet.items, { famichiki: 1, mask: 1 });
+  assert.equal(wallet.yen, yen);
+  assert.equal(life.mood.value, before - 4);
+});
+
+test('with nothing to eat at home nothing changes but a word', () => {
+  const d = day(), { life, wallet } = d;
+  wallet.items = { mask: 1, sunscreen: 0 };
+  const before = state(d);
+  assert.deepEqual(life.interact(STREET, 'eat'), [{ type: 'toast', text: 'Chưa có gì để ăn. Ghé cửa hàng mua chút gì nhé!' }]);
+  assert.deepEqual(state(d), before);
+});
+
+test('eating the meter down to 0 is a light day like any other', () => {
+  const d = day({ ...working(600), shift: { day: 1, phase: 'before', pinged: true, inAt: 0, late: false }, mood: { value: 3, lightDays: 0, lightToday: false } });
+  d.wallet.items = { onigiri: 1 };
+  assert.ok(d.life.interact(STREET, 'eat')!.some(e => e.type === 'light'));
+  assert.equal(d.life.mood.value, 0);
+});

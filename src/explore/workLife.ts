@@ -10,7 +10,7 @@ import type { StoreCrowd } from './storeCrowd';
 import type { StoreLayout } from './storeLayout';
 import { CHASE_STARS, type StoreStaff } from './storeStaff';
 
-export type SpotId = 'exit' | 'shop' | 'rest' | 'clock' | 'nap' | 'mic' | 'snack';
+export type SpotId = 'exit' | 'shop' | 'rest' | 'eat' | 'clock' | 'nap' | 'mic' | 'snack';
 /** What her life tells the game to show: `pick` of a `choice` applies the choice at `index` of `labels`, once, and gives what follows. */
 export type LifeEvent =
   | { type: 'toast'; text: string }
@@ -33,6 +33,15 @@ const WHO: Record<Who, { title: string; name: string }> = {
 const PING = 'Tới ca rồi! Ca 09:00–15:00 ở FamilyMart.';
 const VOICEMAIL = 'Lời nhắn của Quản lý (店長): “Hôm nay em quên ca à?! Tôi phải tự chiên Famichiki, cháy mất hai mẻ rồi! Mai nhớ tới nhé!”';
 const BURST = '“AAAAAAA!!!” Xả hết! Cả cửa hàng đứng hình hai giây. Nhẹ hẳn cả người.';
+
+/** What she can eat at home of what she bought, and how much each eases the meter. */
+export const FOOD = ['onigiri', 'famichiki', 'bento', 'pudding', 'sushi', 'wagyu', 'strawberry', 'ramen', 'snacks'];
+const EASE = 4;
+const FOOD_NAMES: Record<string, string> = {
+  onigiri: 'cơm nắm', famichiki: 'Famichiki', bento: 'cơm hộp', pudding: 'pudding', sushi: 'sushi', wagyu: 'thịt bò nướng',
+  strawberry: 'dâu tây', ramen: 'ramen', snacks: 'Pocky',
+};
+const NOTHING_TO_EAT = 'Chưa có gì để ăn. Ghé cửa hàng mua chút gì nhé!';
 
 const mischief = (id: Mischief['id']) => MISCHIEF.find(m => m.id === id)!;
 const toast = (text: string): LifeEvent => ({ type: 'toast', text });
@@ -138,6 +147,7 @@ export class WorkLife {
     const raised = this.near(player);
     if (raised) return [this.ask(raised)];
     if (spot === 'rest') return this.sleep();
+    if (spot === 'eat') return this.eat();
     if (spot === 'clock') {
       if (this.shift.canPunchIn(this.clock)) return this.punchIn();
       return this.canLeave() ? this.punchOut(false) : null;
@@ -177,6 +187,16 @@ export class WorkLife {
     this.store?.crowd.freeze(BURST_STILL);
     this.store?.staff.stall(BURST_STILL);
     return [{ type: 'gesture', gesture: 'shout' }, toast(BURST)];
+  }
+
+  /** At home she eats one thing she bought, which eases the meter a little; it costs nothing more. */
+  eat(): LifeEvent[] {
+    const food = FOOD.find(id => (this.wallet.items[id] ?? 0) > 0);
+    if (!food) return [toast(NOTHING_TO_EAT)];
+    this.wallet.items[food] -= 1;
+    if (!this.wallet.items[food]) delete this.wallet.items[food];
+    const light = this.vent(EASE);
+    return [{ type: 'gesture', gesture: 'eat' }, toast(`Măm măm... ${FOOD_NAMES[food] ?? food} ngon quá! Nhẹ người hơn một chút.`), ...light];
   }
 
   /** She sleeps until 08:00: the stars are gone, and a shift left unfinished is settled by the next `update`. */

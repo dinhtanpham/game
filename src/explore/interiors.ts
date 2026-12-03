@@ -376,9 +376,18 @@ export class InteriorScene {
       solid.box([0.68, 1.72, 0.68], [2.78, 0.91, -3.2], '#d4dae0');
       // Shoe cabinet near genkan.
       solid.box([0.42, 0.95, 1.05], [-2.95, 0.52, 2.6], '#8f6747');
+      // Her FamilyMart uniform on a hanger by the door: the teal shirt with its badge over the black trousers.
+      solid.box([0.05, 0.05, 0.7], [3.2, 2.0, 2.3], '#9aa0a6');
+      solid.box([0.06, 0.62, 0.5], [3.18, 1.62, 2.3], '#13535b');
+      solid.box([0.02, 0.04, 0.1], [3.14, 1.78, 2.42], '#2f9c57');
+      solid.box([0.02, 0.02, 0.1], [3.14, 1.75, 2.42], '#3f8ecb');
+      solid.box([0.05, 0.75, 0.36], [3.2, 0.95, 2.3], '#1b1b1e');
+      // A paper bag of shopping on the table.
+      solid.box([0.26, 0.24, 0.18], [0.0, 0.54, -0.35], '#d9c3a0');
 
       addMarker(this.root, 0, 2.75, '#f59e0b');
       addMarker(this.root, -1.05, -2.0, '#38bdf8');
+      addMarker(this.root, -0.3, 0.6, '#f472b6');
 
       active = {
         entrance,
@@ -394,6 +403,7 @@ export class InteriorScene {
         spots: [
           { id: 'exit', label: 'Ra khỏi nhà', point: { x: 0, z: 2.85 }, radius: 1.35 },
           { id: 'rest', label: 'Ngủ tới sáng mai', point: { x: -1.05, z: -2.0 }, radius: 1.45 },
+          { id: 'eat', label: 'Ăn món đã mua', point: { x: -0.3, z: 0.6 }, radius: 1.2 },
         ],
       };
     } else {

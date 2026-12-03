@@ -171,3 +171,14 @@ test('the "!" over a situation leaves nothing behind when the store is left', ()
   assert.ok(interior.root.children.every(child => before.has(child) || child.type === 'PointLight'));
   assert.equal(interior.root.children.length, 1);
 });
+
+test('home has a bed, a table to eat at and a door, each a place to stand', () => {
+  const room = enter('home');
+  for (const id of ['exit', 'rest', 'eat'] as const) {
+    const spot = room.spots.find(s => s.id === id);
+    assert.ok(spot, id);
+    assert.equal(canStandInside(room, spot.point), true, id);
+    assert.equal(nearestInteriorSpot(room, spot.point)?.id, id, id);
+  }
+  assert.equal(room.spots.find(s => s.id === 'eat')!.label, 'Ăn món đã mua');
+});

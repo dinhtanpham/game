@@ -303,7 +303,7 @@ async function explore() {
     if (paused()) return;
     if (interior.active) {
       const spotInside = nearestInteriorSpot(interior.active, point);
-      const handled = inWork() || spotInside?.id === 'rest' ? life.interact(point, spotInside?.id ?? null) : null;
+      const handled = inWork() || spotInside?.id === 'rest' || spotInside?.id === 'eat' ? life.interact(point, spotInside?.id ?? null) : null;
       if (handled) {
         show(handled);
         persist();

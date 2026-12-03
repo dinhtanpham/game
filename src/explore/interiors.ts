@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { distance, type Point } from '../engine/worldCoords';
 import { FAMILYMART_FURUKAWA } from './familyMartLayout';
+import { FAMILYMART_OWADA } from './familyMartOwadaLayout';
+import { KANSAI_SUPER_LAYOUT } from './kansaiSuperLayout';
+import { SEVEN_ELEVEN_LAYOUT } from './sevenElevenLayout';
+import { SUGI_LAYOUT } from './sugiLayout';
 import { homeFacing, homePoint } from './home';
 import { KANSAI_SUPER, SEVEN_ELEVEN } from './owadaDistrict';
 import { Solid } from './solid';
@@ -121,6 +125,7 @@ export function buildEntrances(): BuildingEntrance[] {
       exitHeading: 0,
       accent: '#e85d22',
       secondary: '#15803d',
+      layout: SEVEN_ELEVEN_LAYOUT,
     },
     {
       id: 'kansai-super',
@@ -131,6 +136,7 @@ export function buildEntrances(): BuildingEntrance[] {
       exitHeading: Math.PI,
       accent: '#c82828',
       secondary: '#eab308',
+      layout: KANSAI_SUPER_LAYOUT,
     },
     {
       id: 'familymart-owada',
@@ -141,6 +147,7 @@ export function buildEntrances(): BuildingEntrance[] {
       exitHeading: Math.PI,
       accent: '#16a34a',
       secondary: '#1a88cf',
+      layout: FAMILYMART_OWADA,
     },
     {
       id: 'sugi-pharmacy',
@@ -151,6 +158,7 @@ export function buildEntrances(): BuildingEntrance[] {
       exitHeading: Math.PI,
       accent: '#1d4ed8',
       secondary: '#dc2626',
+      layout: SUGI_LAYOUT,
     },
   ];
 }
@@ -307,7 +315,7 @@ export class InteriorScene {
     let active: ActiveInterior;
 
     if (layout) {
-      const entry = beside(layout, layout.door, 0.8), till = beside(layout, layout.registers[0].customer, 1.1);
+      const entry = beside(layout, layout.door, 0.8), till = layout.shop ?? beside(layout, layout.registers[0].customer, 1.1);
       this.signs = makeSigns(layout);
       if (this.signs) this.root.add(this.signs);
       addMarker(this.root, entry.x, entry.z, '#f59e0b');
@@ -324,7 +332,7 @@ export class InteriorScene {
         spots: [
           { id: 'exit', label: 'Ra ngoài phố', point: entry, radius: 1.35 },
           { id: 'shop', label: `Mua sắm tại ${entrance.name}`, point: till, radius: 1.6 },
-          { id: 'clock', label: 'Máy chấm công', point: { x: layout.timeClock.x, z: layout.timeClock.z }, radius: 1.0 },
+          ...(layout.spots ? [{ id: 'clock' as const, label: 'Máy chấm công', point: { x: layout.timeClock.x, z: layout.timeClock.z }, radius: 1.0 }] : []),
           ...(['snack', 'nap', 'mic'] as const).flatMap(id => layout.spots
             ? [{ id, label: SPOT_NAMES[id], point: { ...layout.spots[id] }, radius: 0.9 }]
             : []),
@@ -389,71 +397,7 @@ export class InteriorScene {
         ],
       };
     } else {
-      const w = 10.2, d = 9.0, h = 3.4;
-      // Bright konbini tiled floor.
-      solid.box([w, 0.1, d], [0, 0, 0], '#eaece9');
-      // Branded entrance mat.
-      solid.box([2.2, 0.11, 1.15], [0, 0, d / 2 - 0.72], entrance.accent);
-      // Bright ceiling + walls with brand stripe.
-      solid.box([w, 0.12, d], [0, h, 0], '#f5f7f6');
-      solid.box([w, h, 0.16], [0, h / 2, -d / 2], '#f5f6f3');
-      solid.box([w, 0.32, 0.18], [0, h - 0.42, -d / 2 + 0.02], entrance.accent);
-      solid.box([w, 0.16, 0.18], [0, h - 0.68, -d / 2 + 0.02], entrance.secondary);
-      solid.box([w, h, 0.16], [0, h / 2, d / 2], '#eef2f5');
-      solid.box([0.16, h, d], [-w / 2, h / 2, 0], '#f3f4f0');
-      solid.box([0.16, h, d], [w / 2, h / 2, 0], '#f3f4f0');
-      // Sliding glass entry doors.
-      solid.box([2.3, 2.35, 0.1], [0, 1.22, d / 2 - 0.08], '#b9dff0');
-      // Checkout counter (レジ) on the left-front side + register + clerk figure.
-      solid.box([3.2, 0.96, 0.82], [-2.9, 0.53, 1.55], '#e9ece8');
-      solid.box([3.24, 0.12, 0.86], [-2.9, 1.02, 1.55], entrance.accent);
-      solid.box([0.45, 0.34, 0.38], [-2.4, 1.22, 1.55], '#30343a');
-      // Friendly clerk behind the register.
-      solid.box([0.36, 0.56, 0.24], [-2.9, 1.24, 2.28], entrance.accent);
-      solid.ball([0.22, 0.24, 0.22], [-2.9, 1.66, 2.28], '#ebc4a5');
-      solid.ball([0.23, 0.16, 0.23], [-2.9, 1.74, 2.3], '#1e1c1e');
-      // Back wall chilled drink coolers.
-      for (let i = -3.4; i <= 3.4; i += 1.7) {
-        solid.box([1.52, 2.15, 0.68], [i, 1.12, -d / 2 + 0.45], '#dbe7ee');
-        solid.box([1.36, 0.24, 0.72], [i, 1.65, -d / 2 + 0.47], '#2e8bc0');
-        solid.box([1.36, 0.24, 0.72], [i, 1.15, -d / 2 + 0.47], '#38a169');
-        solid.box([1.36, 0.24, 0.72], [i, 0.65, -d / 2 + 0.47], '#d97706');
-      }
-      // Two center merchandise gondola aisles stocked with colorful goods.
-      const productColors = ['#e05a47', '#2f9e44', '#f08c00', '#1c7ed6', '#e64980', '#f59f00'];
-      for (const ax of [1.2, 3.35]) {
-        solid.box([0.78, 1.52, 3.6], [ax, 0.81, -0.4], '#d7dbd8');
-        for (let row = 0; row < 3; row++) {
-          for (let col = 0; col < 5; col++) {
-            const c = productColors[(row * 5 + col) % productColors.length];
-            solid.box([0.84, 0.22, 0.5], [ax, 0.42 + row * 0.42, -1.7 + col * 0.68], c);
-          }
-        }
-      }
-      // Hot-food / bento showcase near checkout.
-      solid.box([1.15, 1.25, 0.72], [-3.8, 0.67, -1.4], '#e8d8b5');
-      solid.box([1.05, 0.35, 0.76], [-3.8, 1.05, -1.4], '#d97706');
-
-      addMarker(this.root, 0, 3.45, '#f59e0b');
-      addMarker(this.root, -2.55, 0.55, '#22c55e');
-
-      active = {
-        entrance,
-        bounds: { minX: -w / 2 + 0.18, maxX: w / 2 - 0.18, minZ: -d / 2 + 0.18, maxZ: d / 2 - 0.18 },
-        obstacles: [
-          { minX: -4.55, maxX: -1.25, minZ: 1.1, maxZ: 2.65 },  // checkout counter + clerk
-          { minX: -4.45, maxX: -3.15, minZ: -1.8, maxZ: -1.0 }, // bento showcase
-          { minX: 0.76, maxX: 1.64, minZ: -2.25, maxZ: 1.45 },  // aisle 1
-          { minX: 2.91, maxX: 3.79, minZ: -2.25, maxZ: 1.45 },   // aisle 2
-          { minX: -4.8, maxX: 4.8, minZ: -4.45, maxZ: -3.65 },  // drink coolers
-        ],
-        spawn: { x: 0, z: 3.05 },
-        facing: 0,
-        spots: [
-          { id: 'exit', label: 'Ra ngoài phố', point: { x: 0, z: 3.55 }, radius: 1.35 },
-          { id: 'shop', label: `Mua sắm tại ${entrance.name}`, point: { x: -2.55, z: 0.55 }, radius: 1.75 },
-        ],
-      };
+      throw new Error(`${entrance.id} has no room: every store needs a StoreLayout`);
     }
 
     const mesh = new THREE.Mesh(layout ? buildRoom(layout) : solid.build(), interiorMaterial);

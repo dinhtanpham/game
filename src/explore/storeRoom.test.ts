@@ -31,16 +31,33 @@ test('the work FamilyMart opens on its own layout with a till to shop at', () =>
   assert.equal(nearestInteriorSpot(room, room.spawn)?.id, 'exit');
 });
 
-// Review Focus 5
-test('the other places still open on the old room', () => {
-  const interior = new InteriorScene(new THREE.Scene());
-  for (const e of buildEntrances().filter(e => e.id !== 'familymart-work')) {
+// Review Focus 5 (phase 1) and 1–2 (phase 4b)
+test('every place but home opens on a room of its own, with a door out and a till to shop at', () => {
+  const interior = new InteriorScene(new THREE.Scene()), layouts = new Set();
+  for (const e of buildEntrances().filter(e => e.kind !== 'home')) {
     const room = interior.enter(e);
-    assert.equal(room.layout, undefined, e.id);
+    assert.ok(room.layout, e.id);
+    layouts.add(room.layout);
+    for (const id of ['exit', 'shop'] as const) {
+      const spot = room.spots.find(s => s.id === id);
+      assert.ok(spot, `${e.id} ${id}`);
+      assert.equal(canStandInside(room, spot.point), true, `${e.id} ${id}`);
+      assert.equal(nearestInteriorSpot(room, spot.point)?.id, id, `${e.id} ${id}`);
+    }
     assert.equal(canStandInside(room, room.spawn), true, e.id);
-    assert.ok(room.spots.some(s => s.id === 'exit'), e.id);
-    assert.equal(room.spots.some(s => s.id === 'shop'), e.kind !== 'home', e.id);
+    const shop = room.spots.find(s => s.id === 'shop')!.point, { queue, registers } = room.layout;
+    for (const q of [...queue, ...registers.map(r => r.customer)]) assert.ok(distance(shop, q) >= 0.6, `${e.id} shop spot on a customer's place`);
+    for (const r of registers) assert.ok(distance(shop, r.staff) >= 0.6, `${e.id} shop spot on a clerk's place`);
+    interior.leave();
+    assert.equal(interior.root.children.length, 1, `${e.id} left something behind`);
   }
+  assert.equal(layouts.size, buildEntrances().filter(e => e.kind !== 'home').length);
+});
+
+test('home keeps its own room', () => {
+  const room = new InteriorScene(new THREE.Scene()).enter(buildEntrances().find(e => e.kind === 'home')!);
+  assert.equal(room.layout, undefined);
+  assert.ok(room.spots.some(s => s.id === 'rest'));
 });
 
 const PITCH = 0.19, CAMERA_DISTANCE = 3.0;
@@ -94,8 +111,8 @@ test('the camera stops before a tall fixture and lifts over a low one, which nev
   assert.ok(close <= cases * 0.06, `the camera is closer than 0.8 m in ${close} of ${cases} cases`);
 });
 
-test('the camera of an old room reaches as far as it always did', () => {
-  const room = enter('seven-eleven'), { bounds } = room;
+test('the camera of the home, a room without a layout, reaches as far as it always did', () => {
+  const room = enter('home'), { bounds } = room;
   const before = (anchor: { x: number; y: number; z: number }, direction: { x: number; y: number; z: number }, max: number) => {
     for (let d = 0.25; d < max + 0.01; d += 0.15) {
       const x = anchor.x + direction.x * d, y = anchor.y + direction.y * d, z = anchor.z + direction.z * d;
@@ -104,7 +121,7 @@ test('the camera of an old room reaches as far as it always did', () => {
     return max;
   };
   const reaches = new Set<number>();
-  for (const anchor of [{ x: 0, y: 1.32, z: 3.05 }, { x: 2.3, y: 1.32, z: -0.4 }, { x: -4.5, y: 1.32, z: -3 }, { x: 4.4, y: 1.6, z: 3.9 }]) {
+  for (const anchor of [{ x: 0, y: 1.32, z: 2.45 }, { x: 1.4, y: 1.32, z: 0.8 }, { x: -2.6, y: 1.32, z: 0.6 }, { x: 2.8, y: 1.6, z: 3.2 }]) {
     for (const pitch of [-0.12, PITCH, 0.66]) {
       for (let i = 0; i < 8; i++) {
         const direction = behind(i * Math.PI / 4, pitch), { reach, lift } = cameraReach(room, anchor, direction, CAMERA_DISTANCE);

@@ -77,3 +77,18 @@ test('with nothing in the bank the deck still answers, in Vietnamese from the si
   assert.equal(deck.caught('wild').choice, CAUGHT.talkBack);
   assert.ok(deck.said('ping').length >= 1);
 });
+
+test('the bank Poke keeps loads with no problems and has enough of everything', async () => {
+  const raw = (await import('./pokeLines.json', { with: { type: 'json' } })).default;
+  const { bank, problems } = loadBank(raw);
+  assert.deepEqual(problems, []);
+  for (const s of SITUATIONS) {
+    const lines = bank.situations[s.id];
+    assert.ok(lines, `situation ${s.id}`);
+    assert.ok(lines.openings.length >= 2, `${s.id} openings`);
+    assert.ok(lines.normal.length >= 3 && lines.wild.length >= 3, `${s.id} branches`);
+    for (const choice of s.wrong) assert.ok(lines.wild.some(b => (b.effect ?? null) === (choice.effect ?? null) && (b.handsOver ?? null) === (choice.handsOver ?? null)), `${s.id}: no branch acts out "${choice.label}"`);
+  }
+  assert.ok(bank.caught.openings.length >= 3 && bank.caught.normal.length >= 3 && bank.caught.wild.length >= 3);
+  assert.ok(bank.ping.length >= 3 && bank.voicemail.length >= 3);
+});

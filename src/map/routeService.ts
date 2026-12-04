@@ -13,7 +13,7 @@ export async function loadRoute(): Promise<BikeRoute> {
     if (!response.ok) throw new Error('Routing service unavailable');
     return parseRoute(await response.json(), 'live');
   } catch {
-    try { return parseRoute(await (await fetch('/data/route-raw.json')).json(), 'saved'); }
+    try { return parseRoute(await (await fetch(`${import.meta.env.BASE_URL}data/route-raw.json`)).json(), 'saved'); }
     catch {
       return { coordinates: FALLBACK_ROUTE, distance: FALLBACK_ROUTE.slice(1).reduce((sum, p, i) => sum + distance(toWorld(p), toWorld(FALLBACK_ROUTE[i])), 0), source: 'fallback' };
     }

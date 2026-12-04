@@ -16,7 +16,7 @@ npm run build
 npm start
 ```
 
-The production build is the static `dist/` directory. Deploy it to any static host, serving the app at the root of its domain. `npm start` serves that build on port 4173; `npm run preview -- --port 4174` selects another port. No server-side API is needed.
+The production build is the static `dist/` directory. Deploy it to any static host; set `BASE_PATH` (for example `BASE_PATH=/game/ npm run build`) when it is not served at the root of its domain. On every push to `main`, `.github/workflows/pages.yml` publishes it to GitHub Pages at `https://<user>.github.io/<repo>/` once Pages is set to deploy from GitHub Actions in the repository's settings. `npm start` serves that build on port 4173; `npm run preview -- --port 4174` selects another port. No server-side API is needed.
 
 ## Explore on foot
 

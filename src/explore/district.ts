@@ -14,7 +14,7 @@ export const district = {
   city: 'Kadoma, Osaka',
   japanese: '末広町 · 古川橋',
   bounds: [toWorld([135.5885, 34.7462]), toWorld([135.6042, 34.7360])],
-  dataUrl: '/data/kadoma.geojson',
+  dataUrl: 'data/kadoma.geojson',
   landmarks: [
     { name: 'FamilyMart', point: STORE.center },
     { name: 'Nhà', point: homeSpawn },
@@ -81,7 +81,7 @@ export function parseDistrict(data: WorldData) {
 }
 
 export async function loadDistrict() {
-  const response = await fetch(district.dataUrl);
+  const response = await fetch(`${import.meta.env.BASE_URL}${district.dataUrl}`);
   if (!response.ok) throw new Error(`District data: HTTP ${response.status}`);
   const data = parseDistrict(await response.json() as WorldData);
   if (!data.roads.length) throw new Error('District data contains no streets');

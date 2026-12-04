@@ -91,7 +91,7 @@ function addTrees(lines:Point[][]) {
   const dummy=new THREE.Object3D();positions.forEach((p,i)=>{dummy.position.set(p.x,3.5,p.z);dummy.scale.set(1,1.25,1);dummy.rotation.y=i;dummy.updateMatrix();canopy.setMatrixAt(i,dummy.matrix);dummy.position.y=1.15;dummy.scale.setScalar(1);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);});layer.scene.add(canopy,trunks);
 }
 async function boot() {
-  const [data,bikeRoute]=await Promise.all([fetch('/data/kadoma.geojson').then(r=>{if(!r.ok)throw new Error('Map data unavailable');return r.json() as Promise<WorldData>;}),loadRoute()]);
+  const [data,bikeRoute]=await Promise.all([fetch(`${import.meta.env.BASE_URL}data/kadoma.geojson`).then(r=>{if(!r.ok)throw new Error('Map data unavailable');return r.json() as Promise<WorldData>;}),loadRoute()]);
   if(!map.loaded())await new Promise<void>(resolve=>map.once('load',()=>resolve()));
   route=bikeRoute.coordinates.map(toWorld);roads=installWorld(map,data,bikeRoute.coordinates);
   // The saved route's home and store entrance connectors are rideable even where they leave the mapped streets.

@@ -62,7 +62,11 @@ export function makeLifeHud(app: HTMLElement) {
   restart.type = 'button';
   restart.className = 'life-restart';
   restart.textContent = 'Chơi lại từ đầu';
-  app.querySelector('.walk-dialog form')?.append(restart);
+  const listen = document.createElement('button');
+  listen.type = 'button';
+  listen.className = 'life-restart life-listen';
+  listen.textContent = 'Nghe thử giọng tiếng Nhật';
+  app.querySelector('.walk-dialog form')?.append(listen, restart);
 
   const clockEl = panel.querySelector<HTMLElement>('.life-clock b')!;
   const shiftEl = panel.querySelector<HTMLElement>('.life-shift')!;
@@ -93,7 +97,7 @@ export function makeLifeHud(app: HTMLElement) {
 
   return {
     dialogs: [choice, slipDialog],
-    burst, mute, restart,
+    burst, mute, restart, listen,
     setClock(day: number, label: string) {
       put(clockEl, `Ngày ${day} · ${label}`);
     },

@@ -124,7 +124,7 @@ async function explore() {
     for (const gesture of gestures) window.removeEventListener(gesture, unlockSound);
   };
   for (const gesture of gestures) window.addEventListener(gesture, unlockSound);
-  const interior = new InteriorScene(scene, { software, chime: brand => sound.chime(brand) });
+  const interior = new InteriorScene(scene, { software, chime: brand => sound.chime(brand), greet: words => voices.aside({ speaker: 'clerk', tone: 'happy', ja: words, vi: words }) });
   const wallet = createWallet();
   const life = new WorkLife(wallet, loadSave(localStorage), Math.random);
   hud.setWallet(wallet);
@@ -133,7 +133,19 @@ async function explore() {
   const persist = () => {
     if (!restarting) writeSave(localStorage, life.save());
   };
-  const voices = new Voices(line => lifeHud.subtitle(line));
+  const NO_VOICE = 'Máy này chưa có giọng đọc tiếng Nhật nên chỉ hiện phụ đề. Hãy cài giọng tiếng Nhật (Japanese) trong cài đặt giọng nói của máy, hoặc mở game bằng Chrome, Edge hay Safari.';
+  const voices = new Voices(line => lifeHud.subtitle(line), () => lifeHud.phone(NO_VOICE));
+  lifeHud.listen.addEventListener('click', () => {
+    if (voices.status === 'no' || voices.status === 'none') {
+      lifeHud.phone(NO_VOICE);
+      return;
+    }
+    if (sound.muted) lifeHud.mute.click();
+    voices.say([
+      { speaker: 'her', tone: 'happy', ja: 'いらっしゃいませ！今日もがんばろ〜。', vi: 'Xin chào quý khách! Hôm nay cũng cố lên nào~' },
+      { speaker: 'manager', tone: 'angry', ja: 'こら、ちゃんと働きなさい！', vi: 'Này, làm việc cho đàng hoàng!' },
+    ]);
+  });
   /** Shows what her day says: toasts, the phone, the choice card, the payslip, her gestures; the lines are spoken. */
   function show(events: LifeEvent[]) {
     for (const e of events) {

@@ -132,3 +132,11 @@ test('each store draws its own staff: fixed cashiers and extras come with them, 
     assert.equal(root.children.length, before, layout.id);
   }
 });
+
+test('the clerk greets customers aloud, but not more often than once in eight seconds', () => {
+  const said: string[] = [];
+  const life = new StoreLife(new THREE.Group(), FAMILYMART_FURUKAWA, { random: seededRandom(3), greet: words => said.push(words) });
+  for (let t = 0; t < 120; t += 0.05) life.update(FAMILYMART_FURUKAWA.door, t, 0.05);
+  assert.ok(said.length >= 3 && said.length <= 16, `${said.length} greetings`);
+  assert.ok(said.every(w => w === 'いらっしゃいませ！' || w === 'ありがとうございました！'));
+});

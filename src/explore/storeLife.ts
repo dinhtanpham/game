@@ -8,7 +8,7 @@ import { StoreNav } from './storeNav';
 import { StoreStaff } from './storeStaff';
 
 /** `software` halves the customers for a slow renderer; `chime` rings the store's own door chime when she or a customer comes in; `random` makes a run repeatable. */
-export type StoreLifeOptions = { software?: boolean; chime?: (brand?: StoreLayout['brand']) => void; random?: () => number };
+export type StoreLifeOptions = { software?: boolean; chime?: (brand?: StoreLayout['brand']) => void; random?: () => number; greet?: (words: string) => void };
 
 type Brand = StoreLayout['brand'];
 
@@ -119,6 +119,8 @@ export class StoreLife {
   private silentAt = 0;
   private chimedAt = -Infinity;
   private chime?: (brand?: Brand) => void;
+  private greet?: (words: string) => void;
+  private greetedAt = -Infinity;
   private till: Point;
   private greeted = false;
   private marker: THREE.Sprite | null = null;
@@ -131,6 +133,7 @@ export class StoreLife {
     this.crowd = new StoreCrowd(layout, nav, random, max);
     this.staff = new StoreStaff(layout, nav, random);
     this.chime = options.chime;
+    this.greet = options.greet;
     this.brand = layout.brand;
     this.clerk = clerkFigure(layout.brand);
     this.manager = managerFigure(layout.brand);
@@ -232,6 +235,10 @@ export class StoreLife {
   }
 
   private say(line: 'welcome' | 'thanks', elapsed: number) {
+    if (this.greet && elapsed - this.greetedAt >= CHIME_GAP) {
+      this.greetedAt = elapsed;
+      this.greet(line === 'welcome' ? WELCOME : THANKS);
+    }
     if (!this.bubbles) return;
     if (this.spoken) this.spoken.visible = false;
     this.spoken = this.bubbles[line];

@@ -47,6 +47,12 @@ export function pickVoice<V extends VoiceInfo>(voices: V[], speaker: Speaker): V
   return order[speaker][0] ?? null;
 }
 
+/** Whether this machine can speak Japanese: `unknown` while its voices have not loaded yet, which is worth trying. */
+export function japaneseVoices(voices: VoiceInfo[]): 'yes' | 'no' | 'unknown' {
+  if (!voices.length) return 'unknown';
+  return voices.some(v => v.lang.toLowerCase().replace('_', '-').startsWith('ja')) ? 'yes' : 'no';
+}
+
 /** Seconds a subtitle of `ja` stays when nothing is spoken. */
 export function subtitleTime(ja: string): number {
   return Math.min(7, 1.8 + [...ja].length * 0.07);
@@ -60,29 +66,48 @@ export function subtitleTime(ja: string): number {
 export class Voices {
   muted = false;
   private turn = 0;
+  private speaking = false;
   private timer: number | undefined;
 
-  constructor(private show: (line: Line | null) => void) {}
+  /** `missing` is told once, when the voices have loaded and none of them speaks Japanese. */
+  constructor(private show: (line: Line | null) => void, private missing?: () => void) {
+    if (typeof speechSynthesis === 'undefined') return;
+    const check = () => {
+      if (japaneseVoices(speechSynthesis.getVoices()) !== 'no' || !this.missing) return;
+      this.missing();
+      this.missing = undefined;
+    };
+    speechSynthesis.addEventListener?.('voiceschanged', check);
+    check();
+  }
+
+  /** What the machine can do: `yes`, `no`, or `unknown` before its voices load; `none` with no speech at all. */
+  get status(): 'yes' | 'no' | 'unknown' | 'none' {
+    return typeof speechSynthesis === 'undefined' ? 'none' : japaneseVoices(speechSynthesis.getVoices());
+  }
 
   say(lines: Line[], kind?: string): void {
     this.stop();
+    this.speaking = true;
     const turn = this.turn;
     const next = (i: number) => {
       if (turn !== this.turn) return;
       const line = lines[i];
       if (!line) {
+        this.speaking = false;
         this.show(null);
         return;
       }
       this.show(line);
       const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
-      const voice = synth && pickVoice(synth.getVoices(), line.speaker);
-      if (!synth || !voice || this.muted || !line.ja) {
+      const voices = synth ? synth.getVoices() : [], voice = pickVoice(voices, line.speaker);
+      if (!synth || japaneseVoices(voices) === 'no' || this.muted || !line.ja) {
         this.timer = window.setTimeout(() => next(i + 1), subtitleTime(line.ja || line.vi) * 1000);
         return;
       }
       const utterance = new SpeechSynthesisUtterance(line.ja);
-      Object.assign(utterance, voiceFor(line.speaker, line.tone, kind), { voice, lang: voice.lang });
+      Object.assign(utterance, voiceFor(line.speaker, line.tone, kind), { lang: voice?.lang ?? 'ja-JP' });
+      if (voice) utterance.voice = voice;
       let done = false;
       const end = () => {
         if (done) return;
@@ -97,7 +122,19 @@ export class Voices {
     next(0);
   }
 
+  /** A short line said in passing, such as the clerk's greeting: only when nothing else is being said, and without a subtitle. */
+  aside(line: Line, kind?: string): void {
+    if (this.speaking || this.muted || !line.ja || typeof speechSynthesis === 'undefined') return;
+    const voices = speechSynthesis.getVoices();
+    if (japaneseVoices(voices) === 'no' || speechSynthesis.speaking) return;
+    const utterance = new SpeechSynthesisUtterance(line.ja), voice = pickVoice(voices, line.speaker);
+    Object.assign(utterance, voiceFor(line.speaker, line.tone, kind), { lang: voice?.lang ?? 'ja-JP' });
+    if (voice) utterance.voice = voice;
+    speechSynthesis.speak(utterance);
+  }
+
   stop(): void {
+    this.speaking = false;
     this.turn++;
     clearTimeout(this.timer);
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();

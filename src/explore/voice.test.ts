@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SPEAKERS, TONES } from './pokeBank';
-import { pickVoice, subtitleTime, voiceFor } from './voice';
+import { japaneseVoices, pickVoice, subtitleTime, voiceFor } from './voice';
 
 test('every speaker in every tone gets a voice the browser accepts', () => {
   for (const speaker of SPEAKERS) for (const tone of TONES) for (const kind of [undefined, 'granny', 'kid', 'tipsy', 'student']) {
@@ -34,4 +34,11 @@ test('a subtitle stays long enough to read, and longer for longer lines', () => 
   assert.ok(subtitleTime('はい') >= 1.8);
   assert.ok(subtitleTime('あ'.repeat(60)) > subtitleTime('はい'));
   assert.ok(subtitleTime('あ'.repeat(80)) <= 7);
+});
+
+test('whether Japanese can be spoken: yes with a Japanese voice, worth trying before the voices have loaded, no without one', () => {
+  assert.equal(japaneseVoices([{ name: 'Kyoko', lang: 'ja-JP' }]), 'yes');
+  assert.equal(japaneseVoices([{ name: 'Google 日本語', lang: 'ja_JP' }]), 'yes');
+  assert.equal(japaneseVoices([]), 'unknown');
+  assert.equal(japaneseVoices([{ name: 'Samantha', lang: 'en-US' }]), 'no');
 });

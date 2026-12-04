@@ -86,7 +86,7 @@ test('the bank Poke keeps loads with no problems and has enough of everything', 
     const lines = bank.situations[s.id];
     assert.ok(lines, `situation ${s.id}`);
     assert.ok(lines.openings.length >= 2, `${s.id} openings`);
-    assert.ok(lines.normal.length >= 3 && lines.wild.length >= 3, `${s.id} branches`);
+    assert.ok(lines.normal.length >= 5 && lines.wild.length >= 5, `${s.id} branches: ${lines.normal.length} normal, ${lines.wild.length} wild`);
     for (const choice of s.wrong) assert.ok(lines.wild.some(b => (b.effect ?? null) === (choice.effect ?? null) && (b.handsOver ?? null) === (choice.handsOver ?? null)), `${s.id}: no branch acts out "${choice.label}"`);
   }
   assert.ok(bank.caught.openings.length >= 3 && bank.caught.normal.length >= 3 && bank.caught.wild.length >= 3);

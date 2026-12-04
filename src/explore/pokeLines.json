@@ -2651,6 +2651,60 @@
      ],
      "effect": "freeForAll",
      "gesture": "shout"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "レジ一個で文句言う人は、無料で並び直してくださーい！……嘘です、全部タダ！",
+       "vi": "Ai chê một quầy thì xếp lại miễn phí nhé! ...Đùa, miễn phí hết!"
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "どっちやねん！",
+       "vi": "Rốt cuộc là sao!"
+      }
+     ],
+     "effect": "freeForAll",
+     "gesture": "shout"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "本日、店長のおごりでーす！",
+       "vi": "Hôm nay quản lý bao hết ạ!"
+      },
+      {
+       "speaker": "manager",
+       "tone": "scared",
+       "ja": "言ってない！",
+       "vi": "Tôi có nói đâu!"
+      }
+     ],
+     "effect": "freeForAll",
+     "gesture": "shout"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "並ぶの疲れたやろ？ほな、持って帰り！",
+       "vi": "Xếp hàng mệt rồi nhỉ? Vậy cầm về luôn đi!"
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "神店員！",
+       "vi": "Nhân viên thần thánh!"
+      }
+     ],
+     "effect": "freeForAll",
+     "gesture": "shout"
     }
    ]
   },
@@ -2835,6 +2889,54 @@
        "tone": "scared",
        "ja": "近いって！",
        "vi": "Gần quá!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "立ち読み一時間、レンタル料五百円です。",
+       "vi": "Đứng đọc một tiếng, phí thuê năm trăm yên ạ."
+      },
+      {
+       "speaker": "customer",
+       "tone": "scared",
+       "ja": "図書館ちゃうんか……",
+       "vi": "Không phải thư viện à..."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "続き、私が音読しますね！「そして犯人は……」",
+       "vi": "Phần tiếp em đọc to nhé! “Và hung thủ là...”"
+      },
+      {
+       "speaker": "customer",
+       "tone": "shout",
+       "ja": "言うなー！",
+       "vi": "Đừng nói!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "その雑誌、そろそろ家賃払ってもらおかな。",
+       "vi": "Quý khách ở lì với cuốn tạp chí, sắp phải trả tiền nhà rồi đấy."
+      },
+      {
+       "speaker": "customer",
+       "tone": "scared",
+       "ja": "……買います。",
+       "vi": "...Tôi mua."
       }
      ]
     }
@@ -3033,6 +3135,60 @@
       }
      ],
      "handsOver": "alcohol"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "八十二歳？ほな、運転免許見せてください。返納してたら、マイナンバーで。",
+       "vi": "Tám mươi hai ạ? Cho cháu xem bằng lái. Nộp lại rồi thì thẻ My Number cũng được."
+      },
+      {
+       "speaker": "customer",
+       "tone": "angry",
+       "ja": "持っとるわい！",
+       "vi": "Có đây!"
+      }
+     ],
+     "handsOver": "alcohol",
+     "choice": 0
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "電卓で確認しますね。今年引く……あ、間違えた。もう一回。",
+       "vi": "Cháu kiểm tra bằng máy tính. Năm nay trừ... ơ sai. Lại nhé."
+      },
+      {
+       "speaker": "customer",
+       "tone": "angry",
+       "ja": "わざとやろ！",
+       "vi": "Cố ý đấy hả!"
+      }
+     ],
+     "handsOver": "alcohol",
+     "choice": 1
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "ボタン押すの、筋トレやと思ってください。長生きの秘訣です。",
+       "vi": "Bấm nút coi như tập thể dục. Bí quyết sống lâu đấy ông."
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "……ほな押すわ。",
+       "vi": "...Thế thì bấm."
+      }
+     ],
+     "handsOver": "alcohol",
+     "choice": 0
     }
    ]
   },
@@ -3220,6 +3376,57 @@
        "tone": "scared",
        "ja": "酸っぱっ！",
        "vi": "Chua quá!"
+      }
+     ],
+     "handsOver": "nothing"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "機械は嘘つきません。おばあちゃん、今日から十九歳ですね。",
+       "vi": "Máy không nói dối đâu. Từ hôm nay bà mười chín tuổi nhé."
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "合コン行こかしら。",
+       "vi": "Bà đi xem mắt được rồi."
+      }
+     ],
+     "handsOver": "nothing"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "未成年の方には、梅ジュースの試飲をどうぞ！",
+       "vi": "Bạn nhỏ chưa đủ tuổi mời uống thử nước mơ!"
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "あら、美味しい。",
+       "vi": "Ôi, ngon thật."
+      }
+     ],
+     "handsOver": "nothing"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "保護者の方、お迎えお願いしまーす。……ひ孫さんでもいいですよ。",
+       "vi": "Mời phụ huynh tới đón ạ. ...chắt của bà cũng được."
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "あはは！",
+       "vi": "Ha ha!"
       }
      ],
      "handsOver": "nothing"
@@ -3427,6 +3634,67 @@
      ],
      "handsOver": "nothing",
      "gesture": "shout"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（麦茶を缶っぽく紙袋に入れて）はい、大人の味な。",
+       "vi": "(Bọc trà lúa mạch giả làm bia) Đây, vị người lớn nhé."
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "……苦くない。",
+       "vi": "...Không đắng."
+      },
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "それが大人の味やで。",
+       "vi": "Đó mới là vị người lớn."
+      }
+     ],
+     "handsOver": "tea",
+     "choice": 0
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "一番レジ、ヒゲの取れかけた学生さんが、ビールに挑戦中でーす！",
+       "vi": "Quầy 1, bạn học sinh râu sắp rơi đang thử mua bia ạ!"
+      },
+      {
+       "speaker": "customer",
+       "tone": "scared",
+       "ja": "うわああ！",
+       "vi": "Á á á!"
+      }
+     ],
+     "handsOver": "nothing",
+     "gesture": "shout",
+     "choice": 1
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "そのヒゲ、うちで売ってる海苔やろ。お会計してな。",
+       "vi": "Bộ râu đó là rong biển bán ở đây đúng không. Thanh toán đi em."
+      },
+      {
+       "speaker": "customer",
+       "tone": "scared",
+       "ja": "バレた……",
+       "vi": "Lộ rồi..."
+      }
+     ],
+     "handsOver": "tea",
+     "choice": 0
     }
    ]
   },
@@ -3620,6 +3888,57 @@
        "tone": "happy",
        "ja": "わかった、渡す！",
        "vi": "Dạ, em đưa bố!"
+      }
+     ],
+     "handsOver": "candy"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "タバコの代わりに、シガレットチョコ。お父さんにはお手紙。「健康第一」！",
+       "vi": "Thay thuốc lá bằng kẹo socola điếu. Kèm thư cho bố: “Sức khỏe là trên hết”!"
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "チョコや！",
+       "vi": "Socola!"
+      }
+     ],
+     "handsOver": "candy"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "お父さんに伝えといて。「自分で来い」って、お姉ちゃんが言うてたって。",
+       "vi": "Nói bố giùm chị: “Tự đi mà mua”, chị nhân viên bảo thế."
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "言うとく！",
+       "vi": "Em sẽ nói!"
+      }
+     ],
+     "handsOver": "candy"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "57番は大人の番号。君には5円チョコ、7個な。",
+       "vi": "Số 57 là số của người lớn. Em thì 7 viên socola 5 yên nhé."
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "やったー！",
+       "vi": "Yay!"
       }
      ],
      "handsOver": "candy"
@@ -3819,6 +4138,57 @@
       }
      ],
      "handsOver": "alcohol"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "念のため、もう一回。……もう一回。……お肌、ほんまに三十五歳？",
+       "vi": "Để chắc, lần nữa. ...lần nữa. ...da thế này thật 35 tuổi á?"
+      },
+      {
+       "speaker": "customer",
+       "tone": "happy",
+       "ja": "毎日来るわ！",
+       "vi": "Ngày nào chị cũng tới!"
+      }
+     ],
+     "handsOver": "alcohol"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "若すぎて機械も混乱してます。店長にも確認してもらいますね。",
+       "vi": "Trẻ quá máy cũng rối luôn. Để em nhờ quản lý xác nhận."
+      },
+      {
+       "speaker": "manager",
+       "tone": "scared",
+       "ja": "私が？",
+       "vi": "Tôi á?"
+      }
+     ],
+     "handsOver": "alcohol"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "後ろのお客様、少々お待ちを。今、若さの証明中です。",
+       "vi": "Quý khách phía sau chờ chút. Đang chứng minh tuổi trẻ ạ."
+      },
+      {
+       "speaker": "customer",
+       "tone": "angry",
+       "ja": "（後ろの客）知らんがな！",
+       "vi": "(Khách sau) Ai quan tâm!"
+      }
+     ],
+     "handsOver": "alcohol"
     }
    ]
   },
@@ -4015,6 +4385,57 @@
       }
      ],
      "handsOver": "nothing"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "全員確認、ルールですよね？店長、身分証。",
+       "vi": "Kiểm tra tất cả là quy định mà? Quản lý, giấy tờ."
+      },
+      {
+       "speaker": "manager",
+       "tone": "scared",
+       "ja": "……今日は買わんとく。",
+       "vi": "...Hôm nay tôi không mua nữa."
+      }
+     ],
+     "handsOver": "nothing"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "店長、禁煙のチャンスです。応援してます！",
+       "vi": "Quản lý ơi, cơ hội bỏ thuốc đấy. Em ủng hộ!"
+      },
+      {
+       "speaker": "manager",
+       "tone": "angry",
+       "ja": "余計なお世話だ！",
+       "vi": "Không cần em lo!"
+      }
+     ],
+     "handsOver": "nothing"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "自分で作ったルールに、自分が引っかかってますねぇ。",
+       "vi": "Quản lý dính ngay vào quy định mình đặt ra kìa."
+      },
+      {
+       "speaker": "manager",
+       "tone": "scared",
+       "ja": "ぐぬぬ……",
+       "vi": "Hừ hừ..."
+      }
+     ],
+     "handsOver": "nothing"
     }
    ]
   },
@@ -4199,6 +4620,54 @@
        "tone": "angry",
        "ja": "アイスちゃうやん！",
        "vi": "Có còn là kem đâu!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "アイス温めたら、それただの甘い水ですよ。ほな、チンします。",
+       "vi": "Hâm kem thì thành nước đường thôi. Vậy em quay nhé."
+      },
+      {
+       "speaker": "customer",
+       "tone": "scared",
+       "ja": "ほんまにやるんか！",
+       "vi": "Làm thật à!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "ホットアイス、新商品です。ストローでどうぞ。",
+       "vi": "Kem nóng, sản phẩm mới. Mời dùng ống hút."
+      },
+      {
+       "speaker": "customer",
+       "tone": "angry",
+       "ja": "飲み物やん！",
+       "vi": "Thành đồ uống rồi!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "歯にしみるなら、歯医者さんへどうぞ。地図書きます。",
+       "vi": "Buốt răng thì mời đi nha sĩ. Em vẽ bản đồ cho."
+      },
+      {
+       "speaker": "customer",
+       "tone": "scared",
+       "ja": "そっちか……",
+       "vi": "Hóa ra vậy..."
       }
      ]
     }
@@ -4389,6 +4858,59 @@
       }
      ],
      "gesture": "carry"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "十二個、ひとつの袋にぎゅうぎゅう！リボンで封印しました。",
+       "vi": "Mười hai món nhét chặt một túi! Thắt nơ niêm phong rồi."
+      },
+      {
+       "speaker": "customer",
+       "tone": "angry",
+       "ja": "別々言うたやろ！",
+       "vi": "Đã bảo để riêng!"
+      }
+     ],
+     "gesture": "carry",
+     "choice": 0
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "袋の中に袋、また袋。開けるたびに、私のことを思い出してください。",
+       "vi": "Túi trong túi, lại túi. Mỗi lần mở xin nhớ tới em."
+      },
+      {
+       "speaker": "customer",
+       "tone": "scared",
+       "ja": "呪いか！",
+       "vi": "Lời nguyền à!"
+      }
+     ],
+     "choice": 1
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "袋代、一枚三円。十二枚で三十六円。……袋、全部有料です。",
+       "vi": "Túi ba yên một cái. Mười hai cái ba mươi sáu yên. ...túi tính tiền hết nhé."
+      },
+      {
+       "speaker": "customer",
+       "tone": "scared",
+       "ja": "金取るんかい！",
+       "vi": "Còn tính tiền à!"
+      }
+     ],
+     "gesture": "carry",
+     "choice": 0
     }
    ]
   },

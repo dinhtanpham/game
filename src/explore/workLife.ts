@@ -2,6 +2,8 @@ import { distance, type Point } from '../engine/worldCoords';
 import { GameClock } from './gameClock';
 import type { WalletState } from './interiors';
 import { MOOD, Mood, Wanted } from './mood';
+import { loadBank, PokeDeck, type Bank, type Branch, type Line, type Side } from './pokeBank';
+import POKE_LINES from './pokeLines.json';
 import type { Save } from './saveGame';
 import { Shift, type PaySlip, type ShiftEvent } from './shift';
 import { ShiftDirector, type Raised } from './shiftDirector';
@@ -14,8 +16,9 @@ export type SpotId = 'exit' | 'shop' | 'rest' | 'eat' | 'clock' | 'nap' | 'mic' 
 /** What her life tells the game to show: `pick` of a `choice` applies the choice at `index` of `labels`, once, and gives what follows. */
 export type LifeEvent =
   | { type: 'toast'; text: string }
-  | { type: 'phone'; text: string; route: boolean }
-  | { type: 'choice'; title: string; line: string; labels: string[]; pick(index: number): LifeEvent[] }
+  | { type: 'phone'; text: string; route: boolean; lines: Line[] }
+  | { type: 'choice'; title: string; line: string; opening: Line; kind?: string; labels: string[]; pick(index: number): LifeEvent[] }
+  | { type: 'speech'; lines: Line[]; kind?: string }
   | { type: 'slip'; slip: PaySlip; lightDays: number }
   | { type: 'gesture'; gesture: Gesture }
   | { type: 'light' };
@@ -30,8 +33,10 @@ const WHO: Record<Who, { title: string; name: string }> = {
   clerk: { title: 'Đồng nghiệp', name: 'đồng nghiệp' },
   fryer: { title: 'Nồi chiên', name: 'nồi chiên' },
 };
-const PING = 'Tới ca rồi! Ca 09:00–15:00 ở FamilyMart.';
-const VOICEMAIL = 'Lời nhắn của Quản lý (店長): “Hôm nay em quên ca à?! Tôi phải tự chiên Famichiki, cháy mất hai mẻ rồi! Mai nhớ tới nhé!”';
+/** The two buttons of every card: doing as told, and doing it her way. */
+export const LABELS = ['Normal', 'Phá cách'];
+/** The lines Poke keeps, as shipped with the game. */
+export const POKE_BANK: Bank = loadBank(POKE_LINES).bank;
 const BURST = '“AAAAAAA!!!” Xả hết! Cả cửa hàng đứng hình hai giây. Nhẹ hẳn cả người.';
 
 /** What she can eat at home of what she bought, and how much each eases the meter. */
@@ -65,9 +70,11 @@ export class WorkLife {
   /** Counts the catches, so that the card of an earlier one stays dead. */
   private catches = 0;
   private told: number[];
+  private deck: PokeDeck;
 
   /** A `save` puts the clock, the shift, the meter and `wallet` back as they were; the stars are not kept. */
-  constructor(private wallet: WalletState, save: Save | null, private random: () => number) {
+  constructor(private wallet: WalletState, save: Save | null, private random: () => number, bank: Bank = POKE_BANK) {
+    this.deck = new PokeDeck(bank, random);
     this.clock = new GameClock(save?.clock);
     this.shift = new Shift(save?.shift);
     this.mood = new Mood(save?.mood);
@@ -162,9 +169,10 @@ export class WorkLife {
   caught(): LifeEvent[] {
     this.cornered = true;
     const catchId = ++this.catches;
-    return [this.card(WHO.manager.title, CAUGHT.line, [CAUGHT.meek, CAUGHT.talkBack], () => this.cornered && this.catches === catchId, choice => {
+    return [this.card(WHO.manager.title, this.deck.caughtOpening(), () => this.cornered && this.catches === catchId, side => {
       this.cornered = false;
-      const events = this.act(choice);
+      const { branch, choice } = this.deck.caught(side);
+      const events = this.act(choice, branch);
       if (choice === CAUGHT.meek) this.wanted.clear();
       else {
         this.wanted.set(TALK_BACK_STARS);
@@ -220,10 +228,15 @@ export class WorkLife {
   /** Turns what the shift says into what the game shows: the call, the payslip, the manager's voicemail. */
   private hear(told: ShiftEvent[], events: LifeEvent[]) {
     for (const e of told) {
-      if (e.type === 'ping') events.push({ type: 'phone', text: PING, route: true });
+      if (e.type === 'ping') events.push(this.phone('ping', true));
       else if (e.type === 'ended') events.push(...this.pay(e.slip));
-      else events.push(...this.vent(MOOD.skipped), { type: 'phone', text: VOICEMAIL, route: false });
+      else events.push(...this.vent(MOOD.skipped), this.phone('voicemail', false));
     }
+  }
+
+  private phone(kind: 'ping' | 'voicemail', route: boolean): LifeEvent {
+    const lines = this.deck.said(kind);
+    return { type: 'phone', text: lines.map(l => l.vi).join(' '), route, lines };
   }
 
   /** Runs the one director of this shift, made the first time she is in the store while working. */
@@ -282,38 +295,42 @@ export class WorkLife {
     return this.mood.vent(by) ? [{ type: 'light' }] : [];
   }
 
-  /** Applies what a choice or a piece of mischief does to the meter and the stars, and tells its gesture and its reply. */
-  private act(done: { reply: string; endure?: number; vent?: number; stars?: number; gesture?: Gesture }): LifeEvent[] {
+  /**
+   * Applies what a choice or a piece of mischief does to the meter and the stars, and tells its gesture and its reply;
+   * a choice acted out by Poke's `branch` is told in its lines and with its gesture instead.
+   */
+  private act(done: { reply: string; endure?: number; vent?: number; stars?: number; gesture?: Gesture }, branch?: Branch, kind?: string): LifeEvent[] {
     const events: LifeEvent[] = [];
     if (done.endure) this.mood.endure(done.endure);
     const light = done.vent ? this.vent(done.vent) : [];
     if (done.stars) this.wanted.add(done.stars);
-    if (done.gesture) events.push({ type: 'gesture', gesture: done.gesture });
-    events.push(toast(done.reply), ...light);
+    const gesture = branch ? branch.gesture ?? done.gesture : done.gesture;
+    if (gesture) events.push({ type: 'gesture', gesture });
+    events.push(branch ? { type: 'speech', lines: branch.lines, ...(kind ? { kind } : {}) } : toast(done.reply), ...light);
     return events;
   }
 
   private ask(raised: Raised): LifeEvent {
     const { situation } = raised;
-    return this.card(WHO[situation.who].title, situation.line, [situation.right, ...situation.wrong], () => this.director?.raised === raised, choice => {
-      const events = this.act(choice);
+    return this.card(WHO[situation.who].title, this.deck.opening(situation.id), () => this.director?.raised === raised, side => {
+      const { branch, choice } = this.deck.branch(situation.id, side);
+      const events = this.act(choice, branch, situation.kind);
       if (choice.effect === 'freeForAll') this.store?.crowd.scatter();
       this.director?.settle();
       if (choice.effect === 'punchOut') events.push(...this.punchOut(true));
       return events;
-    });
+    }, situation.kind);
   }
 
-  /** A card of `choices`: the first pick made while it is still `open` is applied, and no other. */
-  private card(title: string, line: string, choices: Choice[], open: () => boolean, apply: (choice: Choice) => LifeEvent[]): LifeEvent {
+  /** A card of Normal and Phá cách after `opening`: the first pick made while it is still `open` is applied, and no other. */
+  private card(title: string, opening: Line, open: () => boolean, apply: (side: Side) => LifeEvent[], kind?: string): LifeEvent {
     let picked = false;
     return {
-      type: 'choice', title, line, labels: choices.map(c => c.label),
+      type: 'choice', title, line: opening.vi, opening, ...(kind ? { kind } : {}), labels: [...LABELS],
       pick: index => {
-        const choice = choices[index];
-        if (picked || !choice || !open()) return [];
+        if (picked || (index !== 0 && index !== 1) || !open()) return [];
         picked = true;
-        return apply(choice);
+        return apply(index === 0 ? 'normal' : 'wild');
       },
     };
   }

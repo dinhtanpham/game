@@ -33,6 +33,7 @@ import { WorkLife, type LifeEvent, type SpotId } from './workLife';
 import { managerFigure } from './storeLife';
 import { CHASE_STARS } from './storeStaff';
 import { StreetChase } from './streetChase';
+import { Voices } from './voice';
 import { SoundManager } from '../audio/soundManager';
 import type { Point } from '../engine/worldCoords';
 
@@ -132,7 +133,8 @@ async function explore() {
   const persist = () => {
     if (!restarting) writeSave(localStorage, life.save());
   };
-  /** Shows what her day says: toasts, the phone, the choice card, the payslip, her gestures. */
+  const voices = new Voices(line => lifeHud.subtitle(line));
+  /** Shows what her day says: toasts, the phone, the choice card, the payslip, her gestures; the lines are spoken. */
   function show(events: LifeEvent[]) {
     for (const e of events) {
       if (e.type === 'toast') hud.toast(e.text);
@@ -146,21 +148,27 @@ async function explore() {
           },
         } : undefined);
         sound.chime();
+        voices.say(e.lines);
       } else if (e.type === 'gesture') player.play(e.gesture);
-      else if (e.type === 'choice') lifeHud.choose(e.title, e.line, e.labels, index => {
-        show(e.pick(index));
-        persist();
-      });
+      else if (e.type === 'choice') {
+        lifeHud.choose(e.title, e.line, e.labels, index => {
+          show(e.pick(index));
+          persist();
+        }, e.opening.ja);
+        voices.say([e.opening], e.kind);
+      }
       else if (e.type === 'slip') {
         lifeHud.slip(e.slip, e.lightDays);
         persist();
-      } else lifeHud.light();
+      } else if (e.type === 'speech') voices.say(e.lines, e.kind);
+      else lifeHud.light();
     }
     if (events.length) hud.setWallet(wallet);
   }
   lifeHud.burst.addEventListener('click', () => show(life.burst()));
   lifeHud.mute.addEventListener('click', () => {
-    sound.muted = !sound.muted;
+    sound.muted = voices.muted = !sound.muted;
+    if (sound.muted) voices.stop();
     lifeHud.mute.setAttribute('aria-pressed', String(sound.muted));
   });
   lifeHud.restart.addEventListener('click', () => {

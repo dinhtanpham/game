@@ -1,6 +1,8 @@
+import type { Line, Speaker } from './pokeBank';
 import type { PaySlip } from './shift';
 
 const PHONE_TIME = 8000, LIGHT_TIME = 2600, STARS = 5;
+const NAMES: Record<Speaker, string> = { her: 'Cô ấy', customer: 'Khách', manager: 'Quản lý (店長)', clerk: 'Đồng nghiệp' };
 const yen = (amount: number) => `¥${amount.toLocaleString('en-US')}`;
 
 /** Text set on `element` only when it changes, so that the setters can run every frame. */
@@ -36,7 +38,12 @@ export function makeLifeHud(app: HTMLElement) {
   const choice = document.createElement('dialog');
   choice.className = 'life-card';
   choice.setAttribute('aria-labelledby', 'life-card-title');
-  choice.innerHTML = '<h2 id="life-card-title"></h2><p class="life-card-line"></p><div class="life-card-choices"></div>';
+  choice.innerHTML = '<h2 id="life-card-title"></h2><p class="life-card-ja" lang="ja"></p><p class="life-card-line"></p><div class="life-card-choices"></div>';
+  const subtitle = document.createElement('div');
+  subtitle.className = 'life-subtitle';
+  subtitle.setAttribute('role', 'status');
+  subtitle.hidden = true;
+  subtitle.innerHTML = '<b></b><p lang="ja"></p><small></small>';
   const slipDialog = document.createElement('dialog');
   slipDialog.className = 'life-card life-slip';
   slipDialog.setAttribute('aria-labelledby', 'life-slip-title');
@@ -49,7 +56,7 @@ export function makeLifeHud(app: HTMLElement) {
   const stack = document.createElement('div');
   stack.className = 'life-stack';
   stack.append(panel, phoneCard);
-  app.append(stack, lightEl, choice, slipDialog);
+  app.append(stack, lightEl, subtitle, choice, slipDialog);
 
   const restart = document.createElement('button');
   restart.type = 'button';
@@ -120,16 +127,19 @@ export function makeLifeHud(app: HTMLElement) {
       clearTimeout(phoneTimer);
       phoneTimer = window.setTimeout(hidePhone, PHONE_TIME);
     },
-    /** A modal card: it closes only when one of `labels` is picked, and tells `pick` which. */
-    choose(title: string, line: string, labels: string[], pick: (index: number) => void) {
+    /** A modal card: it closes only when one of `labels` is picked, and tells `pick` which; `ja` is the line in Japanese. */
+    choose(title: string, line: string, labels: string[], pick: (index: number) => void, ja = '') {
       choice.querySelector('h2')!.textContent = title;
+      const jaEl = choice.querySelector<HTMLElement>('.life-card-ja')!;
+      jaEl.textContent = ja;
+      jaEl.hidden = !ja;
       choice.querySelector('.life-card-line')!.textContent = line;
       const list = choice.querySelector<HTMLElement>('.life-card-choices')!;
       list.replaceChildren(...labels.map((label, index) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = index === 0 ? 'life-right' : 'life-wrong';
-        button.innerHTML = `<small>${index === 0 ? 'Làm đúng' : 'Làm bậy'}</small>`;
+        button.innerHTML = `<small>${index === 0 ? 'Làm đúng, nhịn' : 'Làm bậy, xả'}</small>`;
         button.append(label);
         button.addEventListener('click', () => {
           choice.close();
@@ -157,6 +167,17 @@ export function makeLifeHud(app: HTMLElement) {
         return row;
       }));
       if (!slipDialog.open) slipDialog.showModal();
+    },
+    /** The line being said, with who says it and its Vietnamese; null hides it. */
+    subtitle(line: Line | null) {
+      subtitle.hidden = !line || (!line.ja && !line.vi);
+      if (!line) return;
+      subtitle.dataset.speaker = line.speaker;
+      subtitle.querySelector('b')!.textContent = NAMES[line.speaker];
+      const ja = subtitle.querySelector<HTMLElement>('p')!;
+      ja.textContent = line.ja;
+      ja.hidden = !line.ja;
+      subtitle.querySelector('small')!.textContent = line.vi;
     },
     light() {
       lightEl.hidden = false;

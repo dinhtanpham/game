@@ -11,6 +11,7 @@ import { CAUGHT, MISCHIEF, type Choice, type Gesture, type Mischief, type Who } 
 import type { StoreCrowd } from './storeCrowd';
 import type { StoreLayout } from './storeLayout';
 import { CHASE_STARS, type StoreStaff } from './storeStaff';
+import type { StreetSituation } from './streetSituations';
 
 export type SpotId = 'exit' | 'shop' | 'rest' | 'eat' | 'clock' | 'nap' | 'mic' | 'snack';
 /** What her life tells the game to show: `pick` of a `choice` applies the choice at `index` of `labels`, once, and gives what follows. */
@@ -178,6 +179,30 @@ export class WorkLife {
         this.wanted.set(TALK_BACK_STARS);
         this.store?.staff.stall(HEAD_START);
       }
+      return events;
+    })];
+  }
+
+  /** Someone stopped her on the street with `situation`: a card of Normal and Phá cách, answered once. */
+  streetCard(situation: StreetSituation): LifeEvent {
+    const title = situation.who === 'police' ? 'Cảnh sát' : 'Người qua đường';
+    let open = true;
+    return this.card(title, this.deck.streetOpening(situation.id), () => open, side => {
+      open = false;
+      const { branch, choice } = this.deck.street(situation.id, side);
+      return this.act(choice, branch, situation.kind);
+    }, situation.kind);
+  }
+
+  /** The police caught her on the street: saying sorry clears the stars; talking back keeps two. No fine, ever. */
+  policeCaught(): LifeEvent[] {
+    let open = true;
+    return [this.card('Cảnh sát', this.deck.policeOpening(), () => open, side => {
+      open = false;
+      const { branch, choice } = this.deck.policeCaught(side);
+      const events = this.act(choice, branch);
+      if (side === 'normal') this.wanted.clear();
+      else this.wanted.set(TALK_BACK_STARS);
       return events;
     })];
   }

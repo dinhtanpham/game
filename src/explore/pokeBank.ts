@@ -1,7 +1,8 @@
-import { CAUGHT, SITUATIONS, type Choice, type Gesture, type Situation } from './situations';
+import { CAUGHT, SITUATIONS, type Choice, type Gesture } from './situations';
+import { POLICE_CAUGHT, STREET_SITUATIONS } from './streetSituations';
 
 /** Who speaks a line: her, or the other side of a situation. */
-export type Speaker = 'her' | 'customer' | 'manager' | 'clerk';
+export type Speaker = 'her' | 'customer' | 'manager' | 'clerk' | 'passerby' | 'police';
 /** How a line is said; the voice follows it. */
 export type Tone = 'normal' | 'angry' | 'sarcastic' | 'happy' | 'scared' | 'whisper' | 'shout';
 /** One line, spoken in Japanese (`ja`) and shown with its Vietnamese (`vi`). An empty `ja` is shown and not spoken. */
@@ -14,9 +15,12 @@ export type Branch = { lines: Line[]; gesture?: Gesture; effect?: Choice['effect
 export type Side = 'normal' | 'wild';
 export type SituationLines = { openings: Line[]; normal: Branch[]; wild: Branch[] };
 /** What Poke writes: the lines of each situation by id, of being caught, of the 08:30 call and of the manager's voicemail. */
-export type Bank = { situations: Record<number, SituationLines>; caught: SituationLines; ping: Line[][]; voicemail: Line[][] };
+export type Bank = {
+  situations: Record<number, SituationLines>; caught: SituationLines; ping: Line[][]; voicemail: Line[][];
+  street: Record<number, SituationLines>; policeCaught: SituationLines;
+};
 
-export const SPEAKERS: Speaker[] = ['her', 'customer', 'manager', 'clerk'];
+export const SPEAKERS: Speaker[] = ['her', 'customer', 'manager', 'clerk', 'passerby', 'police'];
 export const TONES: Tone[] = ['normal', 'angry', 'sarcastic', 'happy', 'scared', 'whisper', 'shout'];
 const GESTURES: Gesture[] = ['scan', 'carry', 'shoo', 'eat', 'shout', 'flee'];
 const MAX_LINES = 4, MAX_JA = 80, MAX_VI = 160, RECENT = 3;
@@ -54,9 +58,13 @@ function matches(choices: Choice[], branch: Pick<Branch, 'effect' | 'handsOver'>
   return choices.filter(c => (c.effect ?? null) === (branch.effect ?? null) && (c.handsOver ?? null) === (branch.handsOver ?? null));
 }
 
-function choicesOf(situation: Situation | 'caught', side: Side): Choice[] {
-  if (situation === 'caught') return [side === 'normal' ? CAUGHT.meek : CAUGHT.talkBack];
-  return side === 'normal' ? [situation.right] : situation.wrong;
+/** A card's two ways out: a situation's own, or the two answers to being caught. */
+type Ways = { right: Choice; wrong: Choice[] };
+const CAUGHT_WAYS: Ways = { right: CAUGHT.meek, wrong: [CAUGHT.talkBack] };
+const POLICE_WAYS: Ways = { right: POLICE_CAUGHT.meek, wrong: [POLICE_CAUGHT.talkBack] };
+
+function choicesOf(ways: Ways, side: Side): Choice[] {
+  return side === 'normal' ? [ways.right] : ways.wrong;
 }
 
 function branchOf(value: unknown, choices: Choice[]): Branch | string {
@@ -77,7 +85,7 @@ function branchOf(value: unknown, choices: Choice[]): Branch | string {
   return branch;
 }
 
-function entryOf(value: unknown, of: Situation | 'caught', where: string, problems: string[]): SituationLines {
+function entryOf(value: unknown, of: Ways, where: string, problems: string[]): SituationLines {
   const entry: SituationLines = { openings: [], normal: [], wild: [] };
   if (!fields(value)) {
     problems.push(`${where}: not an object`);
@@ -111,14 +119,21 @@ function saidOf(value: unknown, where: string, problems: string[]): Line[][] {
 /** Reads Poke's bank: whatever does not follow the format, or would act out no choice of its side, is left out with a reason. */
 export function loadBank(raw: unknown): { bank: Bank; problems: string[] } {
   const problems: string[] = [];
-  const bank: Bank = { situations: {}, caught: { openings: [], normal: [], wild: [] }, ping: [], voicemail: [] };
+  const empty = (): SituationLines => ({ openings: [], normal: [], wild: [] });
+  const bank: Bank = { situations: {}, caught: empty(), ping: [], voicemail: [], street: {}, policeCaught: empty() };
   if (!fields(raw)) return { bank, problems: ['the bank is not an object'] };
   for (const [id, value] of Object.entries(fields(raw.situations) ? raw.situations : {})) {
     const situation = SITUATIONS.find(s => String(s.id) === id);
     if (!situation) problems.push(`situations.${id}: no such situation`);
     else bank.situations[situation.id] = entryOf(value, situation, `situations.${id}`, problems);
   }
-  if (raw.caught !== undefined) bank.caught = entryOf(raw.caught, 'caught', 'caught', problems);
+  for (const [id, value] of Object.entries(fields(raw.street) ? raw.street : {})) {
+    const situation = STREET_SITUATIONS.find(s => String(s.id) === id);
+    if (!situation) problems.push(`street.${id}: no such street situation`);
+    else bank.street[situation.id] = entryOf(value, situation, `street.${id}`, problems);
+  }
+  if (raw.caught !== undefined) bank.caught = entryOf(raw.caught, CAUGHT_WAYS, 'caught', problems);
+  if (raw.policeCaught !== undefined) bank.policeCaught = entryOf(raw.policeCaught, POLICE_WAYS, 'policeCaught', problems);
   bank.ping = saidOf(raw.ping, 'ping', problems);
   bank.voicemail = saidOf(raw.voicemail, 'voicemail', problems);
   return { bank, problems };
@@ -133,7 +148,27 @@ export class PokeDeck {
   /** What the character of situation `id` says first. */
   opening(id: number): Line {
     const situation = SITUATIONS.find(s => s.id === id)!;
-    return this.draw(`open ${id}`, this.bank.situations[id]?.openings ?? []) ?? { speaker: speakerOf(situation), tone: 'normal', ja: '', vi: situation.line };
+    const speaker: Speaker = situation.who === 'fryer' ? 'her' : situation.who;
+    return this.draw(`open ${id}`, this.bank.situations[id]?.openings ?? []) ?? { speaker, tone: 'normal', ja: '', vi: situation.line };
+  }
+
+  /** What the passer-by or the officer of street situation `id` says first, and how it goes on along `side`. */
+  streetOpening(id: number): Line {
+    const situation = STREET_SITUATIONS.find(s => s.id === id)!;
+    return this.draw(`street open ${id}`, this.bank.street[id]?.openings ?? []) ?? { speaker: situation.who, tone: 'normal', ja: '', vi: situation.line };
+  }
+
+  street(id: number, side: Side): { branch: Branch; choice: Choice } {
+    return this.along(`street ${side} ${id}`, this.bank.street[id]?.[side] ?? [], choicesOf(STREET_SITUATIONS.find(s => s.id === id)!, side));
+  }
+
+  /** The officer's words when the police catch her, and how it goes on. */
+  policeOpening(): Line {
+    return this.draw('open police', this.bank.policeCaught.openings) ?? { speaker: 'police', tone: 'angry', ja: '', vi: POLICE_CAUGHT.line };
+  }
+
+  policeCaught(side: Side): { branch: Branch; choice: Choice } {
+    return this.along(`${side} police`, this.bank.policeCaught[side], choicesOf(POLICE_WAYS, side));
   }
 
   /** How situation `id` goes on along `side`, with the choice whose numbers apply. */
@@ -148,7 +183,7 @@ export class PokeDeck {
   }
 
   caught(side: Side): { branch: Branch; choice: Choice } {
-    return this.along(`${side} caught`, this.bank.caught[side], choicesOf('caught', side));
+    return this.along(`${side} caught`, this.bank.caught[side], choicesOf(CAUGHT_WAYS, side));
   }
 
   /** The lines of the 08:30 call or of the voicemail. */
@@ -177,8 +212,4 @@ export class PokeDeck {
     this.recent.set(key, keep > 0 ? [...recent, index].slice(-keep) : []);
     return list[index];
   }
-}
-
-function speakerOf(situation: Situation): Speaker {
-  return situation.who === 'fryer' ? 'her' : situation.who;
 }

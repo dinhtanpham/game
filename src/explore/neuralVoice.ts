@@ -1,5 +1,6 @@
 import type { Bank, Line, Speaker, Tone } from './pokeBank';
 import { SITUATIONS } from './situations';
+import { STREET_SITUATIONS } from './streetSituations';
 
 /**
  * The recorded voices: every Japanese line of Poke's bank is read once, before the game is published, by one of two
@@ -16,11 +17,15 @@ const SPEAKER: Record<Speaker, NeuralVoice> = {
   clerk: { voice: NANAMI, rate: 0, pitch: 12, volume: 0 },
   manager: { voice: KEITA, rate: 5, pitch: -8, volume: 0 },
   customer: { voice: KEITA, rate: 0, pitch: 4, volume: 0 },
+  passerby: { voice: KEITA, rate: 0, pitch: 0, volume: 0 },
+  police: { voice: KEITA, rate: 0, pitch: -4, volume: 0 },
 };
 const KIND: Record<string, Partial<NeuralVoice>> = {
   granny: { voice: NANAMI, rate: -15, pitch: -10 }, parent: { voice: NANAMI, pitch: -4 }, kid: { voice: NANAMI, rate: 5, pitch: 30 },
   grandpa: { voice: KEITA, rate: -15, pitch: -14 }, tipsy: { voice: KEITA, rate: -12, pitch: -4 }, student: { voice: KEITA, rate: 8, pitch: 16 },
   office: { voice: KEITA, rate: 8 }, worker: { voice: KEITA, pitch: -10 },
+  obachan: { voice: NANAMI, rate: 10, pitch: -6 }, neighbour: { voice: NANAMI, rate: -10, pitch: -12 }, tourist: { voice: KEITA, rate: -5, pitch: 6 },
+  scout: { voice: KEITA, rate: 12, pitch: 8 }, cyclist: { voice: KEITA, rate: 8, pitch: -4 },
 };
 const TONE: Record<Tone, Shift> = {
   normal: {}, angry: { rate: 10, volume: 10 }, sarcastic: { rate: -10, pitch: -3 }, happy: { rate: 5, pitch: 8 },
@@ -29,7 +34,7 @@ const TONE: Record<Tone, Shift> = {
 
 /** Who reads a line said by `speaker` in `tone`; `kind` is the kind of customer. */
 export function neuralVoice(speaker: Speaker, tone: Tone, kind?: string): NeuralVoice {
-  const base = { ...SPEAKER[speaker], ...(speaker === 'customer' && kind ? KIND[kind] : {}) }, t = TONE[tone];
+  const base = { ...SPEAKER[speaker], ...((speaker === 'customer' || speaker === 'passerby') && kind ? KIND[kind] : {}) }, t = TONE[tone];
   return { voice: base.voice, rate: base.rate + (t.rate ?? 0), pitch: base.pitch + (t.pitch ?? 0), volume: base.volume + (t.volume ?? 0) };
 }
 
@@ -66,7 +71,13 @@ export function voiceJobs(bank: Bank): VoiceJob[] {
     if (!lines) continue;
     for (const line of [...lines.openings, ...lines.normal.flatMap(b => b.lines), ...lines.wild.flatMap(b => b.lines)]) add(line, s.kind);
   }
-  const { caught, ping, voicemail } = bank;
+  for (const s of STREET_SITUATIONS) {
+    const lines = bank.street[s.id];
+    if (!lines) continue;
+    for (const line of [...lines.openings, ...lines.normal.flatMap(b => b.lines), ...lines.wild.flatMap(b => b.lines)]) add(line, s.kind);
+  }
+  const { caught, ping, voicemail, policeCaught } = bank;
+  for (const line of [...policeCaught.openings, ...policeCaught.normal.flatMap(b => b.lines), ...policeCaught.wild.flatMap(b => b.lines)]) add(line);
   for (const line of [...caught.openings, ...caught.normal.flatMap(b => b.lines), ...caught.wild.flatMap(b => b.lines), ...ping.flat(), ...voicemail.flat(), ...GREETINGS]) add(line);
   return [...jobs.values()];
 }

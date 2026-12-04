@@ -2,7 +2,7 @@ import type { Line, Speaker } from './pokeBank';
 import type { PaySlip } from './shift';
 
 const PHONE_TIME = 8000, LIGHT_TIME = 2600, STARS = 5;
-const NAMES: Record<Speaker, string> = { her: 'Cô ấy', customer: 'Khách', manager: 'Quản lý (店長)', clerk: 'Đồng nghiệp' };
+const NAMES: Record<Speaker, string> = { her: 'Cô ấy', customer: 'Khách', manager: 'Quản lý (店長)', clerk: 'Đồng nghiệp', passerby: 'Người qua đường', police: 'Cảnh sát' };
 const yen = (amount: number) => `¥${amount.toLocaleString('en-US')}`;
 
 /** Text set on `element` only when it changes, so that the setters can run every frame. */

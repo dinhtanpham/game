@@ -950,3 +950,38 @@ test('with Poke\'s lines the 08:30 call and the voicemail are spoken in Poke\'s 
   const mail = until(d, SHIFT.end + 1).find(e => e.type === 'phone');
   assert.ok(mail && mail.type === 'phone' && POKE_BANK.voicemail.includes(mail.lines) && !mail.route);
 });
+
+test('on the street a passer-by\'s card asks Normal or Phá cách, and its choice moves the meter and the stars, once', async () => {
+  const { STREET_SITUATIONS } = await import('./streetSituations');
+  const d = day(null, 7, POKE_BANK), { life, wallet } = d, s = STREET_SITUATIONS[0];
+  const shown = life.streetCard(s);
+  assert.equal(shown.type, 'choice');
+  if (shown.type !== 'choice') return;
+  assert.deepEqual(shown.labels, LABELS);
+  assert.equal(shown.kind, s.kind);
+  const told = shown.pick(1);
+  assert.equal(life.mood.value, 60 - s.wrong[0].vent!);
+  assert.equal(life.wanted.stars, s.wrong[0].stars);
+  assert.ok(told.some(e => e.type === 'speech'));
+  assert.deepEqual(shown.pick(0), []);
+  assert.equal(wallet.yen, 5000);
+});
+
+test('caught by the police she can say sorry and the stars go, or talk back and keep two; neither costs a yen', () => {
+  const d = day(null, 7, POKE_BANK), { life, wallet } = d;
+  life.wanted.set(4);
+  const [meek] = life.policeCaught();
+  assert.equal(meek.type, 'choice');
+  if (meek.type !== 'choice') return;
+  assert.equal(meek.title, 'Cảnh sát');
+  assert.deepEqual(meek.labels, LABELS);
+  meek.pick(0);
+  assert.equal(life.wanted.stars, 0);
+  life.wanted.set(4);
+  const [bold] = life.policeCaught();
+  if (bold.type !== 'choice') return;
+  const told = bold.pick(1);
+  assert.equal(life.wanted.stars, 2);
+  assert.ok(told.some(e => e.type === 'gesture' && e.gesture === 'flee'));
+  assert.equal(wallet.yen, 5000);
+});

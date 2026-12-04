@@ -11,8 +11,12 @@ const BASE: Record<Speaker, VoiceSettings> = {
   customer: { pitch: 1.0, rate: 1.0, volume: 1 },
   manager: { pitch: 0.88, rate: 1.05, volume: 1 },
   clerk: { pitch: 1.06, rate: 1.0, volume: 1 },
+  passerby: { pitch: 1.0, rate: 1.0, volume: 1 },
+  police: { pitch: 0.92, rate: 1.0, volume: 1 },
 };
 const KIND: Record<string, Partial<VoiceSettings>> = {
+  obachan: { pitch: 1.04, rate: 1.1 }, neighbour: { pitch: 0.97, rate: 0.9 }, tourist: { rate: 0.95 }, scout: { pitch: 1.05, rate: 1.12 },
+  cyclist: { rate: 1.1 },
   granny: { pitch: 0.97, rate: 0.88 }, grandpa: { pitch: 0.84, rate: 0.88 }, student: { pitch: 1.12, rate: 1.06 },
   kid: { pitch: 1.3, rate: 1.04 }, tipsy: { pitch: 0.93, rate: 0.9 }, office: { rate: 1.08 }, worker: { pitch: 0.9 },
   parent: { pitch: 1.08 },
@@ -32,7 +36,7 @@ const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 /** How `speaker` says a line in `tone`; `kind` is the kind of customer, which changes their voice. */
 export function voiceFor(speaker: Speaker, tone: Tone, kind?: string): VoiceSettings {
-  const base = { ...BASE[speaker], ...(speaker === 'customer' && kind ? KIND[kind] : {}) }, t = TONE[tone];
+  const base = { ...BASE[speaker], ...((speaker === 'customer' || speaker === 'passerby') && kind ? KIND[kind] : {}) }, t = TONE[tone];
   return { pitch: clamp(base.pitch * t.pitch, 0, 2), rate: clamp(base.rate * t.rate, 0.5, 2), volume: clamp(base.volume * t.volume, 0.05, 1) };
 }
 
@@ -46,6 +50,7 @@ export function pickVoice<V extends VoiceInfo>(voices: V[], speaker: Speaker): V
   const order: Record<Speaker, V[]> = {
     her: [...female, ...other, ...male], manager: [...male, ...other, ...female],
     clerk: [...female.slice(1), ...other, ...female, ...male], customer: [...other, ...male, ...female],
+    passerby: [...other, ...female, ...male], police: [...male, ...other, ...female],
   };
   return order[speaker][0] ?? null;
 }

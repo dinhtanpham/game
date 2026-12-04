@@ -11,12 +11,18 @@ import { StoreCrowd, type CrowdEvent } from './storeCrowd';
 import { StoreNav } from './storeNav';
 import { StoreStaff } from './storeStaff';
 import { seededRandom } from './surfaces';
-import { WorkLife, type LifeEvent, type SpotId, type WorkStore } from './workLife';
+import { loadBank } from './pokeBank';
+import { LABELS, POKE_BANK, WorkLife, type LifeEvent, type SpotId, type WorkStore } from './workLife';
 
 const L = FAMILYMART_FURUKAWA, NAV = new StoreNav(L);
 const CLOCK: Point = { x: L.timeClock.x, z: L.timeClock.z }, FLOOR: Point = { x: -1.2, z: 2.6 }, STREET: Point = { x: 40, z: 40 };
 const TILL: Point = { x: L.registers[1].staff.x, z: L.registers[1].staff.z };
-const CALL: LifeEvent = { type: 'phone', text: 'Tới ca rồi! Ca 09:00–15:00 ở FamilyMart.', route: true };
+const PING = 'Tới ca rồi! Ca 09:00–15:00 ở FamilyMart.';
+const CALL: LifeEvent = { type: 'phone', text: PING, route: true, lines: [{ speaker: 'manager', tone: 'normal', ja: '', vi: PING }] };
+/** No lines of Poke's: every card then tells the situation's own Vietnamese words, which these tests check. */
+const PLAIN = loadBank({}).bank;
+/** What a choice says when there are no lines of Poke's: its reply, as her one line. */
+const said = (reply: string): LifeEvent => ({ type: 'speech', lines: [{ speaker: 'her', tone: 'normal', ja: '', vi: reply }] });
 const NAMES = { customer: 'khách', manager: 'quản lý', clerk: 'đồng nghiệp', fryer: 'nồi chiên' };
 const ANYTIME = SITUATIONS.filter(row => !row.when);
 
@@ -26,9 +32,9 @@ type Slip = Extract<LifeEvent, { type: 'slip' }>;
 /** Her life with its wallet: `store` is the store she is in, `at` where she stands, `told` everything her life has said, `visits` what the customers did. */
 type Day = { life: WorkLife; wallet: WalletState; store: WorkStore | null; at: Point; told: LifeEvent[]; visits: CrowdEvent[] };
 
-function day(save: Save | null = null, seed = 7): Day {
+function day(save: Save | null = null, seed = 7, bank = PLAIN): Day {
   const wallet: WalletState = { yen: 5000, items: {} };
-  return { life: new WorkLife(wallet, save, seededRandom(seed)), wallet, store: null, at: STREET, told: [], visits: [] };
+  return { life: new WorkLife(wallet, save, seededRandom(seed), bank), wallet, store: null, at: STREET, told: [], visits: [] };
 }
 
 /** A save in the middle of day 1, at `minute`, punched in at 08:50. */
@@ -146,7 +152,7 @@ test('a whole day: the call, punching in, a wrong choice, being caught, the pays
   assert.equal(life.shift.late, false);
 
   d.at = FLOOR;
-  const raised = nextRaised(d), { situation } = raised, wrong = situation.wrong[0];
+  const raised = nextRaised(d), { situation } = raised;
   assert.equal(situation.when, undefined);
   assert.equal(life.prompt({ ...raised.at }, null), `Nói chuyện với ${NAMES[situation.who]}`);
   assert.equal(life.prompt({ x: raised.at.x, z: raised.at.z + 1.7 }, 'exit'), `Nói chuyện với ${NAMES[situation.who]}`);
@@ -154,14 +160,14 @@ test('a whole day: the call, punching in, a wrong choice, being caught, the pays
   assert.equal(life.interact({ x: raised.at.x + 3, z: raised.at.z }, null), null);
   const asked = card(d, raised);
   assert.equal(asked.line, situation.line);
-  assert.deepEqual(asked.labels, [situation.right, ...situation.wrong].map(c => c.label));
+  assert.deepEqual(asked.labels, LABELS);
   assert.equal(life.raised, raised);
   assert.deepEqual([life.mood.value, life.wanted.stars], [60, 0]);
 
-  const done = pick(d, asked, 1);
-  assert.equal(life.mood.value, 60 - wrong.vent!);
+  const done = pick(d, asked, 1), wrong = situation.wrong.find(c => life.mood.value === 60 - c.vent!)!;
+  assert.ok(wrong, `the meter is at ${life.mood.value}, which no wrong choice gives`);
   assert.equal(life.wanted.stars, wrong.stars);
-  assert.deepEqual(done.filter(e => e.type === 'toast'), [{ type: 'toast', text: wrong.reply }]);
+  assert.deepEqual(done.filter(e => e.type === 'speech'), [said(wrong.reply)]);
   assert.equal(count(done, 'gesture'), wrong.gesture ? 1 : 0);
   assert.equal(life.raised, null);
   assert.equal(life.prompt(d.at, null), null);
@@ -175,13 +181,13 @@ test('a whole day: the call, punching in, a wrong choice, being caught, the pays
   assert.equal(cards.length, 1);
   const [cornered] = cards;
   assert.equal(cornered.line, CAUGHT.line);
-  assert.deepEqual(cornered.labels, [CAUGHT.meek.label, CAUGHT.talkBack.label]);
+  assert.deepEqual(cornered.labels, LABELS);
   assert.ok(life.wanted.stars >= 3, `${life.wanted.stars} stars when he caught her`);
   const fedUp = life.mood.value;
   const fled = pick(d, cornered, 1);
   assert.equal(life.wanted.stars, 2);
   assert.equal(life.mood.value, fedUp - 15);
-  assert.deepEqual(fled.slice(0, 2), [{ type: 'gesture', gesture: 'flee' }, { type: 'toast', text: CAUGHT.talkBack.reply }]);
+  assert.deepEqual(fled.slice(0, 2), [{ type: 'gesture', gesture: 'flee' }, said(CAUGHT.talkBack.reply)]);
   assert.deepEqual(cornered.pick(0), []);
   assert.equal(life.wanted.stars, 2);
 
@@ -275,7 +281,8 @@ test('three days of always misbehaving never cost her a yen, every shift pays in
 });
 
 test('walking out on the manager at closing time pays the shift in full, once', () => {
-  const d = day(working(868)), { life, wallet } = d;
+  const walkingOut = loadBank({ situations: { 7: { wild: [{ lines: [{ speaker: 'her', tone: 'shout', ja: '無理です！', vi: 'Không ạ!' }], effect: 'punchOut' }] } } }).bank;
+  const d = day(working(868), 7, walkingOut), { life, wallet } = d;
   enter(d);
   const raised = nextRaised(d, 30), { situation } = raised, walkOut = situation.wrong[0];
   assert.equal(situation.when, 'closing');
@@ -283,7 +290,7 @@ test('walking out on the manager at closing time pays the shift in full, once', 
   assert.ok(life.clock.minute < SHIFT.end - 10);
   const done = pick(d, card(d, raised), 1);
   assert.deepEqual(slips(done), [{ type: 'slip', slip: { day: 1, minutes: 370, pay: 7400, late: false, leftEarly: true }, lightDays: 0 }]);
-  assert.deepEqual(done.filter(e => e.type === 'toast'), [{ type: 'toast', text: walkOut.reply }]);
+  assert.deepEqual(done.filter(e => e.type === 'speech'), [{ type: 'speech', lines: [{ speaker: 'her', tone: 'shout', ja: '無理です！', vi: 'Không ạ!' }] }]);
   assert.equal(wallet.yen, 5000 + 7400);
   assert.deepEqual([life.shift.phase, life.mood.value, life.wanted.stars], ['done', 35, 2]);
   assert.equal(life.raised, null);
@@ -321,7 +328,7 @@ test('announcing that everything is free sends the queue back to the shelves, th
   assert.ok(asker, 'the customer who asked is at the till');
   d.visits.length = 0;
   const done = pick(d, card(d, raised), 1);
-  assert.deepEqual(done.map(e => e.type), ['gesture', 'toast']);
+  assert.deepEqual(done.map(e => e.type), ['gesture', 'speech']);
   d.at = TILL;
   step(d);
   assert.deepEqual(waiting.map(c => c.state), waiting.map(() => 'browsing'));
@@ -603,7 +610,7 @@ test('with one or two stars the manager comes to scold her and the stars still f
   assert.equal(count(run(d, 30), 'choice'), 0);
   assert.equal(life.wanted.stars, 3);
   const meter = life.mood.value;
-  assert.deepEqual(pick(d, cards[0], 0), [{ type: 'toast', text: CAUGHT.meek.reply }]);
+  assert.deepEqual(pick(d, cards[0], 0), [said(CAUGHT.meek.reply)]);
   assert.deepEqual([life.wanted.stars, life.mood.value], [0, meter + 5]);
   assert.deepEqual(cards[0].pick(1), []);
   assert.equal(count(run(d, 30), 'choice'), 0);
@@ -636,10 +643,10 @@ test('out of the store the stars fade one per 20 s, and a chaser on the street c
 
   life.wanted.set(4);
   const [first] = life.caught().filter(isCard), [second] = life.caught().filter(isCard);
-  assert.deepEqual(second.labels, [CAUGHT.meek.label, CAUGHT.talkBack.label]);
+  assert.deepEqual(second.labels, LABELS);
   assert.equal(second.title, 'Quản lý (店長)');
   assert.deepEqual(second.pick(5), []);
-  assert.deepEqual(second.pick(1).map(e => e.type), ['gesture', 'toast']);
+  assert.deepEqual(second.pick(1).map(e => e.type), ['gesture', 'speech']);
   assert.deepEqual([life.wanted.stars, life.mood.value], [2, 45]);
   assert.deepEqual(first.pick(0), []);
   assert.deepEqual([life.wanted.stars, life.mood.value], [2, 45]);
@@ -903,4 +910,34 @@ test('eating the meter down to 0 is a light day like any other', () => {
   d.wallet.items = { onigiri: 1 };
   assert.ok(d.life.interact(STREET, 'eat')!.some(e => e.type === 'light'));
   assert.equal(d.life.mood.value, 0);
+});
+
+test('with Poke\'s lines every card asks Normal or Phá cách, opens on a line of Poke\'s and is answered in Poke\'s words', () => {
+  const d = day(null, 7, POKE_BANK), { life } = d;
+  punchedIn(d);
+  for (let i = 0; i < 6; i++) {
+    const raised = nextRaised(d), { situation } = raised, shown = card(d, raised), lines = POKE_BANK.situations[situation.id];
+    assert.deepEqual(shown.labels, ['Normal', 'Phá cách']);
+    assert.ok(lines.openings.includes(shown.opening), `${situation.id}: the opening is not one of Poke's`);
+    assert.equal(shown.line, shown.opening.vi);
+    const side = i % 2 === 0 ? 'normal' : 'wild', before = life.mood.value, stars = life.wanted.stars;
+    const told = pick(d, shown, side === 'normal' ? 0 : 1);
+    const speech = told.find((e): e is Extract<LifeEvent, { type: 'speech' }> => e.type === 'speech');
+    assert.ok(speech && lines[side].some(b => b.lines === speech.lines), `${situation.id} ${side}: not Poke's words`);
+    const choices = side === 'normal' ? [situation.right] : situation.wrong;
+    assert.ok(choices.some(c => (c.endure ? Math.min(100, before + c.endure) : Math.max(0, before - (c.vent ?? 0))) === life.mood.value), `${situation.id} ${side}: meter ${before} → ${life.mood.value}`);
+    assert.ok(life.wanted.stars >= stars);
+    if (life.wanted.stars) life.wanted.set(0);
+  }
+});
+
+test('with Poke\'s lines the 08:30 call and the voicemail are spoken in Poke\'s words', () => {
+  const d = day(null, 7, POKE_BANK);
+  const [call] = until(d, SHIFT.ping);
+  assert.equal(call.type, 'phone');
+  if (call.type !== 'phone') return;
+  assert.ok(POKE_BANK.ping.includes(call.lines));
+  assert.equal(call.text, call.lines.map(l => l.vi).join(' '));
+  const mail = until(d, SHIFT.end + 1).find(e => e.type === 'phone');
+  assert.ok(mail && mail.type === 'phone' && POKE_BANK.voicemail.includes(mail.lines) && !mail.route);
 });

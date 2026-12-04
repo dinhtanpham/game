@@ -154,7 +154,8 @@ async function explore() {
       else if (e.type === 'slip') {
         lifeHud.slip(e.slip, e.lightDays);
         persist();
-      } else lifeHud.light();
+      } else if (e.type === 'speech') hud.toast(e.lines.map(l => l.vi).join(' '));
+      else lifeHud.light();
     }
     if (events.length) hud.setWallet(wallet);
   }

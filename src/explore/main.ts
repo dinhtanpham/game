@@ -33,6 +33,8 @@ import { POKE_BANK, WorkLife, type LifeEvent, type SpotId } from './workLife';
 import { managerFigure } from './storeLife';
 import { CHASE_STARS } from './storeStaff';
 import { StreetChase } from './streetChase';
+import { StreetEncounters, stepToward } from './streetEncounters';
+import { streetFigure, streetMark } from './streetFigures';
 import { Voices } from './voice';
 import { GREETINGS } from './neuralVoice';
 import { SoundManager } from '../audio/soundManager';
@@ -89,7 +91,7 @@ async function explore() {
   if (software) addBakedShadows(scene, data, lightDirection);
   const camera = new THREE.PerspectiveCamera(56, 1, 0.09, 540);
   const minimap = new Minimap(hud.minimap, hud.coordinates, data);
-  const people = new PeopleMeshes(scene, MAX_PEDESTRIANS + 5);
+  const people = new PeopleMeshes(scene, MAX_PEDESTRIANS + 8);
   scene.add(makeHome(data));
   const neighbours = new Neighbours(scene);
   const entrances = buildEntrances();
@@ -193,6 +195,51 @@ async function explore() {
   window.addEventListener('pagehide', persist);
   const chase = new StreetChase(), chaser = managerFigure();
   let chaseAt: number | null = null;
+  const encounters = new StreetEncounters(Math.random), mark = streetMark();
+  scene.add(mark);
+  /** Whoever has stopped her on the street: their figure, where it stands, and until when it lingers after she answered. */
+  let met: { person: ReturnType<typeof streetFigure>; at: Point; heading: number; leaveAt: number | null } | null = null;
+  const police = new StreetChase(), officer = streetFigure('police', 11);
+  let policeAt: number | null = null;
+  const patrol = { person: streetFigure('police', 13), at: { x: 0, z: 0 }, to: { x: 0, z: 0 }, active: false, next: 80 };
+  const freeOnFoot = (p: Point) => walkable.canStand(p, 0.3);
+  /** A place `far` metres from her where someone can stand, off the roadway when there is one. */
+  function spawnNear(far: number): Point | null {
+    let fallback: Point | null = null;
+    for (const r of [far, far * 0.8, far * 0.6, far * 0.45]) {
+      for (let i = 0; i < 16; i++) {
+        const a = Math.random() * Math.PI * 2, p = { x: point.x + Math.sin(a) * r, z: point.z + Math.cos(a) * r };
+        if (!walkable.canStand(p, 0.4)) continue;
+        if (!traffic.lanes.onStreet(p)) return p;
+        fallback ??= p;
+      }
+      if (fallback) return fallback;
+    }
+    return fallback;
+  }
+  function endEncounter() {
+    encounters.done();
+    met = null;
+    mark.visible = false;
+  }
+  function stopPolice() {
+    police.stop();
+    policeAt = null;
+  }
+  /** The police caught her: the card, after which talking back lets her run on 3 s ahead. */
+  function caughtByPolice(): LifeEvent[] {
+    return life.policeCaught().map(e => e.type !== 'choice' ? e : {
+      ...e,
+      pick: (index: number) => {
+        const told = e.pick(index);
+        if (told.length && life.wanted.stars > 0 && !interior.active) {
+          police.start(police.runner, police.runner);
+          police.stall(HEAD_START);
+        }
+        return told;
+      },
+    });
+  }
   const pillar = new THREE.Mesh(
     new THREE.CylinderGeometry(0.9, 0.9, 26, 24, 1, true),
     new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false }),
@@ -267,6 +314,9 @@ async function explore() {
 
   function enterInterior(entrance: (typeof entrances)[number]) {
     stopChase();
+    stopPolice();
+    if (met) endEncounter();
+    patrol.active = false;
     if (riding) setRiding(false);
     if (drivenVehicle) exitDrivenVehicle();
     const active = interior.enter(entrance);
@@ -349,6 +399,23 @@ async function explore() {
       return;
     }
 
+    const stopped = encounters.current;
+    if (met && stopped && met.leaveAt === null && Math.hypot(met.at.x - point.x, met.at.z - point.z) < 2.4) {
+      const lingering = met;
+      show([life.streetCard(stopped.situation)].map(e => e.type !== 'choice' ? e : {
+        ...e,
+        pick: (index: number) => {
+          const told = e.pick(index);
+          if (told.length) {
+            lingering.leaveAt = elapsed + 4;
+            mark.visible = false;
+          }
+          return told;
+        },
+      }));
+      return;
+    }
+
     const entrance = nearestEntrance(point, entrances);
     if (entrance) {
       enterInterior(entrance);
@@ -381,6 +448,8 @@ async function explore() {
   function reset() {
     if (interior.active) leaveInterior();
     stopChase();
+    stopPolice();
+    if (met) endEncounter();
     if (drivenVehicle) exitDrivenVehicle();
     point = { ...walkable.spawn };
     vx = vz = 0;
@@ -460,6 +529,14 @@ async function explore() {
       }),
       walkScene: scene,
       walkLife: life,
+      walkStreet: {
+        encounters, police, patrol,
+        bring: () => {
+          if (met) met.at = { x: point.x + 1.2, z: point.z + 0.3 };
+          if (patrol.active) patrol.at = { x: point.x - 3, z: point.z + 2 };
+          return Boolean(met);
+        },
+      },
       walkShow: show,
     });
     const query = new URLSearchParams(location.search);
@@ -654,6 +731,10 @@ async function explore() {
       hud.setPrompt(`Xuống ${drivenVehicle.kind.label}`);
       return;
     }
+    if (met && met.leaveAt === null && encounters.current && Math.hypot(met.at.x - point.x, met.at.z - point.z) < 2.4) {
+      hud.setPrompt(encounters.current.situation.who === 'police' ? 'Nói chuyện với cảnh sát' : 'Nói chuyện với người qua đường');
+      return;
+    }
     const entrance = nearestEntrance(point, entrances);
     if (entrance) {
       hud.setPrompt(`Vào ${entrance.name}`);
@@ -741,12 +822,86 @@ async function explore() {
           hud.toast('Quản lý bỏ cuộc rồi!');
         }
       }
+      if (!paused()) {
+        for (const ev of encounters.update(dt, { indoors: false, busy: chase.active || police.active || policeAt !== null, riding })) {
+          if (ev.type === 'ignored') {
+            met = null;
+            mark.visible = false;
+            continue;
+          }
+          const at = spawnNear(14);
+          if (!at) {
+            encounters.done();
+            continue;
+          }
+          met = { person: streetFigure(ev.encounter.situation.kind, 20 + Math.floor(Math.random() * 90)), at, heading: 0, leaveAt: null };
+        }
+        if (met) {
+          const close = Math.hypot(met.at.x - point.x, met.at.z - point.z);
+          if (met.leaveAt !== null && elapsed >= met.leaveAt) endEncounter();
+          else if (met.leaveAt === null && close > 1.4) {
+            const from = met.at;
+            met.at = stepToward(from, point, encounters.current?.situation.who === 'police' ? 1.6 : 1.35, dt, freeOnFoot);
+            if (met.at !== from) met.heading = Math.atan2(met.at.x - from.x, from.z - met.at.z);
+          } else if (met.leaveAt === null) {
+            encounters.arrived();
+            met.heading = Math.atan2(point.x - met.at.x, met.at.z - point.z);
+          }
+        }
+        if (!police.active && !chase.active && chaseAt === null && life.wanted.stars >= CHASE_STARS) {
+          policeAt ??= elapsed + 3;
+          if (elapsed >= policeAt) {
+            const from = spawnNear(22);
+            policeAt = null;
+            if (from) {
+              police.start(from, from);
+              hud.toast('Cảnh sát tới kìa! Chạy thôi!');
+            }
+          }
+        } else if (life.wanted.stars < CHASE_STARS) policeAt = null;
+        if (police.active && life.wanted.stars === 0) police.stop();
+        const state = police.update(dt, point, freeOnFoot);
+        if (state === 'caught') show(caughtByPolice());
+        else if (state === 'gaveUp') {
+          show(life.escaped());
+          hud.toast('Cảnh sát bỏ cuộc rồi!');
+        }
+        patrol.next -= dt;
+        if (!patrol.active && patrol.next <= 0 && !police.active) {
+          const from = spawnNear(26);
+          patrol.next = 70 + Math.random() * 50;
+          if (from) Object.assign(patrol, { active: true, at: from, to: { x: 2 * point.x - from.x, z: 2 * point.z - from.z } });
+        }
+        if (patrol.active) {
+          const from = patrol.at;
+          patrol.at = stepToward(from, patrol.to, 1.2, dt, freeOnFoot);
+          if (patrol.at === from || Math.hypot(patrol.at.x - patrol.to.x, patrol.at.z - patrol.to.z) < 0.2) patrol.active = false;
+          else patrol.person.heading = Math.atan2(patrol.at.x - from.x, from.z - patrol.at.z);
+        }
+      }
+      const extras = [];
+      if (met) {
+        met.person.heading = met.heading;
+        met.person.pose(met.at, met.leaveAt === null && Math.hypot(met.at.x - point.x, met.at.z - point.z) > 1.4 ? 1.35 : 0, elapsed, dt);
+        extras.push(met.person);
+        mark.visible = met.leaveAt === null;
+        mark.position.set(met.at.x, 2.35 + Math.sin(elapsed * 5) * 0.08, met.at.z);
+      }
+      if (police.active) {
+        officer.heading = police.runner.heading;
+        officer.pose(police.runner, police.runner.speed, elapsed, dt);
+        extras.push(officer);
+      }
+      if (patrol.active) {
+        patrol.person.pose(patrol.at, 1.2, elapsed, dt);
+        extras.push(patrol.person);
+      }
       const chasing = chase.active ? [chaser] : [];
       if (chase.active) {
         chaser.heading = chase.runner.heading;
         chaser.pose(chase.runner, chase.runner.speed, elapsed, dt);
       }
-      people.update([...neighbours.update(point, elapsed, dt), ...walkers, ...chasing]);
+      people.update([...neighbours.update(point, elapsed, dt), ...walkers, ...chasing, ...extras]);
       pillar.visible = life.shift.canPunchIn(life.clock);
       traffic.update(point, walkers.map(({ root }) => ({ x: root.position.x, z: root.position.z })), elapsed, dt);
       railway.update(elapsed);

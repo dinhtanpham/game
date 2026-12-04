@@ -105,3 +105,15 @@ test('a branch can name which choice of its side it acts out, and then that very
   assert.equal(loadBank(raw({ 7: entry([branch()], [branch({ choice: 1, effect: 'punchOut' })]) })).problems.length, 1, 'the earphones do not punch out');
   assert.deepEqual(loadBank(raw({ 7: entry([branch()], [branch({ choice: 0, effect: 'punchOut' })]) })).problems, []);
 });
+
+test('the street and the police have lines enough in the bank Poke keeps', async () => {
+  const { STREET_SITUATIONS } = await import('./streetSituations');
+  const raw = (await import('./pokeLines.json', { with: { type: 'json' } })).default;
+  const { bank, problems } = loadBank(raw);
+  assert.deepEqual(problems, []);
+  for (const s of STREET_SITUATIONS) {
+    const lines = bank.street[s.id];
+    assert.ok(lines && lines.openings.length >= 2 && lines.normal.length >= 4 && lines.wild.length >= 4, `street ${s.id}`);
+  }
+  assert.ok(bank.policeCaught.openings.length >= 3 && bank.policeCaught.normal.length >= 3 && bank.policeCaught.wild.length >= 3);
+});

@@ -7756,5 +7756,2282 @@
     "vi": "Em ở đâu hả! Ai xếp kệ onigiri bây giờ! Mai nhất định phải tới!"
    }
   ]
- ]
+ ],
+ "street": {
+  "101": {
+   "openings": [
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "あら、あんた！飴ちゃん食べ。ほんで彼氏おるん？給料なんぼ？",
+     "vi": "Ơ cháu! Ăn kẹo đi. Thế có người yêu chưa? Lương bao nhiêu?"
+    },
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "ちょっと聞いて〜。あんた、どこに勤めてんの？",
+     "vi": "Này nghe bác hỏi. Cháu làm ở đâu đấy?"
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "ありがとうございます……彼氏は、まあ……",
+       "vi": "Cảm ơn bác... người yêu thì... ừm..."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "おるんやな！どんな子？",
+       "vi": "Có rồi hả! Đứa nào thế?"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（初対面で給料聞く？……我慢）",
+       "vi": "(Mới gặp đã hỏi lương?... nhịn)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "普通です、普通。",
+       "vi": "Bình thường thôi ạ."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "飴ちゃん、いただきます。",
+       "vi": "Cháu xin viên kẹo ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "もう一個あげるわ！",
+       "vi": "Cho thêm viên nữa!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "コンビニで働いてます。",
+       "vi": "Cháu làm ở konbini ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "えらいなぁ！今度行くわ！",
+       "vi": "Giỏi ghê! Bữa nào bác ghé!"
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "おばちゃんこそ、彼氏おるん？年金なんぼ？",
+       "vi": "Thế bác có người yêu chưa? Lương hưu bao nhiêu ạ?"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "あははは！あんたおもろいな！",
+       "vi": "Ha ha ha! Cháu buồn cười ghê!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "私の給料、飴ちゃん百個分です。",
+       "vi": "Lương cháu bằng một trăm viên kẹo ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "安っ！",
+       "vi": "Rẻ thế!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "個人情報なんで、飴ちゃん十個で教えます。",
+       "vi": "Thông tin cá nhân, mười viên kẹo em mới kể."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "商売上手やな！",
+       "vi": "Biết buôn bán ghê!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "彼氏はおらんけど、おばちゃんの息子さん紹介して〜",
+       "vi": "Cháu chưa có, bác giới thiệu con trai bác đi~"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "うちの子、五十歳やで！",
+       "vi": "Con bác năm mươi rồi đấy!"
+      }
+     ]
+    }
+   ]
+  },
+  "102": {
+   "openings": [
+    {
+     "speaker": "passerby",
+     "tone": "normal",
+     "ja": "この袋、家まで持ってくれへん？近いで、三キロ！",
+     "vi": "Xách giùm bác mấy túi về nhà nhé? Gần thôi, ba cây số!"
+    },
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "あんた若いから、力あるやろ？",
+     "vi": "Cháu trẻ khỏe mà, xách được chứ?"
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "はい、持ちます。",
+       "vi": "Vâng, cháu xách ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "ええ子やなぁ。",
+       "vi": "Ngoan quá."
+      }
+     ],
+     "gesture": "carry"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（三キロは近ないで……）",
+       "vi": "(Ba cây số mà gần à...)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "着きましたよ。",
+       "vi": "Tới nơi rồi bác ạ."
+      }
+     ],
+     "gesture": "carry"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "重いのは私が持ちますね。",
+       "vi": "Túi nặng để cháu xách."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "飴ちゃん一袋あげるわ。",
+       "vi": "Cho cháu cả túi kẹo."
+      }
+     ],
+     "gesture": "carry"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "ゆっくり行きましょう。",
+       "vi": "Mình đi từ từ nhé bác."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "優しいなぁ。",
+       "vi": "Hiền ghê."
+      }
+     ],
+     "gesture": "carry"
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "一袋につき飴ちゃん一個、重いのは二個です。",
+       "vi": "Mỗi túi một viên kẹo, túi nặng hai viên ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "angry",
+       "ja": "高いわ！一個にまけて！",
+       "vi": "Đắt thế! Bớt còn một viên!"
+      },
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "ほな三個で手打ちで。",
+       "vi": "Thôi chốt ba viên nhé."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "配達料、大阪価格でお願いします。",
+       "vi": "Phí giao hàng tính giá Osaka nhé bác."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "sarcastic",
+       "ja": "大阪価格は値切ってなんぼや！",
+       "vi": "Giá Osaka là phải mặc cả!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "三キロ？ほな三分の一だけ持ちます。",
+       "vi": "Ba cây số? Vậy cháu xách một phần ba thôi."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "どこで交代すんねん！",
+       "vi": "Rồi đổi người ở đâu!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "袋は持てませんけど、応援はしますね。ファイト！",
+       "vi": "Túi thì không xách được, nhưng cháu cổ vũ nhé. Cố lên!"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "angry",
+       "ja": "口だけかいな！",
+       "vi": "Chỉ được cái miệng!"
+      }
+     ]
+    }
+   ]
+  },
+  "103": {
+   "openings": [
+    {
+     "speaker": "passerby",
+     "tone": "whisper",
+     "ja": "（電柱に抱きつく）京橋駅……ひっく……どっち？",
+     "vi": "(Ôm cột điện) Ga Kyobashi... hức... lối nào?"
+    },
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "ねえちゃん……駅……駅どこや〜",
+     "vi": "Em ơi... ga... ga đâu~"
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "この道をまっすぐ行って、右です。",
+       "vi": "Đi thẳng đường này rồi rẽ phải ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "おおきに〜",
+       "vi": "Cảm ơn nha~"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "地図、書いときますね。",
+       "vi": "Để em vẽ bản đồ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "電柱さん、ありがとう……",
+       "vi": "Cảm ơn anh cột điện..."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（それ、電柱やで……）",
+       "vi": "(Đó là cột điện mà...)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "気をつけてくださいね。",
+       "vi": "Chú đi cẩn thận nhé."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "タクシー、呼びましょうか？",
+       "vi": "Em gọi taxi cho chú nhé?"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "優しいなぁ……",
+       "vi": "Tốt bụng quá..."
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "夕日の方へまっすぐ。三匹目の猫で右です。",
+       "vi": "Cứ đi về phía hoàng hôn. Tới con mèo thứ ba thì rẽ phải."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "猫……数えるわ……",
+       "vi": "Mèo... để chú đếm..."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "京橋？その電柱に聞いたら教えてくれますよ。",
+       "vi": "Kyobashi ạ? Chú hỏi cái cột điện đó là biết."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "whisper",
+       "ja": "電柱さん……京橋は……？",
+       "vi": "Cột điện ơi... Kyobashi...?"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "駅まで、スキップで行くと早いですよ。",
+       "vi": "Nhảy chân sáo tới ga là nhanh nhất đấy."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "スキップや〜！",
+       "vi": "Nhảy chân sáo nào~!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "京橋は、門真から歩いて……三日ですね。",
+       "vi": "Kyobashi từ Kadoma đi bộ... chừng ba ngày ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "三日！？",
+       "vi": "Ba ngày!?"
+      }
+     ]
+    }
+   ]
+  },
+  "104": {
+   "openings": [
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "大阪人やろ？「なんでやねん」言うてみ！",
+     "vi": "Người Osaka mà! Nói “なんでやねん” thử xem!"
+    },
+    {
+     "speaker": "passerby",
+     "tone": "sarcastic",
+     "ja": "ツッコミもできへんの？ほんまに大阪の子？",
+     "vi": "Không biết tsukkomi à? Có đúng dân Osaka không đấy?"
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "……なんでやねん。",
+       "vi": "...なんでやねん."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "angry",
+       "ja": "声小さっ！不合格！",
+       "vi": "Nhỏ quá! Trượt!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "すみません、急いでるんで。",
+       "vi": "Xin lỗi, tôi đang vội ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "sarcastic",
+       "ja": "つまらんなぁ。",
+       "vi": "Chán thật."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "また今度、練習しときます。",
+       "vi": "Lần sau tôi tập thêm ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "宿題やで！",
+       "vi": "Bài tập về nhà đấy!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（知らん人にツッコまんでええやろ……）",
+       "vi": "(Ai lại tsukkomi người lạ...)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "はは……",
+       "vi": "Ha ha..."
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "なんでやねん！",
+       "vi": "Sao lại thế hả!"
+      },
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "（ハリセンでスパーン！）",
+       "vi": "(Quạt giấy: bốp!)"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "……完璧や。弟子にして。",
+       "vi": "...Hoàn hảo. Nhận tôi làm đệ tử."
+      }
+     ],
+     "gesture": "shoo"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "ツッコミ料、千円です。",
+       "vi": "Phí tsukkomi một nghìn yên ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "金取るんかい！",
+       "vi": "Còn thu tiền à!"
+      },
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "なんでやねん！……はい、今のはサービス。",
+       "vi": "なんでやねん! ...lần này miễn phí."
+      }
+     ],
+     "gesture": "shoo"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "知らん人にボケさせんなや！",
+       "vi": "Đừng bắt người lạ làm trò!"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "それ！それが聞きたかってん！",
+       "vi": "Đấy! Muốn nghe câu đó đấy!"
+      }
+     ],
+     "gesture": "shoo"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "はよ帰れ！……あ、ツッコミちゃう、本音や。",
+       "vi": "Về nhà đi! ...à, không phải tsukkomi đâu, thật lòng đấy."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "傷ついたわ……",
+       "vi": "Đau lòng quá..."
+      }
+     ],
+     "gesture": "shoo"
+    }
+   ]
+  },
+  "105": {
+   "openings": [
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "エクスキューズミー！ドウトンボリ？グリコのポーズ、写真お願い！",
+     "vi": "Excuse me! Dotonbori? Chụp tạo dáng Glico giùm nhé!"
+    },
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "ここ、大阪ですか？たこ焼き、どこ？",
+     "vi": "Đây là Osaka à? Takoyaki ở đâu?"
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "道頓堀は、京阪電車で行けますよ。",
+       "vi": "Dotonbori đi tàu Keihan là tới ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "サンキュー！",
+       "vi": "Thank you!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "はい、チーズ！",
+       "vi": "Nào, cười lên!"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "ナイス！",
+       "vi": "Nice!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "たこ焼きなら、駅前にお店ありますよ。",
+       "vi": "Takoyaki thì trước ga có quán ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "オイシイ？",
+       "vi": "Ngon không?"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（ここ門真やで……）",
+       "vi": "(Đây là Kadoma mà...)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "楽しんでくださいね。",
+       "vi": "Chúc vui vẻ ạ."
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "グリコ！（フレーム全部私）",
+       "vi": "Glico! (cả khung hình là tôi)"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "ミー、どこ？",
+       "vi": "Tôi đâu rồi?"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "ここが道頓堀です。ようこそ、門真の道頓堀へ。",
+       "vi": "Đây chính là Dotonbori. Chào mừng tới Dotonbori của Kadoma."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "……川、ない？",
+       "vi": "...Không có sông à?"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "大阪では写真撮る時、みんな「なんでやねん」って言うんですよ。",
+       "vi": "Ở Osaka chụp ảnh ai cũng hô “なんでやねん” đấy."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "ナンデヤネン！",
+       "vi": "Nandeyanen!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "たこ焼きは、今から私が焼きます。三時間待ってね。",
+       "vi": "Takoyaki thì để tôi nướng. Chờ ba tiếng nhé."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "スリー・アワーズ！？",
+       "vi": "Three hours!?"
+      }
+     ]
+    }
+   ]
+  },
+  "106": {
+   "openings": [
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "お姉さん！五分だけアンケートいいですか？人生変えたくないですか？",
+     "vi": "Chị ơi! Khảo sát năm phút thôi! Chị muốn đổi đời không?"
+    },
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "すみませーん！今、幸せですか？",
+     "vi": "Xin lỗi chị! Chị có hạnh phúc không?"
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "急いでますので、すみません。",
+       "vi": "Tôi đang vội, xin lỗi ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "あ、ちょっと……！",
+       "vi": "Ơ, khoan...!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（目を合わせたらあかん……）",
+       "vi": "(Không được nhìn vào mắt...)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "結構です。",
+       "vi": "Thôi khỏi ạ."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "間に合ってます。",
+       "vi": "Tôi ổn rồi ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "sarcastic",
+       "ja": "またまた〜",
+       "vi": "Lại thế~"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "今は、バイト中なんで。",
+       "vi": "Tôi đang đi làm ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "normal",
+       "ja": "じゃあ、また今度！",
+       "vi": "Hẹn lần sau!"
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "逆にアンケートです。質問一、あなたは幸せですか？",
+       "vi": "Ngược lại tôi khảo sát. Câu một: anh có hạnh phúc không?"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "え、僕？",
+       "vi": "Ơ, tôi á?"
+      },
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "質問二十まであります。",
+       "vi": "Có tới câu hai mươi đấy."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "人生変えたいです！まず、あなたが私のシフト代わってください。",
+       "vi": "Muốn đổi đời lắm! Trước hết anh đổi ca cho tôi đi."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "そういうのじゃなくて……",
+       "vi": "Không phải kiểu đó..."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "五分？時給千二百円なんで、百円ください。",
+       "vi": "Năm phút á? Lương giờ tôi 1200 yên, đưa tôi một trăm."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "払うんですか、僕が！？",
+       "vi": "Tôi phải trả á!?"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "幸せかって？今、あなたが去ったら幸せです。",
+       "vi": "Hạnh phúc không à? Anh đi khỏi là tôi hạnh phúc."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "……失礼しました。",
+       "vi": "...Xin thất lễ."
+      }
+     ]
+    }
+   ]
+  },
+  "107": {
+   "openings": [
+    {
+     "speaker": "passerby",
+     "tone": "angry",
+     "ja": "（逆走自転車）どけ！ぼーっと歩くな！",
+     "vi": "(Xe đạp ngược chiều) Tránh ra! Đi đứng gì thế!"
+    },
+    {
+     "speaker": "passerby",
+     "tone": "angry",
+     "ja": "危ないやろ！どこ見てんねん！",
+     "vi": "Nguy hiểm thế! Nhìn đi đâu đấy!"
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "すみません……",
+       "vi": "Xin lỗi ạ..."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "angry",
+       "ja": "気ぃつけや！",
+       "vi": "Cẩn thận vào!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（逆走してんの、そっちやで……）",
+       "vi": "(Đi ngược chiều là ông mà...)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "失礼しました。",
+       "vi": "Thất lễ ạ."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "（壁にぴったり）どうぞ。",
+       "vi": "(Nép sát tường) Mời ông."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "normal",
+       "ja": "ふん。",
+       "vi": "Hừ."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "お気をつけて。",
+       "vi": "Ông đi cẩn thận ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "angry",
+       "ja": "お前もな！",
+       "vi": "Cô cũng thế!"
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "ここ一方通行でーす！逆走でーす！",
+       "vi": "Đây là đường một chiều! Ông đi ngược!"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "うっ……",
+       "vi": "Ực..."
+      },
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "（手作りの標識を掲げる）",
+       "vi": "(Giơ biển tự chế)"
+      }
+     ],
+     "gesture": "shout"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "逆走チャリ、発見ー！皆さん注目！",
+       "vi": "Phát hiện xe đạp ngược chiều! Mọi người chú ý!"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "やめてや！",
+       "vi": "Thôi đi!"
+      }
+     ],
+     "gesture": "shout"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "ぼーっとしてんのは、どっちやねん！",
+       "vi": "Ai mới là người lơ đễnh hả!"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "……すんません。",
+       "vi": "...Xin lỗi."
+      }
+     ],
+     "gesture": "shout"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "そのまま逆走して、北海道まで行ってらっしゃーい！",
+       "vi": "Cứ đi ngược thế tới tận Hokkaido nhé!"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "angry",
+       "ja": "行くか！",
+       "vi": "Ai thèm!"
+      }
+     ],
+     "gesture": "shout"
+    }
+   ]
+  },
+  "108": {
+   "openings": [
+    {
+     "speaker": "passerby",
+     "tone": "angry",
+     "ja": "昨日のゴミ、あんたのやろ？ペットボトルはラベル剥がさなあかんで！",
+     "vi": "Rác hôm qua của cháu à? Chai nhựa phải bóc nhãn chứ!"
+    },
+    {
+     "speaker": "passerby",
+     "tone": "angry",
+     "ja": "分別、ちゃんとしてへんやろ。見てたで。",
+     "vi": "Không phân loại đúng nhé. Bác thấy hết rồi."
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "すみません、やり直します。",
+       "vi": "Cháu xin lỗi, cháu làm lại ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "normal",
+       "ja": "ほな、見とくで。",
+       "vi": "Ừ, bác đứng xem."
+      }
+     ],
+     "gesture": "carry"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（毎朝見張ってるん……？）",
+       "vi": "(Sáng nào bác cũng canh à...?)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "気をつけます。",
+       "vi": "Cháu sẽ chú ý ạ."
+      }
+     ],
+     "gesture": "carry"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "ラベル、全部剥がしました。",
+       "vi": "Cháu bóc hết nhãn rồi ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "やればできるやん。",
+       "vi": "Làm được đấy chứ."
+      }
+     ],
+     "gesture": "carry"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "分別表、冷蔵庫に貼っときます。",
+       "vi": "Cháu dán bảng phân loại lên tủ lạnh ạ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "normal",
+       "ja": "それがええ。",
+       "vi": "Thế là tốt."
+      }
+     ],
+     "gesture": "carry"
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "おばちゃんにも「燃えるゴミ」シール、貼っときますね。",
+       "vi": "Cháu dán nhãn “rác cháy được” lên áo bác nhé."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "誰が燃えるゴミや！",
+       "vi": "Ai là rác cháy được!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "ゴミの中身、そんなに詳しいんですか？探偵さん？",
+       "vi": "Bác rành rác nhà cháu thế, bác là thám tử à?"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "た、たまたまや！",
+       "vi": "T-tình cờ thôi!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "ラベルは剥がしました。おばちゃんの文句も剥がしたいです。",
+       "vi": "Nhãn bóc rồi. Giờ cháu muốn bóc luôn lời càm ràm của bác."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "angry",
+       "ja": "なんやて！",
+       "vi": "Cái gì!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "分別のプロとして、今度おばちゃんのゴミもチェックしますね。",
+       "vi": "Là chuyên gia phân loại, lần sau cháu kiểm tra rác nhà bác nhé."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "うちのはええねん！",
+       "vi": "Nhà bác thì khỏi!"
+      }
+     ]
+    }
+   ]
+  },
+  "109": {
+   "openings": [
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "お姉ちゃん！ピンポンダッシュせえへん？できへんの？",
+     "vi": "Chị ơi! Bấm chuông rồi chạy không? Không dám à?"
+    },
+    {
+     "speaker": "passerby",
+     "tone": "sarcastic",
+     "ja": "大人やのに、こわいん？",
+     "vi": "Người lớn mà sợ à?"
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "人に迷惑かけたらあかんで。",
+       "vi": "Làm phiền người ta là không được nhé."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "はーい……",
+       "vi": "Dạ..."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "代わりに鬼ごっこしよか。",
+       "vi": "Chơi đuổi bắt thay nhé."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "やるやる！",
+       "vi": "Chơi chơi!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（昔やったな……我慢）",
+       "vi": "(Hồi nhỏ mình cũng làm... nhịn)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "早よ帰りや。",
+       "vi": "Về nhà đi các em."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "お母さん、心配してるで。",
+       "vi": "Mẹ các em lo đấy."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "normal",
+       "ja": "わかったー。",
+       "vi": "Biết rồi~"
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "見とき。ピンポン！ピンポン！ピンポン！",
+       "vi": "Xem chị này. Kính coong! Kính coong! Kính coong!"
+      },
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "逃げろー！",
+       "vi": "Chạy thôi!"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "お姉ちゃん速っ！",
+       "vi": "Chị chạy nhanh ghê!"
+      }
+     ],
+     "gesture": "flee"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "一軒だけ？甘いな。一列全部いくで。",
+       "vi": "Một nhà thôi à? Non lắm. Cả dãy luôn."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "師匠……！",
+       "vi": "Sư phụ...!"
+      }
+     ],
+     "gesture": "flee"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "押して隠れて、出てきた人に「こんにちは」って言うのが上級者や。",
+       "vi": "Bấm, trốn, rồi chào người mở cửa mới là cao thủ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "すげー！",
+       "vi": "Đỉnh!"
+      }
+     ],
+     "gesture": "flee"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "shout",
+       "ja": "ピンポーン！……あかん、店長の家や！逃げろ！",
+       "vi": "Kính coong! ...Chết, nhà quản lý! Chạy!"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "誰！？",
+       "vi": "Ai thế!?"
+      }
+     ],
+     "gesture": "flee"
+    }
+   ]
+  },
+  "110": {
+   "openings": [
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "ねえちゃん、百円貸してくれへん？明日返すから、絶対！",
+     "vi": "Em ơi cho chú mượn trăm yên. Mai trả, thề!"
+    },
+    {
+     "speaker": "passerby",
+     "tone": "happy",
+     "ja": "自販機のジュース代、ちょっとだけ……",
+     "vi": "Tiền lon nước ở máy bán hàng thôi mà..."
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "すみません、小銭持ってないんです。",
+       "vi": "Xin lỗi, cháu không có tiền lẻ."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "そうか〜",
+       "vi": "Thế à~"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（明日、絶対おらんやろ……）",
+       "vi": "(Mai chắc chắn chẳng thấy mặt...)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "ごめんなさい。",
+       "vi": "Cháu xin lỗi."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "お水なら、公園にありますよ。",
+       "vi": "Nước thì công viên có vòi đấy chú."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "normal",
+       "ja": "……おおきに。",
+       "vi": "...Cảm ơn."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "気をつけて帰ってくださいね。",
+       "vi": "Chú về cẩn thận nhé."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "優しいなぁ。",
+       "vi": "Tốt bụng ghê."
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "はい、百円！……チョコですけど。",
+       "vi": "Đây, một trăm yên! ...bằng socola nhé."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "食えるんか！",
+       "vi": "Ăn được à!"
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "……うまいな。",
+       "vi": "...Ngon đấy."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "利子は一日百パーセントです。明日二百円な。",
+       "vi": "Lãi một trăm phần trăm một ngày. Mai trả hai trăm nhé."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "闇金や！",
+       "vi": "Cho vay nặng lãi!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "百円の代わりに、自販機の当たりの出し方教えます。",
+       "vi": "Thay trăm yên, cháu dạy chú cách trúng thưởng máy bán hàng."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "happy",
+       "ja": "ほんまか！",
+       "vi": "Thật á!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "借用書、書いてもらえます？ハンコもお願いします。",
+       "vi": "Chú viết giấy vay nợ nhé? Đóng dấu luôn."
+      },
+      {
+       "speaker": "passerby",
+       "tone": "scared",
+       "ja": "……ええわ、もう。",
+       "vi": "...Thôi khỏi."
+      }
+     ]
+    }
+   ]
+  },
+  "111": {
+   "openings": [
+    {
+     "speaker": "police",
+     "tone": "normal",
+     "ja": "ちょっと、自転車のライト点いてへんよ。降りてくれる？",
+     "vi": "Này, đèn xe đạp không sáng. Xuống xe nhé?"
+    },
+    {
+     "speaker": "police",
+     "tone": "normal",
+     "ja": "無灯火は危ないで。止まって。",
+     "vi": "Không đèn nguy hiểm đấy. Dừng lại."
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "すみません、押して帰ります。",
+       "vi": "Xin lỗi, cháu dắt bộ về ạ."
+      },
+      {
+       "speaker": "police",
+       "tone": "normal",
+       "ja": "気をつけてな。",
+       "vi": "Cẩn thận nhé."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（昼間やのに……）",
+       "vi": "(Ban ngày mà...)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "すぐ直します。",
+       "vi": "Cháu sửa ngay ạ."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "電池、買ってきます。",
+       "vi": "Cháu đi mua pin ạ."
+      },
+      {
+       "speaker": "police",
+       "tone": "happy",
+       "ja": "素直やな。",
+       "vi": "Ngoan đấy."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "ご迷惑おかけしました。",
+       "vi": "Làm phiền anh rồi ạ."
+      },
+      {
+       "speaker": "police",
+       "tone": "normal",
+       "ja": "次から頼むで。",
+       "vi": "Lần sau nhớ nhé."
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "（スマホのライトをくわえる）ふぇ、ふいへまふ！",
+       "vi": "(Ngậm đèn điện thoại) Shángg rồi ạ!"
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "……ぷっ。",
+       "vi": "...Phì."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "私の笑顔がライトです。まぶしいでしょ？",
+       "vi": "Nụ cười của em là đèn. Chói không?"
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "……まぶしないわ。",
+       "vi": "...Không chói."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "ライトは心の中で点いてます！",
+       "vi": "Đèn sáng trong tim em ạ!"
+      },
+      {
+       "speaker": "police",
+       "tone": "angry",
+       "ja": "心の中は見えへん！",
+       "vi": "Trong tim ai mà thấy!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "お巡りさんの懐中電灯、貸してください。",
+       "vi": "Cho em mượn đèn pin của anh cảnh sát nhé."
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "貸すか！",
+       "vi": "Không đời nào!"
+      }
+     ]
+    }
+   ]
+  },
+  "112": {
+   "openings": [
+    {
+     "speaker": "police",
+     "tone": "normal",
+     "ja": "傘差し運転は違反やで。知ってる？",
+     "vi": "Vừa đạp xe vừa cầm ô là vi phạm. Biết không?"
+    },
+    {
+     "speaker": "police",
+     "tone": "normal",
+     "ja": "ちょっと止まって。片手運転はあかん。",
+     "vi": "Dừng lại chút. Lái một tay không được."
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "すみません、傘たたみます。",
+       "vi": "Xin lỗi, em gập ô ạ."
+      },
+      {
+       "speaker": "police",
+       "tone": "normal",
+       "ja": "濡れても安全第一や。",
+       "vi": "Ướt chút cũng an toàn là trên hết."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（濡れるやん……我慢）",
+       "vi": "(Ướt hết mất... nhịn)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "気をつけます。",
+       "vi": "Em sẽ chú ý ạ."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "カッパ、買います。",
+       "vi": "Em mua áo mưa ạ."
+      },
+      {
+       "speaker": "police",
+       "tone": "happy",
+       "ja": "それがええ。",
+       "vi": "Thế là tốt."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "押して歩きます。",
+       "vi": "Em dắt bộ ạ."
+      },
+      {
+       "speaker": "police",
+       "tone": "normal",
+       "ja": "よろしい。",
+       "vi": "Được rồi."
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "傘、頭に縛りました！両手フリーです！",
+       "vi": "Em buộc ô lên đầu rồi! Rảnh cả hai tay!"
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "……それはええんか？",
+       "vi": "...Thế có được không nhỉ?"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "傘差し運転ちゃいます。傘が私を運転してます。",
+       "vi": "Không phải em lái cầm ô. Cái ô đang lái em đấy."
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "意味わからん……",
+       "vi": "Không hiểu gì cả..."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "雨の日は、お巡りさんが傘持ってついてきてください。",
+       "vi": "Ngày mưa anh cảnh sát cầm ô chạy theo em nhé."
+      },
+      {
+       "speaker": "police",
+       "tone": "angry",
+       "ja": "何でやねん！",
+       "vi": "Sao lại thế!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "ほな、雨に止んでって言うてください。",
+       "vi": "Vậy anh bảo trời tạnh mưa giùm em."
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "無茶言うな……",
+       "vi": "Đừng đòi vô lý..."
+      }
+     ]
+    }
+   ]
+  },
+  "113": {
+   "openings": [
+    {
+     "speaker": "police",
+     "tone": "normal",
+     "ja": "すみません、ちょっといいですか。どちらへ？カバンの中、見せてもらえる？",
+     "vi": "Xin lỗi, cho hỏi chút. Đi đâu đấy? Cho xem túi nhé?"
+    },
+    {
+     "speaker": "police",
+     "tone": "normal",
+     "ja": "職務質問です。ご協力お願いします。",
+     "vi": "Kiểm tra hành chính. Mong hợp tác."
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "はい、どうぞ。",
+       "vi": "Vâng, mời anh."
+      },
+      {
+       "speaker": "police",
+       "tone": "normal",
+       "ja": "ご協力ありがとう。",
+       "vi": "Cảm ơn đã hợp tác."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（なんで私……？）",
+       "vi": "(Sao lại là mình...?)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "仕事帰りです。",
+       "vi": "Em đi làm về ạ."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "財布とハンカチと、おばあちゃんにもらった飴です。",
+       "vi": "Ví, khăn tay, và kẹo bà cụ cho ạ."
+      },
+      {
+       "speaker": "police",
+       "tone": "happy",
+       "ja": "飴ちゃんか。",
+       "vi": "Kẹo à."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "お疲れ様です。",
+       "vi": "Anh vất vả rồi ạ."
+      },
+      {
+       "speaker": "police",
+       "tone": "happy",
+       "ja": "あんたもな。",
+       "vi": "Cô cũng thế."
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "中身、全部おにぎりです！お一ついかが？",
+       "vi": "Trong túi toàn onigiri! Anh ăn một cái không?"
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "……ツナマヨか。",
+       "vi": "...Cá ngừ mayo à."
+      },
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "おにぎりで買収です。",
+       "vi": "Hối lộ bằng cơm nắm ạ."
+      }
+     ],
+     "gesture": "eat"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "カバンの中に、私の夢が詰まってます。",
+       "vi": "Trong túi chứa đầy ước mơ của em."
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "夢は見せられへんやろ……",
+       "vi": "Ước mơ thì sao cho xem..."
+      }
+     ],
+     "gesture": "eat"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "どちらへ？……お巡りさんの心の中へ。",
+       "vi": "Đi đâu ạ? ...vào trái tim anh cảnh sát."
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "やめてくれ……",
+       "vi": "Thôi đi..."
+      }
+     ],
+     "gesture": "eat"
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "見せる代わりに、お巡りさんのカバンも見せてください。",
+       "vi": "Em cho xem, thì anh cũng cho em xem túi anh."
+      },
+      {
+       "speaker": "police",
+       "tone": "angry",
+       "ja": "あかん！",
+       "vi": "Không được!"
+      }
+     ],
+     "gesture": "eat"
+    }
+   ]
+  },
+  "114": {
+   "openings": [
+    {
+     "speaker": "police",
+     "tone": "normal",
+     "ja": "この自転車、防犯登録してる？番号、読み上げてくれる？",
+     "vi": "Xe này đăng ký chống trộm chưa? Đọc số giùm nhé?"
+    },
+    {
+     "speaker": "police",
+     "tone": "normal",
+     "ja": "盗難車ちゃうか、確認させてな。",
+     "vi": "Để tôi kiểm tra xem có phải xe trộm không."
+    }
+   ],
+   "normal": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "はい、番号は……",
+       "vi": "Vâng, số là..."
+      },
+      {
+       "speaker": "police",
+       "tone": "normal",
+       "ja": "確認できた。行ってよし。",
+       "vi": "Kiểm tra xong. Đi đi."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "whisper",
+       "ja": "（カゴ壊れてるし、盗む人おらんやろ……）",
+       "vi": "(Giỏ hỏng thế này ai thèm trộm...)"
+      },
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "どうぞ、確認してください。",
+       "vi": "Mời anh kiểm tra."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "登録シール、ここです。",
+       "vi": "Tem đăng ký ở đây ạ."
+      },
+      {
+       "speaker": "police",
+       "tone": "happy",
+       "ja": "ありがとう。",
+       "vi": "Cảm ơn."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "normal",
+       "ja": "私のです。十年乗ってます。",
+       "vi": "Xe của em ạ. Đi mười năm rồi."
+      },
+      {
+       "speaker": "police",
+       "tone": "happy",
+       "ja": "大事にしてるな。",
+       "vi": "Giữ gìn kỹ nhỉ."
+      }
+     ]
+    }
+   ],
+   "wild": [
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "紹介します、私の人生のパートナー、オレンジちゃんです。",
+       "vi": "Xin giới thiệu, bạn đời của em: bé Cam."
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "……自転車やろ。",
+       "vi": "...Là xe đạp mà."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "このカゴのボロさ、盗む人いると思います？",
+       "vi": "Giỏ nát thế này, anh nghĩ ai thèm trộm?"
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "……せやな。",
+       "vi": "...Cũng đúng."
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "happy",
+       "ja": "番号は、私の誕生日とオレンジちゃんの誕生日です。",
+       "vi": "Số là sinh nhật em và sinh nhật bé Cam."
+      },
+      {
+       "speaker": "police",
+       "tone": "angry",
+       "ja": "普通に読んで！",
+       "vi": "Đọc bình thường thôi!"
+      }
+     ]
+    },
+    {
+     "lines": [
+      {
+       "speaker": "her",
+       "tone": "sarcastic",
+       "ja": "先に、お巡りさんの自転車の番号も教えてください。",
+       "vi": "Anh đọc số xe anh trước đi đã."
+      },
+      {
+       "speaker": "police",
+       "tone": "scared",
+       "ja": "な、なんで私が……",
+       "vi": "S-sao lại là tôi..."
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "policeCaught": {
+  "openings": [
+   {
+    "speaker": "police",
+    "tone": "shout",
+    "ja": "待ちなさい！警察や！",
+    "vi": "Đứng lại! Cảnh sát đây!"
+   },
+   {
+    "speaker": "police",
+    "tone": "angry",
+    "ja": "なんで逃げるん！止まって！",
+    "vi": "Chạy cái gì! Dừng lại!"
+   },
+   {
+    "speaker": "police",
+    "tone": "angry",
+    "ja": "はぁ、はぁ……やっと捕まえた！",
+    "vi": "Hộc, hộc... cuối cùng cũng bắt được!"
+   }
+  ],
+  "normal": [
+   {
+    "lines": [
+     {
+      "speaker": "her",
+      "tone": "scared",
+      "ja": "す、すみません……",
+      "vi": "X-xin lỗi ạ..."
+     },
+     {
+      "speaker": "police",
+      "tone": "normal",
+      "ja": "今日は注意だけにしとくで。",
+      "vi": "Hôm nay nhắc nhở thôi đấy."
+     }
+    ]
+   },
+   {
+    "lines": [
+     {
+      "speaker": "her",
+      "tone": "normal",
+      "ja": "反省してます……",
+      "vi": "Em đang hối lỗi ạ..."
+     },
+     {
+      "speaker": "police",
+      "tone": "normal",
+      "ja": "ほな、気をつけて帰り。",
+      "vi": "Vậy về cẩn thận nhé."
+     }
+    ]
+   },
+   {
+    "lines": [
+     {
+      "speaker": "her",
+      "tone": "scared",
+      "ja": "もうしません……たぶん。",
+      "vi": "Em không làm nữa... chắc thế."
+     },
+     {
+      "speaker": "police",
+      "tone": "angry",
+      "ja": "たぶんはあかん！",
+      "vi": "“Chắc thế” là không được!"
+     }
+    ]
+   }
+  ],
+  "wild": [
+   {
+    "lines": [
+     {
+      "speaker": "her",
+      "tone": "happy",
+      "ja": "マラソンの練習中です！タイム測ってくれます？",
+      "vi": "Em đang tập marathon! Anh bấm giờ giúp không?"
+     },
+     {
+      "speaker": "police",
+      "tone": "scared",
+      "ja": "え……",
+      "vi": "Ơ..."
+     },
+     {
+      "speaker": "her",
+      "tone": "shout",
+      "ja": "よーい、ドン！",
+      "vi": "Chuẩn bị, chạy!"
+     }
+    ],
+    "gesture": "flee"
+   },
+   {
+    "lines": [
+     {
+      "speaker": "her",
+      "tone": "sarcastic",
+      "ja": "お巡りさん、足遅いですねぇ。鍛え直してきてください。",
+      "vi": "Anh cảnh sát chạy chậm ghê. Về tập thêm đi ạ."
+     },
+     {
+      "speaker": "police",
+      "tone": "angry",
+      "ja": "くっ……！",
+      "vi": "Hừ...!"
+     }
+    ],
+    "gesture": "flee"
+   },
+   {
+    "lines": [
+     {
+      "speaker": "her",
+      "tone": "shout",
+      "ja": "追いかけっこは、大阪の伝統です！",
+      "vi": "Đuổi bắt là truyền thống Osaka đấy!"
+     },
+     {
+      "speaker": "police",
+      "tone": "scared",
+      "ja": "そんな伝統あるか！",
+      "vi": "Làm gì có truyền thống đó!"
+     }
+    ],
+    "gesture": "flee"
+   }
+  ]
+ }
 }

@@ -70,15 +70,15 @@ test('no two buttons of one card read the same', () => {
 test('each row is raised by the character the story is about', () => {
   const cast = (s: Situation) => ({ who: s.who, kind: s.kind, at: s.at, when: s.when });
   const expected: Record<number, Partial<Situation>> = {
-    1: { who: 'customer', at: 'till' }, 2: { who: 'customer', at: 'till' }, 3: { who: 'customer', at: 'till' },
-    4: { who: 'customer', at: 'shelf' }, 5: { who: 'customer', kind: 'tipsy', at: 'shelf' },
+    1: { who: 'customer', kind: 'office', at: 'till' }, 2: { who: 'customer', kind: 'worker', at: 'till' }, 3: { who: 'customer', kind: 'office', at: 'till' },
+    4: { who: 'customer', kind: 'parent', at: 'shelf' }, 5: { who: 'customer', kind: 'tipsy', at: 'shelf' },
     6: { who: 'manager' }, 7: { who: 'manager', when: 'closing' }, 8: { who: 'manager', when: 'late' },
-    9: { who: 'fryer' }, 10: { who: 'clerk' }, 11: { who: 'customer', at: 'till' }, 12: { who: 'customer', at: 'shelf' },
+    9: { who: 'fryer' }, 10: { who: 'clerk' }, 11: { who: 'customer', kind: 'office', at: 'till' }, 12: { who: 'customer', kind: 'student', at: 'shelf' },
     13: { who: 'customer', kind: 'grandpa', at: 'till' }, 14: { who: 'customer', kind: 'granny', at: 'till' },
     15: { who: 'customer', kind: 'student', at: 'till' }, 16: { who: 'customer', kind: 'kid', at: 'till' },
     17: { who: 'customer', kind: 'parent', at: 'till' }, 18: { who: 'manager' },
     19: { who: 'customer', kind: 'office', at: 'till' }, 20: { who: 'customer', kind: 'parent', at: 'till' },
-    21: { who: 'customer', at: 'till' }, 22: { who: 'manager' }, 23: { who: 'clerk' },
+    21: { who: 'customer', kind: 'parent', at: 'till' }, 22: { who: 'manager' }, 23: { who: 'clerk' },
     24: { who: 'customer', kind: 'worker', at: 'shelf' }, 25: { who: 'customer', kind: 'granny', at: 'till' },
     26: { who: 'customer', kind: 'student', at: 'shelf' }, 27: { who: 'manager' }, 28: { who: 'clerk' },
     29: { who: 'customer', kind: 'tipsy', at: 'shelf' }, 30: { who: 'customer', kind: 'office', at: 'till' },

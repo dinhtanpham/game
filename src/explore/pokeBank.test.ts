@@ -92,3 +92,16 @@ test('the bank Poke keeps loads with no problems and has enough of everything', 
   assert.ok(bank.caught.openings.length >= 3 && bank.caught.normal.length >= 3 && bank.caught.wild.length >= 3);
   assert.ok(bank.ping.length >= 3 && bank.voicemail.length >= 3);
 });
+
+test('a branch can name which choice of its side it acts out, and then that very choice applies', () => {
+  const two = SITUATIONS.find(s => s.id === 1)!;
+  assert.equal(two.wrong.length, 2);
+  const { bank, problems } = loadBank(raw({ 1: entry([branch()], [branch({ choice: 1 }), branch({ choice: 1 })]) }));
+  assert.deepEqual(problems, []);
+  const deck = new PokeDeck(bank, seededRandom(5));
+  for (let i = 0; i < 10; i++) assert.equal(deck.branch(1, 'wild').choice, two.wrong[1]);
+  assert.equal(loadBank(raw({ 1: entry([branch()], [branch({ choice: 2 })]) })).problems.length, 1, 'no third way');
+  assert.equal(loadBank(raw({ 1: entry([branch({ choice: 1 })]) })).problems.length, 1, 'Normal has one way');
+  assert.equal(loadBank(raw({ 7: entry([branch()], [branch({ choice: 1, effect: 'punchOut' })]) })).problems.length, 1, 'the earphones do not punch out');
+  assert.deepEqual(loadBank(raw({ 7: entry([branch()], [branch({ choice: 0, effect: 'punchOut' })]) })).problems, []);
+});

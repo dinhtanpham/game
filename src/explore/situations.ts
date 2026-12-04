@@ -24,7 +24,7 @@ export type Situation = {
 /** The forty situations of a shift. No choice hands alcohol or tobacco to a minor, and none costs her anything. */
 export const SITUATIONS: Situation[] = [
   {
-    id: 1, who: 'customer', at: 'till',
+    id: 1, who: 'customer', kind: 'office', at: 'till',
     line: 'Nhanh lên cô ơi! Tôi đang vội lắm rồi đây này!',
     right: { label: 'Xin lỗi, tính thật nhanh', reply: '「すみません！」 Tay quét nhanh như gió. Khách đi luôn, không kịp cả cảm ơn.', endure: 6, gesture: 'scan' },
     wrong: [
@@ -33,7 +33,7 @@ export const SITUATIONS: Situation[] = [
     ],
   },
   {
-    id: 2, who: 'customer', at: 'till',
+    id: 2, who: 'customer', kind: 'worker', at: 'till',
     line: '(ném xấp tiền cái xoạch lên quầy) Đấy! Tính đi!',
     right: { label: 'Nhặt lên, cảm ơn', reply: 'Nhặt từng tờ, vuốt cho phẳng, cúi đầu: 「ありがとうございます」. Nhịn, lại nhịn.', endure: 7 },
     wrong: [
@@ -41,7 +41,7 @@ export const SITUATIONS: Situation[] = [
     ],
   },
   {
-    id: 3, who: 'customer', at: 'till',
+    id: 3, who: 'customer', kind: 'office', at: 'till',
     line: 'Hộp bento này dở quá, tôi mới ăn có một nửa. Trả lại tiền cho tôi!',
     right: { label: 'Xin lỗi, hoàn tiền', reply: 'Cúi đầu 「申し訳ございません」, hoàn đủ tiền. Khách cầm luôn nửa hộp còn lại về.', endure: 7 },
     wrong: [
@@ -49,7 +49,7 @@ export const SITUATIONS: Situation[] = [
     ],
   },
   {
-    id: 4, who: 'customer', at: 'shelf',
+    id: 4, who: 'customer', kind: 'parent', at: 'shelf',
     line: 'Sao ở đây không bán takoyaki mới nướng? Tiện lợi gì mà chẳng tiện tí nào!',
     right: { label: 'Xin lỗi rối rít', reply: '“Xin lỗi quý khách, xin lỗi, xin lỗi ạ...” Cúi đầu bảy lần, khách vẫn cằn nhằn.', endure: 6 },
     wrong: [
@@ -107,7 +107,7 @@ export const SITUATIONS: Situation[] = [
     ],
   },
   {
-    id: 11, who: 'customer', at: 'till',
+    id: 11, who: 'customer', kind: 'office', at: 'till',
     line: 'Hàng dài tới tận tủ kem rồi! Sao chỉ mở có mỗi một quầy thế hả cô?',
     right: { label: 'Tính tiền liên tục', reply: 'Tít tít tít tít! Mười hai khách liền một hơi. Tay mỏi nhừ, miệng vẫn 「ありがとうございました」.', endure: 8, gesture: 'scan' },
     wrong: [
@@ -115,7 +115,7 @@ export const SITUATIONS: Situation[] = [
     ],
   },
   {
-    id: 12, who: 'customer', at: 'shelf',
+    id: 12, who: 'customer', kind: 'student', at: 'shelf',
     line: '(lật tạp chí sột soạt, đứng đọc chùa cả tiếng rồi) Hê hê... tập này hay ghê...',
     right: { label: 'Nhắc khéo', reply: '“Quý khách ơi, tạp chí này để bán ạ...” Khách ừ một tiếng rồi lật sang trang mới.', endure: 5 },
     wrong: [
@@ -190,7 +190,7 @@ export const SITUATIONS: Situation[] = [
     ],
   },
   {
-    id: 21, who: 'customer', at: 'till',
+    id: 21, who: 'customer', kind: 'parent', at: 'till',
     line: 'Hôm qua cô quên tích điểm cho tôi! Mười hai điểm đấy, trả lại đây!',
     right: { label: 'Xin lỗi, kiểm tra lại', reply: 'Tra hóa đơn hôm qua, cộng bù mười hai điểm. Khách gật gù, vẫn đếm lại hai lần.', endure: 6 },
     wrong: [

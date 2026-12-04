@@ -10,7 +10,7 @@ export type Line = { speaker: Speaker; tone: Tone; ja: string; vi: string };
  * One way a situation goes on, in words: up to four lines and her gesture. `effect` and `handsOver` name the choice of
  * its side that it acts out; the numbers and what happens come from that choice, never from the words.
  */
-export type Branch = { lines: Line[]; gesture?: Gesture; effect?: Choice['effect']; handsOver?: Choice['handsOver'] };
+export type Branch = { lines: Line[]; gesture?: Gesture; effect?: Choice['effect']; handsOver?: Choice['handsOver']; choice?: number };
 export type Side = 'normal' | 'wild';
 export type SituationLines = { openings: Line[]; normal: Branch[]; wild: Branch[] };
 /** What Poke writes: the lines of each situation by id, of being caught, of the 08:30 call and of the manager's voicemail. */
@@ -68,6 +68,11 @@ function branchOf(value: unknown, choices: Choice[]): Branch | string {
   if (value.gesture !== undefined) branch.gesture = value.gesture as Gesture;
   if (value.effect !== undefined && value.effect !== null) branch.effect = value.effect as Branch['effect'];
   if (value.handsOver !== undefined && value.handsOver !== null) branch.handsOver = value.handsOver as Branch['handsOver'];
+  if (value.choice !== undefined) {
+    if (!Number.isInteger(value.choice) || (value.choice as number) < 0 || (value.choice as number) >= choices.length) return `no choice ${String(value.choice)} on its side`;
+    branch.choice = value.choice as number;
+    if (!matches([choices[branch.choice]], branch).length) return `choice ${branch.choice} has another effect or handsOver`;
+  }
   if (!matches(choices, branch).length) return `no choice of its side has effect ${branch.effect ?? 'none'} and handsOver ${branch.handsOver ?? 'none'}`;
   return branch;
 }
@@ -154,6 +159,7 @@ export class PokeDeck {
   private along(key: string, branches: Branch[], choices: Choice[]): { branch: Branch; choice: Choice } {
     const branch = this.draw(key, branches);
     if (branch) {
+      if (branch.choice !== undefined) return { branch, choice: choices[branch.choice] };
       const fit = matches(choices, branch);
       return { branch, choice: fit[Math.floor(this.random() * fit.length)] };
     }

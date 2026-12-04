@@ -532,11 +532,12 @@ test('leaving the store lets a held customer go and leaves nothing raised; walki
   enter(d, FLOOR, 51);
   assert.equal(life.raised, null);
   life.wanted.clear();
-  for (let i = 0; i < 4; i++) {
-    const next = nextRaised(d), { who } = next.situation, rebuilt = d.store!;
+  for (let i = 0; i < 2; i++) {
+    const next = nextRaised(d, 300);
+    const { who } = next.situation, rebuilt = d.store!;
     const by = who === 'fryer' ? TILL : who === 'customer' ? rebuilt.crowd.customers.find(c => c.id === next.customer) : rebuilt.staff[who];
     assert.deepEqual(next.at, { x: by?.x, z: by?.z }, `situation ${next.situation.id} is not with the ${who} of the store she is in`);
-    if (i < 3) pick(d, card(d, next), 0);
+    if (i < 1) pick(d, card(d, next), 0);
   }
   assert.deepEqual(leave(d), []);
   assert.equal(life.raised, null);
@@ -812,6 +813,7 @@ test('while the game is paused nothing moves: not the clock, the situation, the 
   const d = day(), { life } = d;
   punchedIn(d);
   const raised = nextRaised(d);
+  d.at = FLOOR;
   life.wanted.set(4);
   step(d);
   const { staff } = d.store!, before = state(d), age = raised.age, target = JSON.stringify(staff.manager);

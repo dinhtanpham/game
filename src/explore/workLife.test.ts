@@ -531,17 +531,25 @@ test('leaving the store lets a held customer go and leaves nothing raised; walki
   run(d, 30);
   enter(d, FLOOR, 51);
   assert.equal(life.raised, null);
-  life.wanted.clear();
-  for (let i = 0; i < 2; i++) {
-    const next = nextRaised(d, 300);
-    const { who } = next.situation, rebuilt = d.store!;
-    const by = who === 'fryer' ? TILL : who === 'customer' ? rebuilt.crowd.customers.find(c => c.id === next.customer) : rebuilt.staff[who];
-    assert.deepEqual(next.at, { x: by?.x, z: by?.z }, `situation ${next.situation.id} is not with the ${who} of the store she is in`);
-    if (i < 1) pick(d, card(d, next), 0);
-  }
   assert.deepEqual(leave(d), []);
   assert.equal(life.raised, null);
   assert.deepEqual(leave(d), []);
+});
+
+test('after she walks back in, the situations come from the people of the store as it is rebuilt', () => {
+  const d = day(working(600)), { life } = d;
+  enter(d, FLOOR, 51);
+  for (let i = 0; i < 2; i++) {
+    const next = nextRaised(d, 300), { who } = next.situation, rebuilt = d.store!;
+    const by = who === 'fryer' ? TILL : who === 'customer' ? rebuilt.crowd.customers.find(c => c.id === next.customer) : rebuilt.staff[who];
+    assert.deepEqual(next.at, { x: by?.x, z: by?.z }, `situation ${next.situation.id} is not with the ${who} of the store she is in`);
+    pick(d, card(d, next), 0);
+    leave(d);
+    run(d, 5);
+    enter(d, FLOOR, 61 + i);
+  }
+  leave(d);
+  assert.equal(life.raised, null);
 });
 
 test('walking out is mischief once a shift and again the next day, and the shift is still paid in full', () => {

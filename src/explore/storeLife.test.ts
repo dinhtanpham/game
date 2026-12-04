@@ -133,10 +133,13 @@ test('each store draws its own staff: fixed cashiers and extras come with them, 
   }
 });
 
-test('the clerk greets customers aloud, but not more often than once in eight seconds', () => {
-  const said: string[] = [];
-  const life = new StoreLife(new THREE.Group(), FAMILYMART_FURUKAWA, { random: seededRandom(3), greet: words => said.push(words) });
-  for (let t = 0; t < 120; t += 0.05) life.update(FAMILYMART_FURUKAWA.door, t, 0.05);
-  assert.ok(said.length >= 3 && said.length <= 16, `${said.length} greetings`);
-  assert.ok(said.every(w => w === 'いらっしゃいませ！' || w === 'ありがとうございました！'));
+test('the clerk greets her aloud as she comes in, then customers only now and again, never twice in 25 s', () => {
+  const said: { moment: string; at: number }[] = [];
+  let now = 0;
+  const life = new StoreLife(new THREE.Group(), FAMILYMART_FURUKAWA, { random: seededRandom(3), greet: moment => said.push({ moment, at: now }) });
+  for (now = 0; now < 300; now += 0.05) life.update(FAMILYMART_FURUKAWA.door, now, 0.05);
+  assert.equal(said[0]?.moment, 'welcome');
+  assert.ok(said[0].at < 0.1);
+  assert.ok(said.length >= 2 && said.length <= 12, `${said.length} greetings in 300 s`);
+  for (let i = 1; i < said.length; i++) assert.ok(said[i].at - said[i - 1].at >= 25 - 1e-9, `greetings ${said[i - 1].at} and ${said[i].at}`);
 });

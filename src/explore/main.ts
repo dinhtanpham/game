@@ -29,11 +29,12 @@ import { WalkInput } from './walkInput';
 import { nearbyStreet, VISIT_RADIUS } from './visitStreet';
 import { clearSave, loadSave, writeSave } from './saveGame';
 import { SHIFT } from './shift';
-import { WorkLife, type LifeEvent, type SpotId } from './workLife';
+import { POKE_BANK, WorkLife, type LifeEvent, type SpotId } from './workLife';
 import { managerFigure } from './storeLife';
 import { CHASE_STARS } from './storeStaff';
 import { StreetChase } from './streetChase';
 import { Voices } from './voice';
+import { GREETINGS } from './neuralVoice';
 import { SoundManager } from '../audio/soundManager';
 import type { Point } from '../engine/worldCoords';
 
@@ -124,7 +125,10 @@ async function explore() {
     for (const gesture of gestures) window.removeEventListener(gesture, unlockSound);
   };
   for (const gesture of gestures) window.addEventListener(gesture, unlockSound);
-  const interior = new InteriorScene(scene, { software, chime: brand => sound.chime(brand), greet: words => voices.aside({ speaker: 'clerk', tone: 'happy', ja: words, vi: words }) });
+  const interior = new InteriorScene(scene, { software, chime: brand => sound.chime(brand), greet: moment => {
+    const said = GREETINGS.filter(g => (moment === 'welcome') === g.ja.startsWith('いらっしゃい'));
+    voices.aside(said[Math.floor(Math.random() * said.length)]);
+  } });
   const wallet = createWallet();
   const life = new WorkLife(wallet, loadSave(localStorage), Math.random);
   hud.setWallet(wallet);
@@ -134,17 +138,14 @@ async function explore() {
     if (!restarting) writeSave(localStorage, life.save());
   };
   const NO_VOICE = 'Máy này chưa có giọng đọc tiếng Nhật nên chỉ hiện phụ đề. Hãy cài giọng tiếng Nhật (Japanese) trong cài đặt giọng nói của máy, hoặc mở game bằng Chrome, Edge hay Safari.';
-  const voices = new Voices(line => lifeHud.subtitle(line), () => lifeHud.phone(NO_VOICE));
+  const voices = new Voices(line => lifeHud.subtitle(line), () => lifeHud.phone(NO_VOICE), import.meta.env.BASE_URL);
   lifeHud.listen.addEventListener('click', () => {
     if (voices.status === 'no' || voices.status === 'none') {
       lifeHud.phone(NO_VOICE);
       return;
     }
     if (sound.muted) lifeHud.mute.click();
-    voices.say([
-      { speaker: 'her', tone: 'happy', ja: 'いらっしゃいませ！今日もがんばろ〜。', vi: 'Xin chào quý khách! Hôm nay cũng cố lên nào~' },
-      { speaker: 'manager', tone: 'angry', ja: 'こら、ちゃんと働きなさい！', vi: 'Này, làm việc cho đàng hoàng!' },
-    ]);
+    voices.say([POKE_BANK.situations[1].openings[0], ...POKE_BANK.situations[1].wild[0].lines, ...POKE_BANK.ping[0]]);
   });
   /** Shows what her day says: toasts, the phone, the choice card, the payslip, her gestures; the lines are spoken. */
   function show(events: LifeEvent[]) {

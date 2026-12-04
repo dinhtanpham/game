@@ -8,13 +8,15 @@ import { StoreNav } from './storeNav';
 import { StoreStaff } from './storeStaff';
 
 /** `software` halves the customers for a slow renderer; `chime` rings the store's own door chime when she or a customer comes in; `random` makes a run repeatable. */
-export type StoreLifeOptions = { software?: boolean; chime?: (brand?: StoreLayout['brand']) => void; random?: () => number; greet?: (words: string) => void };
+export type StoreLifeOptions = { software?: boolean; chime?: (brand?: StoreLayout['brand']) => void; random?: () => number; greet?: (moment: 'welcome' | 'thanks') => void };
 
 type Brand = StoreLayout['brand'];
 
 const CHIME_GAP = 8, BUBBLE_TIME = 2, BUBBLE_HEIGHT = 2.1, BUBBLE_WIDTH = 1.7, AT_TILL = 1.6;
 const WELCOME = 'いらっしゃいませ！', THANKS = 'ありがとうございました！';
 const KID_SCALE = 0.62;
+/** The clerk greets aloud at most this often, and then only now and again, so that the same words do not come round and round. */
+const GREET_GAP = 25, GREET_CHANCE = 0.45;
 const MARK_HEIGHT = 2.7, MARK_BOB = 0.08, MARK_WIDTH = 1.1;
 
 /** Two outfits per kind of customer, as [top, trousers, shoes, unused, hair, build]. */
@@ -119,7 +121,8 @@ export class StoreLife {
   private silentAt = 0;
   private chimedAt = -Infinity;
   private chime?: (brand?: Brand) => void;
-  private greet?: (words: string) => void;
+  private greet?: (moment: 'welcome' | 'thanks') => void;
+  private random: () => number;
   private greetedAt = -Infinity;
   private till: Point;
   private greeted = false;
@@ -128,6 +131,7 @@ export class StoreLife {
 
   constructor(private root: THREE.Object3D, layout: StoreLayout, options: StoreLifeOptions = {}) {
     const random = options.random ?? Math.random;
+    this.random = random;
     const max = options.software ? Math.ceil(layout.maxCustomers / 2) : layout.maxCustomers;
     const nav = new StoreNav(layout);
     this.crowd = new StoreCrowd(layout, nav, random, max);
@@ -235,9 +239,10 @@ export class StoreLife {
   }
 
   private say(line: 'welcome' | 'thanks', elapsed: number) {
-    if (this.greet && elapsed - this.greetedAt >= CHIME_GAP) {
+    const first = this.greetedAt === -Infinity;
+    if (this.greet && elapsed - this.greetedAt >= GREET_GAP && (first || this.random() < GREET_CHANCE)) {
       this.greetedAt = elapsed;
-      this.greet(line === 'welcome' ? WELCOME : THANKS);
+      this.greet(line);
     }
     if (!this.bubbles) return;
     if (this.spoken) this.spoken.visible = false;

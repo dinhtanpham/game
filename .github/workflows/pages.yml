@@ -25,6 +25,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install edge-tts==7.3.1
+      - uses: actions/cache@v4
+        with:
+          path: public/voices
+          key: voices-${{ hashFiles('src/explore/pokeLines.json', 'src/explore/neuralVoice.ts') }}
+          restore-keys: voices-
+      - name: Read Poke's lines aloud (new ones only; the game falls back to the browser's voice if this fails)
+        run: npm run voices
+        continue-on-error: true
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/

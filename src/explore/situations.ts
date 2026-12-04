@@ -21,7 +21,7 @@ export type Situation = {
   ageCheck?: boolean; minor?: boolean; line: string; right: Choice; wrong: Choice[];
 };
 
-/** The thirty situations of a shift. No choice hands alcohol or tobacco to a minor, and none costs her anything. */
+/** The forty situations of a shift. No choice hands alcohol or tobacco to a minor, and none costs her anything. */
 export const SITUATIONS: Situation[] = [
   {
     id: 1, who: 'customer', at: 'till',
@@ -268,6 +268,86 @@ export const SITUATIONS: Situation[] = [
     right: { label: 'Đợi, đoán ý khách', reply: 'Đoán mãi mới ra “cái kia” là bao đũa. Khách vẫn chưa nhìn lấy một lần.', endure: 6 },
     wrong: [
       { label: 'Nói chen vào điện thoại', reply: 'Ghé sát điện thoại: “Xin chào! Anh ấy đang bận mua sandwich ạ!” Đầu dây kia im bặt.', vent: 14, stars: 1 },
+    ],
+  },
+  {
+    id: 31, who: 'customer', kind: 'office', at: 'till',
+    line: 'Cho tôi hóa đơn đỏ, ghi tên công ty: “Công ty TNHH Thương mại Dịch vụ Kadoma Số Một”.',
+    right: { label: 'Viết thật cẩn thận', reply: 'Viết từng chữ một, nắn nót như thư pháp. Khách kiểm tra ba lần rồi mới gật đầu.', endure: 6 },
+    wrong: [
+      { label: 'Ghi tên công ty thành biệt danh', reply: 'Ghi lên hóa đơn: “Công ty Mèo Lười Số Một”. Đóng dấu đỏ cái cộp. “Xong rồi ạ!”', vent: 13, stars: 1 },
+    ],
+  },
+  {
+    id: 32, who: 'customer', kind: 'parent', at: 'shelf',
+    line: 'Con tôi khóc đòi kẹo nãy giờ. Cô dỗ giùm cháu một chút được không?',
+    right: { label: 'Dỗ bé bằng nhãn dán', reply: 'Ngồi xuống, dán cho bé một nhãn ngôi sao. Bé nín, cười toe. Mẹ bé cảm ơn rối rít.', endure: 7 },
+    wrong: [
+      { label: 'Thông báo qua micro', reply: '“Thông báo: có một em bé đang khóc to nhất Kadoma ở kệ kẹo!” Bé nín bặt vì ngại.', vent: 14, stars: 1, gesture: 'shout' },
+    ],
+  },
+  {
+    id: 33, who: 'manager',
+    line: 'Chào khách phải cúi đúng ba mươi độ, cười đúng hai giây! Tập lại cho tôi!',
+    right: { label: 'Tập cúi chào', reply: 'Cúi ba mươi độ, cười hai giây, lặp lại năm mươi lần. Lưng mỏi rã rời.', endure: 7 },
+    wrong: [
+      { label: 'Cúi chín mươi độ, giọng robot', reply: 'Gập người chín mươi độ, giọng robot: “Kính. Chào. Quý. Khách.” Quản lý cạn lời.', vent: 15, stars: 1 },
+    ],
+  },
+  {
+    id: 34, who: 'customer', kind: 'worker', at: 'till',
+    line: 'Một hộp bento thôi, nhưng cho tôi ba mươi đôi đũa, ba mươi thìa, ba mươi khăn ướt nhé.',
+    right: { label: 'Đưa đủ cho khách', reply: 'Đếm đủ ba mươi đôi đũa, ba mươi thìa, ba mươi khăn. Túi to hơn cả hộp cơm.', endure: 6, gesture: 'carry' },
+    wrong: [
+      { label: 'Đưa một đôi và tranh vẽ 29 đôi', reply: 'Đưa một đôi đũa thật, kèm tờ giấy vẽ hai mươi chín đôi nữa: “Phần còn lại ạ.”', vent: 12, stars: 1 },
+    ],
+  },
+  {
+    id: 35, who: 'clerk',
+    line: 'Hôm nay tớ đứng quầy nhé, cậu đi dọn nhà vệ sinh giùm tớ.',
+    right: { label: 'Đi dọn', reply: 'Cọ sạch bóng từng góc. Đồng nghiệp đứng quầy ngáp dài.', endure: 8, gesture: 'carry' },
+    wrong: [
+      { label: 'Treo biển “Đóng cửa vĩnh viễn”', reply: 'Treo biển “Nhà vệ sinh đóng cửa vĩnh viễn” rồi quay về quầy: “Xong rồi đấy.”', vent: 14, stars: 1 },
+    ],
+  },
+  {
+    id: 36, who: 'customer', kind: 'grandpa', at: 'shelf',
+    line: 'Chữ bé quá, ông không đọc được. Cháu đọc giùm ông từng món trên kệ này nhé.',
+    right: { label: 'Đọc giùm ông', reply: 'Đọc từng nhãn một, chậm rãi, rõ ràng. Ông gật gù, mua đúng một gói bánh.', endure: 7 },
+    wrong: [
+      { label: 'Đọc như người dẫn chuyện anime', reply: 'Giọng dẫn chuyện anime: “Và thế là... gói mì ly HUYỀN THOẠI xuất hiện!” Ông vỗ tay.', vent: 13, stars: 1, gesture: 'shout' },
+    ],
+  },
+  {
+    id: 37, who: 'customer', kind: 'office', at: 'till',
+    line: 'Sao giá tăng mười yên thế này?! Hôm qua còn rẻ hơn cơ mà!',
+    right: { label: 'Giải thích lịch sự', reply: '“Giá do trụ sở quyết định ạ, em xin lỗi.” Khách càu nhàu nhưng vẫn trả.', endure: 6 },
+    wrong: [
+      { label: 'Tặng mười yên bằng một chiếc lá', reply: 'Đưa một chiếc lá khô: “Đây là mười yên của em ạ.” Khách nhìn chiếc lá rất lâu.', vent: 12, stars: 1 },
+    ],
+  },
+  {
+    id: 38, who: 'manager',
+    line: 'Mai có thanh tra tới! Dọn sạch toàn bộ cửa hàng trong mười phút!',
+    right: { label: 'Dọn thật nhanh', reply: 'Lau, xếp, quét như cơn lốc. Mười phút sau cửa hàng sáng bóng, người thì bơ phờ.', endure: 8, gesture: 'carry' },
+    wrong: [
+      { label: 'Dồn hết đồ vào phòng quản lý', reply: 'Dồn hết thùng hàng, chổi, xô vào phòng quản lý rồi khóa lại: “Sạch rồi ạ!”', vent: 16, stars: 2, gesture: 'carry' },
+    ],
+  },
+  {
+    id: 39, who: 'customer', kind: 'student', at: 'shelf',
+    line: '(xé gói bánh trên kệ) Chị ơi, cái này ăn thử được không ạ?',
+    right: { label: 'Nhắc khéo', reply: '“Bánh này phải mua rồi mới ăn em nhé.” Bọn nhóc đỏ mặt, đem ra quầy trả tiền.', endure: 6 },
+    wrong: [
+      { label: 'Mở thêm vài gói, tổ chức tiệc', reply: 'Xé thêm ba gói, bày ra kệ: “Tiệc thử bánh bắt đầu!” Bọn nhóc reo hò.', vent: 18, stars: 2, gesture: 'eat' },
+    ],
+  },
+  {
+    id: 40, who: 'customer', kind: 'tipsy', at: 'till',
+    line: '(hát karaoke ngay tại quầy) Ôi tình yêu... hức... tình yêuuu ơiii...',
+    right: { label: 'Cười, đợi ông hát xong', reply: 'Mỉm cười đợi hết bài. Ông khách cúi chào như ca sĩ rồi mới trả tiền.', endure: 7 },
+    wrong: [
+      { label: 'Cầm micro song ca', reply: 'Cầm micro song ca cùng ông, hát bè cực chuẩn. Cả hàng vỗ tay theo nhịp.', vent: 16, stars: 2, gesture: 'shout' },
     ],
   },
 ];

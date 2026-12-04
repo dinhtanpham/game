@@ -24,7 +24,7 @@ Cấm tuyệt đối:
 - Không câu nào khiến cô ấy bị trừ lương, bị đuổi việc hay thua.
 
 Khuôn file (game kiểm tra từng mục, mục sai bị bỏ và test hỏng):
-- "situations": { "<id>": { "openings": [Line], "normal": [Branch], "wild": [Branch] } } với id 1–30 trong
+- "situations": { "<id>": { "openings": [Line], "normal": [Branch], "wild": [Branch] } } với id 1–40 trong
   src/explore/situations.ts. Đọc file đó để biết từng tình huống là gì và các cách làm đúng/làm bậy đang có.
 - "caught": cùng khuôn: quản lý bắt được cô ấy; normal = nhận lỗi ("Dạ..."), wild = cãi lại rồi chạy.
 - "ping": [[Line]]: cuộc gọi của quản lý lúc 08:30 báo đi làm. "voicemail": [[Line]]: tin nhắn thoại khi cô ấy bỏ ca.
@@ -38,7 +38,7 @@ Khuôn file (game kiểm tra từng mục, mục sai bị bỏ và test hỏng):
   - 13, 17: cả hai phía "handsOver": "alcohol". 14: normal "alcohol", wild "nothing". 18: normal "tobacco", wild "nothing".
   - 15: normal "nothing"; wild "tea" (đưa trà lúa mạch giả làm bia) hoặc "nothing" (thông báo qua micro).
   - 16: normal "nothing"; wild "candy" (đưa kẹo hình điếu thuốc).
-  - Các tình huống khác (kể cả 19–30): không ghi effect, không ghi handsOver.
+  - Các tình huống khác (kể cả 19–40): không ghi effect, không ghi handsOver.
 
 Mỗi lần chạy:
 1. Đọc pokeLines.json, tìm các tình huống có ít nhánh nhất.

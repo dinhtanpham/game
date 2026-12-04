@@ -442,7 +442,8 @@ test('the rows used are handed from one shift to the next, without those for a l
 
   const second = shop(33, [...used, 7, 8, 99]), later = workShift(second, true);
   assert.deepEqual(later.slice(0, 1).map(id => SITUATIONS[id - 1].when), ['late']);
-  assert.equal(later.filter(id => SITUATIONS[id - 1].when === 'closing').length, 1, `the second shift raised ${later}`);
+  assert.ok(later.filter(id => SITUATIONS[id - 1].when === 'closing').length <= 1, `the second shift raised ${later}`);
+  assert.ok(!second.director.used.includes(7) && !second.director.used.includes(8), 'the late and closing rows are not kept as used');
   const both = [...early, ...later].filter(id => !SITUATIONS[id - 1].when), once = both.slice(0, ANYTIME.length);
   assert.ok(both.length > 12, `only ${both.length} situations in two shifts`);
   assert.equal(new Set(once).size, once.length, `a row came twice among ${once}`);

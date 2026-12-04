@@ -26,8 +26,8 @@ function texts(): string[] {
   return [...SITUATIONS.map((s) => s.line), CAUGHT.line, ...spoken().flatMap(([, c]) => [c.label, c.reply])];
 }
 
-test('there are exactly the thirty situations, numbered 1 to 30', () => {
-  assert.deepEqual(SITUATIONS.map((s) => s.id), Array.from({ length: 30 }, (_, i) => i + 1));
+test('there are exactly the forty situations, numbered 1 to 40', () => {
+  assert.deepEqual(SITUATIONS.map((s) => s.id), Array.from({ length: 40 }, (_, i) => i + 1));
 });
 test('every situation says something, can be done properly and can be done badly', () => {
   for (const s of SITUATIONS) {
@@ -82,6 +82,10 @@ test('each row is raised by the character the story is about', () => {
     24: { who: 'customer', kind: 'worker', at: 'shelf' }, 25: { who: 'customer', kind: 'granny', at: 'till' },
     26: { who: 'customer', kind: 'student', at: 'shelf' }, 27: { who: 'manager' }, 28: { who: 'clerk' },
     29: { who: 'customer', kind: 'tipsy', at: 'shelf' }, 30: { who: 'customer', kind: 'office', at: 'till' },
+    31: { who: 'customer', kind: 'office', at: 'till' }, 32: { who: 'customer', kind: 'parent', at: 'shelf' },
+    33: { who: 'manager' }, 34: { who: 'customer', kind: 'worker', at: 'till' }, 35: { who: 'clerk' },
+    36: { who: 'customer', kind: 'grandpa', at: 'shelf' }, 37: { who: 'customer', kind: 'office', at: 'till' },
+    38: { who: 'manager' }, 39: { who: 'customer', kind: 'student', at: 'shelf' }, 40: { who: 'customer', kind: 'tipsy', at: 'till' },
   };
   for (const s of SITUATIONS) {
     assert.deepEqual(cast(s), { who: undefined, kind: undefined, at: undefined, when: undefined, ...expected[s.id] }, `row ${s.id}`);

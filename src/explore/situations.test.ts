@@ -26,8 +26,8 @@ function texts(): string[] {
   return [...SITUATIONS.map((s) => s.line), CAUGHT.line, ...spoken().flatMap(([, c]) => [c.label, c.reply])];
 }
 
-test('there are exactly the eighteen situations, numbered 1 to 18', () => {
-  assert.deepEqual(SITUATIONS.map((s) => s.id), Array.from({ length: 18 }, (_, i) => i + 1));
+test('there are exactly the thirty situations, numbered 1 to 30', () => {
+  assert.deepEqual(SITUATIONS.map((s) => s.id), Array.from({ length: 30 }, (_, i) => i + 1));
 });
 test('every situation says something, can be done properly and can be done badly', () => {
   for (const s of SITUATIONS) {
@@ -77,13 +77,18 @@ test('each row is raised by the character the story is about', () => {
     13: { who: 'customer', kind: 'grandpa', at: 'till' }, 14: { who: 'customer', kind: 'granny', at: 'till' },
     15: { who: 'customer', kind: 'student', at: 'till' }, 16: { who: 'customer', kind: 'kid', at: 'till' },
     17: { who: 'customer', kind: 'parent', at: 'till' }, 18: { who: 'manager' },
+    19: { who: 'customer', kind: 'office', at: 'till' }, 20: { who: 'customer', kind: 'parent', at: 'till' },
+    21: { who: 'customer', at: 'till' }, 22: { who: 'manager' }, 23: { who: 'clerk' },
+    24: { who: 'customer', kind: 'worker', at: 'shelf' }, 25: { who: 'customer', kind: 'granny', at: 'till' },
+    26: { who: 'customer', kind: 'student', at: 'shelf' }, 27: { who: 'manager' }, 28: { who: 'clerk' },
+    29: { who: 'customer', kind: 'tipsy', at: 'shelf' }, 30: { who: 'customer', kind: 'office', at: 'till' },
   };
   for (const s of SITUATIONS) {
     assert.deepEqual(cast(s), { who: undefined, kind: undefined, at: undefined, when: undefined, ...expected[s.id] }, `row ${s.id}`);
   }
 });
 test('rows with two ways to misbehave in the spec have two here', () => {
-  const two = [1, 7, 10, 13, 15];
+  const two = [1, 7, 10, 13, 15, 20, 27];
   for (const s of SITUATIONS) assert.equal(s.wrong.length, two.includes(s.id) ? 2 : 1, `row ${s.id}`);
 });
 test('exactly one situation is for a late arrival and one for closing time', () => {
@@ -101,9 +106,10 @@ test('eating the batch of Famichiki is eaten', () => {
   assert.equal(row(9).wrong[0].gesture, 'eat');
 });
 test('the age-check rows are 13 to 18 and each of their choices says what is handed over', () => {
+  const checked = (s: Situation) => s.id >= 13 && s.id <= 18;
   for (const s of SITUATIONS) {
-    assert.equal(s.ageCheck === true, s.id >= 13, `row ${s.id}`);
-    for (const choice of choices(s)) assert.equal(choice.handsOver !== undefined, s.id >= 13, `row ${s.id} ${choice.label}`);
+    assert.equal(s.ageCheck === true, checked(s), `row ${s.id}`);
+    for (const choice of choices(s)) assert.equal(choice.handsOver !== undefined, checked(s), `row ${s.id} ${choice.label}`);
   }
 });
 test('nothing hands alcohol or tobacco to a minor', () => {

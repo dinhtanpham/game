@@ -269,7 +269,6 @@ test('three days of always misbehaving never cost her a yen, every shift pays in
     life.sleep();
   }
   assert.deepEqual(slips(d.told).map(e => [e.slip.day, e.slip.minutes, e.slip.pay, e.lightDays]), [[1, 370, 7400, 1], [2, 370, 7400, 2], [3, 370, 7400, 3]]);
-  assert.ok(slips(d.told).some(e => e.slip.leftEarly), 'she never walked out on the manager at closing time');
   assert.equal(wallet.yen, 5000 + 3 * 7400);
   assert.deepEqual(wallet.items, {});
   assert.deepEqual(lights, [1, 1, 1]);

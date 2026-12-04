@@ -21,7 +21,7 @@ export type Situation = {
   ageCheck?: boolean; minor?: boolean; line: string; right: Choice; wrong: Choice[];
 };
 
-/** The eighteen situations of a shift. No choice hands alcohol or tobacco to a minor, and none costs her anything. */
+/** The thirty situations of a shift. No choice hands alcohol or tobacco to a minor, and none costs her anything. */
 export const SITUATIONS: Situation[] = [
   {
     id: 1, who: 'customer', at: 'till',
@@ -170,6 +170,104 @@ export const SITUATIONS: Situation[] = [
     right: { label: 'Bán cho quản lý', reply: '“Dạ, số 57 đây ạ.” Quản lý cầm bao thuốc đi. Quy định chắc là chừa quản lý ra.', endure: 6, handsOver: 'tobacco' },
     wrong: [
       { label: '“Quy định ạ. Cho em xem giấy tờ”', reply: '“Quy định ạ. Cho em xem giấy tờ.” Quản lý vỗ túi: quên ví rồi. “Vậy em không bán được ạ.”', vent: 20, stars: 2, handsOver: 'nothing' },
+    ],
+  },
+  {
+    id: 19, who: 'customer', kind: 'office', at: 'till',
+    line: 'Cô hâm nóng giùm tôi cây kem này nhé. Lạnh buốt răng quá!',
+    right: { label: 'Giải thích nhẹ nhàng', reply: '“Kem mà hâm thì tan mất ạ...” Giải thích ba lần. Khách vẫn ngờ vực, nhưng thôi.', endure: 6 },
+    wrong: [
+      { label: 'Cho vào lò vi sóng thật', reply: 'Ping! Đưa lại một cốc kem nóng hổi, cắm thêm ống hút: “Món mới đấy ạ.”', vent: 14, stars: 1 },
+    ],
+  },
+  {
+    id: 20, who: 'customer', kind: 'parent', at: 'till',
+    line: 'Mười hai món này, mỗi món cho tôi một túi riêng nhé. Đừng để chung!',
+    right: { label: 'Bỏ từng món một túi', reply: 'Mười hai túi, mười hai nút buộc. Khách xách đi như cây thông Noel.', endure: 7, gesture: 'carry' },
+    wrong: [
+      { label: 'Gói hết vào một túi, thắt nơ', reply: 'Nhét cả mười hai món vào một túi to, thắt nơ hồng thật đẹp: “Quà tặng ạ!”', vent: 13, stars: 1, gesture: 'carry' },
+      { label: 'Mỗi món một túi, túi lồng túi', reply: 'Mười hai túi lồng vào nhau như búp bê Nga. Khách mở mãi chưa tới món đầu tiên.', vent: 16, stars: 2 },
+    ],
+  },
+  {
+    id: 21, who: 'customer', at: 'till',
+    line: 'Hôm qua cô quên tích điểm cho tôi! Mười hai điểm đấy, trả lại đây!',
+    right: { label: 'Xin lỗi, kiểm tra lại', reply: 'Tra hóa đơn hôm qua, cộng bù mười hai điểm. Khách gật gù, vẫn đếm lại hai lần.', endure: 6 },
+    wrong: [
+      { label: 'Vẽ tay thẻ điểm mới', reply: 'Lấy bút vẽ ngay một thẻ điểm có mười hai ngôi sao: “Thẻ VIP độc quyền đấy ạ.”', vent: 12, stars: 1 },
+    ],
+  },
+  {
+    id: 22, who: 'manager',
+    line: 'Kiểm tra hạn sử dụng từng cái onigiri một cho tôi. Từng cái một!',
+    right: { label: 'Kiểm tra từng cái', reply: 'Lật từng cái onigiri, đọc từng dòng hạn sử dụng. Hai trăm cái. Mắt hoa cả lên.', endure: 7, gesture: 'carry' },
+    wrong: [
+      { label: 'Ăn hết cái sắp hết hạn', reply: '“Cái này sắp hết hạn... xử lý luôn.” Măm. “Cái này nữa.” Măm măm. Kệ gọn hẳn.', vent: 15, stars: 1, gesture: 'eat' },
+    ],
+  },
+  {
+    id: 23, who: 'clerk',
+    line: 'Mai tớ tới trễ chút, cậu bấm thẻ giùm tớ lúc 9 giờ nhé. Bí mật đấy!',
+    right: { label: 'Từ chối khéo', reply: '“Không được đâu, quản lý biết thì toi cả hai.” Đồng nghiệp xị mặt nhưng hiểu.', endure: 6 },
+    wrong: [
+      { label: 'Bấm thẻ “nghỉ phép một năm”', reply: 'Tít! Thẻ đồng nghiệp ghi: nghỉ phép 365 ngày. “Bí mật nhé!” Đồng nghiệp tái mặt.', vent: 12, stars: 1 },
+    ],
+  },
+  {
+    id: 24, who: 'customer', kind: 'worker', at: 'shelf',
+    line: 'Ở đây có wifi không em? Mật khẩu là gì thế?',
+    right: { label: 'Chỉ mật khẩu', reply: 'Chỉ tờ giấy dán ở cửa: mật khẩu đây ạ. Khách cảm ơn, ngồi xổm cạnh kệ mì.', endure: 5 },
+    wrong: [
+      { label: 'Đọc mật khẩu dài như câu đố', reply: '“Mật khẩu là: tên-cái-kệ-onigiri-thứ-ba-viết-hoa-trừ-chữ-cuối...” Khách bỏ cuộc.', vent: 12, stars: 1 },
+    ],
+  },
+  {
+    id: 25, who: 'customer', kind: 'granny', at: 'till',
+    line: 'Bà trả bằng xu nhé cháu. Một... hai... ơ, bà đếm tới đâu rồi nhỉ?',
+    right: { label: 'Kiên nhẫn đếm cùng bà', reply: 'Đếm cùng bà từng xu một. Hàng phía sau thở dài, nhưng bà cười tít mắt.', endure: 8 },
+    wrong: [
+      { label: 'Cầm micro cho cả hàng đếm theo', reply: '“Cả nhà đếm cùng bà nào! Một! Hai!...” Cả hàng hò theo như hội làng.', vent: 14, stars: 1, gesture: 'shout' },
+    ],
+  },
+  {
+    id: 26, who: 'customer', kind: 'student', at: 'shelf',
+    line: '(bật nhạc to, nhảy múa giữa lối đi) Quay TikTok xíu thôi mà chị!',
+    right: { label: 'Nhắc khéo dừng lại', reply: '“Các em ơi, quay ở ngoài nhé.” Bọn nhóc lè lưỡi, tắt nhạc, đi ra.', endure: 6 },
+    wrong: [
+      { label: 'Nhảy chung, chiếm sóng', reply: 'Nhảy vào giữa khung hình, múa đẹp hơn cả bọn nhóc. Video nổi tiếng, cửa hàng cũng vậy.', vent: 18, stars: 2 },
+    ],
+  },
+  {
+    id: 27, who: 'manager',
+    line: 'Hôm nay phải bán được năm mươi miếng Famichiki. Không thì... không thì ở lại!',
+    right: { label: 'Mời khách thật nhiệt tình', reply: '“Famichiki vừa chiên đây ạ!” Mời tới khản cổ. Được ba mươi tám miếng.', endure: 7 },
+    wrong: [
+      { label: 'Treo biển “Mua một tặng quản lý”', reply: 'Biển to tướng: “Mua 1 Famichiki, tặng kèm 1 quản lý.” Khách cười nghiêng ngả.', vent: 16, stars: 2 },
+      { label: 'Tự mua hết bằng điểm tích lũy', reply: 'Quẹt thẻ điểm, mua sạch năm mươi miếng, chia cho cả khu phố. Chỉ tiêu đạt!', vent: 14, stars: 1, gesture: 'eat' },
+    ],
+  },
+  {
+    id: 28, who: 'clerk',
+    line: 'Nghe tớ kể chuyện người yêu cũ nhé. Mới có ba tiếng thôi mà...',
+    right: { label: 'Ngồi nghe', reply: 'Nghe hết chương một tới chương bảy. Gật gù đúng lúc. Đồng nghiệp ôm cảm ơn.', endure: 6 },
+    wrong: [
+      { label: 'Khuyên qua micro cả cửa hàng', reply: '“Thông báo: người yêu cũ của bạn đồng nghiệp tôi... nên quên đi ạ!” Khách vỗ tay.', vent: 13, stars: 1, gesture: 'shout' },
+    ],
+  },
+  {
+    id: 29, who: 'customer', kind: 'tipsy', at: 'shelf',
+    line: '(ngủ gục trên kệ tạp chí, ngáy khò khò) Khò... hức... khò...',
+    right: { label: 'Đánh thức, gọi taxi', reply: 'Lay nhẹ, đưa chai nước, gọi taxi. Ông khách lảo đảo cúi chào: “Cảm ơn em...”', endure: 7 },
+    wrong: [
+      { label: 'Dán tem giá lên trán', reply: 'Dán tem “Giảm 50%” lên trán ông khách. Có bà cụ hỏi mua thật.', vent: 15, stars: 1 },
+    ],
+  },
+  {
+    id: 30, who: 'customer', kind: 'office', at: 'till',
+    line: '(vừa nói điện thoại vừa chỉ trỏ, không thèm nhìn) ...ừ, ừ, cái kia, cái kia kìa!',
+    right: { label: 'Đợi, đoán ý khách', reply: 'Đoán mãi mới ra “cái kia” là bao đũa. Khách vẫn chưa nhìn lấy một lần.', endure: 6 },
+    wrong: [
+      { label: 'Nói chen vào điện thoại', reply: 'Ghé sát điện thoại: “Xin chào! Anh ấy đang bận mua sandwich ạ!” Đầu dây kia im bặt.', vent: 14, stars: 1 },
     ],
   },
 ];

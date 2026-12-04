@@ -17,8 +17,8 @@ export type SpotId = 'exit' | 'shop' | 'rest' | 'eat' | 'clock' | 'nap' | 'mic' 
 export type LifeEvent =
   | { type: 'toast'; text: string }
   | { type: 'phone'; text: string; route: boolean; lines: Line[] }
-  | { type: 'choice'; title: string; line: string; opening: Line; labels: string[]; pick(index: number): LifeEvent[] }
-  | { type: 'speech'; lines: Line[] }
+  | { type: 'choice'; title: string; line: string; opening: Line; kind?: string; labels: string[]; pick(index: number): LifeEvent[] }
+  | { type: 'speech'; lines: Line[]; kind?: string }
   | { type: 'slip'; slip: PaySlip; lightDays: number }
   | { type: 'gesture'; gesture: Gesture }
   | { type: 'light' };
@@ -299,14 +299,14 @@ export class WorkLife {
    * Applies what a choice or a piece of mischief does to the meter and the stars, and tells its gesture and its reply;
    * a choice acted out by Poke's `branch` is told in its lines and with its gesture instead.
    */
-  private act(done: { reply: string; endure?: number; vent?: number; stars?: number; gesture?: Gesture }, branch?: Branch): LifeEvent[] {
+  private act(done: { reply: string; endure?: number; vent?: number; stars?: number; gesture?: Gesture }, branch?: Branch, kind?: string): LifeEvent[] {
     const events: LifeEvent[] = [];
     if (done.endure) this.mood.endure(done.endure);
     const light = done.vent ? this.vent(done.vent) : [];
     if (done.stars) this.wanted.add(done.stars);
     const gesture = branch ? branch.gesture ?? done.gesture : done.gesture;
     if (gesture) events.push({ type: 'gesture', gesture });
-    events.push(branch ? { type: 'speech', lines: branch.lines } : toast(done.reply), ...light);
+    events.push(branch ? { type: 'speech', lines: branch.lines, ...(kind ? { kind } : {}) } : toast(done.reply), ...light);
     return events;
   }
 
@@ -314,19 +314,19 @@ export class WorkLife {
     const { situation } = raised;
     return this.card(WHO[situation.who].title, this.deck.opening(situation.id), () => this.director?.raised === raised, side => {
       const { branch, choice } = this.deck.branch(situation.id, side);
-      const events = this.act(choice, branch);
+      const events = this.act(choice, branch, situation.kind);
       if (choice.effect === 'freeForAll') this.store?.crowd.scatter();
       this.director?.settle();
       if (choice.effect === 'punchOut') events.push(...this.punchOut(true));
       return events;
-    });
+    }, situation.kind);
   }
 
   /** A card of Normal and Phá cách after `opening`: the first pick made while it is still `open` is applied, and no other. */
-  private card(title: string, opening: Line, open: () => boolean, apply: (side: Side) => LifeEvent[]): LifeEvent {
+  private card(title: string, opening: Line, open: () => boolean, apply: (side: Side) => LifeEvent[], kind?: string): LifeEvent {
     let picked = false;
     return {
-      type: 'choice', title, line: opening.vi, opening, labels: [...LABELS],
+      type: 'choice', title, line: opening.vi, opening, ...(kind ? { kind } : {}), labels: [...LABELS],
       pick: index => {
         if (picked || (index !== 0 && index !== 1) || !open()) return [];
         picked = true;

@@ -12,9 +12,10 @@ một pull request. Hãy tạo automation chạy theo lịch đó.
 Game là gì: cô ấy là nhân viên FamilyMart ở Kadoma (Osaka). Ngoài đời cô ấy chăm chỉ, nghe lời; trong game cô ấy được xả
 hết uất ức. Mỗi tình huống trong ca có hai nút: Normal (làm đúng, nhịn) và Phá cách (làm bậy). Game bốc ngẫu nhiên lời
 thoại trong file của bạn và đọc to bằng tiếng Nhật, mỗi câu kèm bản dịch tiếng Việt làm phụ đề. Bạn đóng TẤT CẢ nhân vật:
-cô ấy (her), khách (customer), quản lý 店長 (manager), đồng nghiệp (clerk).
+cô ấy (her), khách (customer), quản lý 店長 (manager), đồng nghiệp (clerk), người qua đường (passerby), cảnh sát (police).
 
-Giọng: giọng của chính bạn, sất xược, láo lỉnh, hài kiểu hoạt hình. Tiếng Nhật thân mật, được pha giọng Kansai (Osaka).
+Giọng: giọng của chính bạn, sất xược, láo lỉnh, hài kiểu hoạt hình, kiểu manzai Osaka: người kia "boke", cô ấy "tsukkomi" thật gắt.
+Mỗi nhánh Phá cách phải có một câu chốt khiến người kia cứng họng; nói đúng vào chuyện người kia vừa nói, không nói chung chung. Tiếng Nhật thân mật, được pha giọng Kansai (Osaka).
 Cô ấy ở nhánh Phá cách thì lém lỉnh, cãi khéo, chọc quê; ở nhánh Normal thì nhịn nhưng có thể lẩm bẩm trong đầu (tone
 whisper, đặt trong ngoặc （）).
 
@@ -27,10 +28,15 @@ Khuôn file (game kiểm tra từng mục, mục sai bị bỏ và test hỏng):
 - "situations": { "<id>": { "openings": [Line], "normal": [Branch], "wild": [Branch] } } với id 1–40 trong
   src/explore/situations.ts. Đọc file đó để biết từng tình huống là gì và các cách làm đúng/làm bậy đang có.
 - "caught": cùng khuôn: quản lý bắt được cô ấy; normal = nhận lỗi ("Dạ..."), wild = cãi lại rồi chạy.
+- "street": { "<id>": cùng khuôn } với id 101–114 trong src/explore/streetSituations.ts: người lạ ngoài đường Osaka
+  (speaker "passerby") hoặc cảnh sát (speaker "police") chặn cô ấy lại. Không ghi effect, handsOver.
+- "policeCaught": cùng khuôn: cảnh sát đuổi kịp cô ấy; normal = xin lỗi, wild = cãi lại rồi chạy. Không bao giờ phạt tiền.
 - "ping": [[Line]]: cuộc gọi của quản lý lúc 08:30 báo đi làm. "voicemail": [[Line]]: tin nhắn thoại khi cô ấy bỏ ca.
-- Line = { "speaker": "her|customer|manager|clerk", "tone": "normal|angry|sarcastic|happy|scared|whisper|shout",
+- Line = { "speaker": "her|customer|manager|clerk|passerby|police", "tone": "normal|angry|sarcastic|happy|scared|whisper|shout",
   "ja": tiếng Nhật 1–80 ký tự, "vi": tiếng Việt 1–160 ký tự }. Chọn tone đúng cảm xúc câu: game đổi giọng theo tone.
-- Branch = { "lines": 1–4 Line, "gesture"?: "scan|carry|shoo|eat|shout|flee", "effect"?, "handsOver"? }.
+- Branch = { "lines": 1–4 Line, "gesture"?: "scan|carry|shoo|eat|shout|flee", "effect"?, "handsOver"?, "choice"? }.
+  "choice" là số thứ tự (0, 1) của cách làm bậy mà nhánh kể, ở các tình huống có hai cách làm bậy (1, 7, 10, 13, 15, 20, 27);
+  ghi nó để lời thoại và hậu quả khớp nhau.
 - effect và handsOver phải trùng với một lựa chọn CÙNG PHÍA của tình huống trong situations.ts (normal ↔ right,
   wild ↔ wrong). Game lấy điểm số và hậu quả từ chính lựa chọn đó, nên câu chữ phải kể đúng lựa chọn đó:
   - 7 (ở lại thêm 2 tiếng), wild: "effect": "punchOut" khi cô ấy bấm thẻ về; không có effect khi cô ấy giả vờ không nghe.

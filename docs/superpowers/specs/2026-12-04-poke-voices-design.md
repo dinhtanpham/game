@@ -76,7 +76,7 @@ Một JSON theo khuôn cố định, game kiểm tra từng trường:
 
 ```json
 {
-  "opening": { "speaker": "customer", "ja": "早くしてよ！急いでるんだから！", "vi": "Nhanh lên! Tôi đang vội!" },
+  "opening": { "speaker": "customer", "tone": "angry", "ja": "早くしてよ！急いでるんだから！", "vi": "Nhanh lên! Tôi đang vội!" },
   "normal":  { "lines": [ { "speaker": "her", "ja": "…", "vi": "…" } ], "gesture": "scan" },
   "wild":    { "lines": [ … ], "gesture": "scan", "effect": null, "handsOver": "nothing" }
 }
@@ -97,8 +97,10 @@ tình huống (lấy từ `SITUATIONS`), giờ trong game, thanh Uất ức, s�
 
 ### 5.4 Giọng nói
 
-- Mỗi nhân vật một giọng: chọn trong các giọng `ja-JP` máy có, đổi cao độ và tốc độ (cô ấy trong trẻo, khách tùy kiểu, quản
-  lý trầm và nhanh, bà cụ chậm, học sinh cao).
+- **Giọng tùy theo câu** (tác giả chọn): mỗi câu Poke trả về có thêm `tone` thuộc `normal | angry | sarcastic | happy |
+  scared | whisper | shout`. Game đổi cao độ, tốc độ, âm lượng theo `tone` (gắt thì nhanh và cao, mỉa thì chậm và kéo dài,
+  thì thầm thì nhỏ, hét thì to và nhanh). Nền giọng vẫn theo người nói (cô ấy trong trẻo, quản lý trầm, bà cụ chậm, học
+  sinh cao), chọn trong các giọng `ja-JP` máy có; máy có nhiều giọng thì mỗi người một giọng khác.
 - Các câu đọc nối nhau. Trong lúc đọc, thẻ đã đóng và game chạy tiếp; câu mới bắt đầu thì câu cũ dừng.
 - Phụ đề hiện ở giữa phía dưới màn hình: tên người nói, câu tiếng Nhật, bản dịch tiếng Việt nhỏ hơn.
 - Ngoài tình huống, thêm tiếng cho: thẻ bị bắt (quản lý), cuộc gọi lúc 08:30 và tin nhắn thoại khi bỏ ca. Các câu này dùng

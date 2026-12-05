@@ -5,7 +5,7 @@ import { STREET_SITUATIONS, type StreetSituation } from './streetSituations';
 export type Encounter = { situation: StreetSituation };
 export type EncounterEvent = { type: 'start'; encounter: Encounter } | { type: 'ignored'; encounter: Encounter };
 
-const FIRST = 45, GAP = 55, GAP_SPREAD = 45, WAIT = 40, REACH_IN = 30, RECENT = 4;
+const FIRST = 25, GAP = 30, GAP_SPREAD = 30, WAIT = 40, REACH_IN = 30, RECENT = 4;
 
 /**
  * When someone stops her on the street, and with what: one at a time, every minute or so, never indoors or while

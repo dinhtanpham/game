@@ -98,14 +98,14 @@ test('nothing is raised before 8 s, and the first situation comes right then', (
   assert.equal(raised.age, 0);
 });
 
-test('only one situation is raised at a time over 20 minutes, each ignored after 40 s and followed 25 to 40 s later', () => {
+test('only one situation is raised at a time over 20 minutes, each ignored after 40 s and followed 15 to 27 s later', () => {
   const s = shop();
   let open: Raised | null = null, raises = 0, since = 0, ended = -1;
   run(s, 1200, CALM, ([e]) => {
     if (e?.type === 'raised') {
       assert.equal(open, null, `a second one was raised at ${s.time} s`);
       assert.equal(e.raised.situation.when, undefined);
-      if (ended >= 0) assert.ok(s.time - ended > 25 - SLACK, `raised ${s.time - ended} s after the last one ended`);
+      if (ended >= 0) assert.ok(s.time - ended > 15 - SLACK, `raised ${s.time - ended} s after the last one ended`);
       open = e.raised; raises++; since = s.time;
     } else if (e) {
       assert.equal(e.raised, open);
@@ -358,7 +358,7 @@ test('while the manager is busy with her a late arrival and closing time wait, a
   }
 });
 
-test('after one is settled the next comes no sooner than 25 s and no later than 90 s', () => {
+test('after one is settled the next comes no sooner than 15 s and no later than 90 s', () => {
   const s = shop();
   nextRaised(s, 60);
   for (let i = 0; i < 8; i++) {
@@ -366,7 +366,7 @@ test('after one is settled the next comes no sooner than 25 s and no later than 
     s.director.settle();
     const settled = s.time;
     nextRaised(s, 90);
-    assert.ok(s.time - settled > 25 - SLACK, `the next came after ${s.time - settled} s`);
+    assert.ok(s.time - settled > 15 - SLACK, `the next came after ${s.time - settled} s`);
   }
 });
 
@@ -537,7 +537,7 @@ test('when the store is rebuilt the director carries on with its new people, and
   s.visits.length = 0;
   for (let i = used.length; i < ANYTIME.length; i++) {
     const settled = i === used.length ? rebuilt : s.time, next = nextRaised(s, 150, late);
-    assert.ok(s.time - settled > 25 - SLACK, `the next came ${s.time - settled} s later`);
+    assert.ok(s.time - settled > 15 - SLACK, `the next came ${s.time - settled} s later`);
     if (i === used.length) assert.ok(s.time - rebuilt < 40 + DT + SLACK, `the first came ${s.time - rebuilt} s after the store was rebuilt`);
     assert.equal(next.situation.when, undefined);
     assert.ok(!seen.includes(next.situation.id), `situation ${next.situation.id} came again after ${seen}`);

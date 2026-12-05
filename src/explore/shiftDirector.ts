@@ -9,7 +9,7 @@ import type { StoreStaff } from './storeStaff';
 export type Raised = { situation: Situation; customer?: number; at: Point; age: number };
 export type DirectorEvent = { type: 'raised'; raised: Raised } | { type: 'ignored'; raised: Raised };
 
-const FIRST = 8, GAP = 25, GAP_SPREAD = 15, IGNORED = 40, REACH = 1.8, ON_SPOT = 0.05;
+const FIRST = 8, GAP = 15, GAP_SPREAD = 12, IGNORED = 40, REACH = 1.8, ON_SPOT = 0.05;
 
 const ANYTIME = SITUATIONS.filter(s => !s.when);
 

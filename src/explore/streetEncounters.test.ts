@@ -16,7 +16,7 @@ function nextStart(e: StreetEncounters, ctx = OUT, limit = 400): { encounter: En
 test('someone stops her every minute or so out on the street, never indoors or while something else is going on', () => {
   const e = new StreetEncounters(seededRandom(2));
   const { after } = nextStart(e);
-  assert.ok(after >= 45 && after <= 100, `first after ${after} s`);
+  assert.ok(after >= 25 && after <= 60, `first after ${after} s`);
   const inside = new StreetEncounters(seededRandom(2));
   for (let t = 0; t < 600; t += 0.5) assert.deepEqual(inside.update(0.5, { ...OUT, indoors: true }), []);
   const busy = new StreetEncounters(seededRandom(2));

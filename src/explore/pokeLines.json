@@ -12084,5 +12084,283 @@
     "gesture": "flee"
    }
   ]
- }
+ },
+ "gossip": [
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "聞いた？三軒先の奥さん、また新しい車買うたんやて。",
+    "vi": "Nghe chưa? Bà vợ nhà cách ba căn lại mua xe mới đấy.",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "ローンやろ、ローン。",
+    "vi": "Trả góp chứ gì, trả góp.",
+    "kind": "neighbour"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "旦那さん、顔色悪かったもんなぁ。",
+    "vi": "Hèn gì ông chồng mặt mày xanh xao.",
+    "kind": "parent"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "角のおじいちゃん、またゴミの日間違えてたで。",
+    "vi": "Ông cụ ở góc lại đổ rác sai ngày đấy.",
+    "kind": "neighbour"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "わざとちゃう？",
+    "vi": "Cố ý chứ gì?",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "カラスが喜んでたわ。",
+    "vi": "Lũ quạ được bữa vui.",
+    "kind": "parent"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "あそこの娘さん、また彼氏変わったらしいで。",
+    "vi": "Nghe nói con gái nhà kia lại đổi người yêu.",
+    "kind": "parent"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "今月三人目ちゃう？",
+    "vi": "Người thứ ba tháng này rồi nhỉ?",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "モテるんやなぁ……",
+    "vi": "Đắt hàng thật...",
+    "kind": "neighbour"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "ちょっと、FamilyMartの子、また帰り遅かったで。",
+    "vi": "Này, con bé FamilyMart hôm qua lại về muộn.",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "店長にこき使われてんちゃう？",
+    "vi": "Bị quản lý vắt kiệt sức chứ gì?",
+    "kind": "neighbour"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "かわいそうに、飴ちゃんあげよ。",
+    "vi": "Tội nghiệp, cho nó viên kẹo đi.",
+    "kind": "parent"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "二階の兄ちゃん、昼間ずっと家におるで。",
+    "vi": "Cậu thanh niên tầng hai ở nhà suốt cả ngày.",
+    "kind": "neighbour"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "在宅ワークって言うてたけど、ゲームの音しかせえへん。",
+    "vi": "Bảo làm việc ở nhà mà chỉ nghe tiếng chơi game.",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "うちの子と一緒や。",
+    "vi": "Giống y con nhà tôi.",
+    "kind": "parent"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "向かいの奥さん、また通販の箱、五個も届いてたわ。",
+    "vi": "Bà nhà đối diện lại nhận năm thùng hàng online.",
+    "kind": "parent"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "旦那さんにバレへんのかな。",
+    "vi": "Không sợ ông chồng phát hiện à.",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "箱だけ隠しとるらしいで。",
+    "vi": "Nghe nói giấu mỗi cái thùng thôi.",
+    "kind": "neighbour"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "あの犬、また吠えてたやろ。夜中に。",
+    "vi": "Con chó đó tối qua lại sủa giữa đêm.",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "飼い主に似てうるさいねん。",
+    "vi": "Ồn ào giống chủ nó.",
+    "kind": "neighbour"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "ちょっと、聞こえるで……",
+    "vi": "Suỵt, nghe thấy bây giờ...",
+    "kind": "parent"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "駅前のパン屋さん、値上げしたん知ってる？",
+    "vi": "Biết tiệm bánh trước ga tăng giá chưa?",
+    "kind": "neighbour"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "二十円もやで。許されへん。",
+    "vi": "Tận hai mươi yên đấy. Không thể tha thứ.",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "でも美味しいから行くけどな。",
+    "vi": "Nhưng ngon nên vẫn đi mua.",
+    "kind": "parent"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "隣の旦那さん、また朝帰りやったで。",
+    "vi": "Ông nhà bên lại về lúc sáng sớm.",
+    "kind": "parent"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "奥さん、玄関で仁王立ちしてたわ。",
+    "vi": "Bà vợ đứng chống nạnh ngay cửa.",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "見たかったわぁ。",
+    "vi": "Tiếc là không được xem.",
+    "kind": "neighbour"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "あの子、自転車のカゴ、まだ結束バンドで直してんねん。",
+    "vi": "Con bé đó vẫn buộc giỏ xe đạp bằng dây rút.",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "新しいの買えばええのに。",
+    "vi": "Mua cái mới đi chứ.",
+    "kind": "neighbour"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "物を大事にする子なんよ。ええ子や。",
+    "vi": "Nó quý đồ, ngoan đấy.",
+    "kind": "parent"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "町内会長、また回覧板止めとるで。",
+    "vi": "Trưởng khu phố lại giữ tờ thông báo không chuyền.",
+    "kind": "neighbour"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "読むの遅いねん、あの人。",
+    "vi": "Ông ấy đọc chậm lắm.",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "いや、読んでへんと思うで。",
+    "vi": "Chắc là chẳng đọc đâu.",
+    "kind": "parent"
+   }
+  ],
+  [
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "しっ！あの子、こっち来るで。",
+    "vi": "Suỵt! Con bé đang tới kìa.",
+    "kind": "parent"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "whisper",
+    "ja": "何も言うてへん、何も言うてへん。",
+    "vi": "Không nói gì, không nói gì cả.",
+    "kind": "obachan"
+   },
+   {
+    "speaker": "passerby",
+    "tone": "happy",
+    "ja": "あら〜、おかえり〜！",
+    "vi": "Ơ~, về rồi đấy à~!",
+    "kind": "neighbour"
+   }
+  ]
+ ]
 }

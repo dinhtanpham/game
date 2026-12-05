@@ -48,7 +48,7 @@ export function fnv1a(text: string): string {
 /** The file of `line` read in its voice, or null for a line with nothing in Japanese. */
 export function voiceFile(line: Line, kind?: string): string | null {
   if (!line.ja) return null;
-  const v = neuralVoice(line.speaker, line.tone, kind);
+  const v = neuralVoice(line.speaker, line.tone, kind ?? line.kind);
   return `${fnv1a(`${v.voice}|${v.rate}|${v.pitch}|${v.volume}|${line.ja}`)}.mp3`;
 }
 
@@ -64,7 +64,7 @@ export function voiceJobs(bank: Bank): VoiceJob[] {
   const jobs = new Map<string, VoiceJob>();
   const add = (line: Line, kind?: string) => {
     const file = voiceFile(line, kind);
-    if (file && !jobs.has(file)) jobs.set(file, { ...neuralVoice(line.speaker, line.tone, kind), file, text: line.ja });
+    if (file && !jobs.has(file)) jobs.set(file, { ...neuralVoice(line.speaker, line.tone, kind ?? line.kind), file, text: line.ja });
   };
   for (const s of SITUATIONS) {
     const lines = bank.situations[s.id];
@@ -78,6 +78,6 @@ export function voiceJobs(bank: Bank): VoiceJob[] {
   }
   const { caught, ping, voicemail, policeCaught } = bank;
   for (const line of [...policeCaught.openings, ...policeCaught.normal.flatMap(b => b.lines), ...policeCaught.wild.flatMap(b => b.lines)]) add(line);
-  for (const line of [...caught.openings, ...caught.normal.flatMap(b => b.lines), ...caught.wild.flatMap(b => b.lines), ...ping.flat(), ...voicemail.flat(), ...GREETINGS]) add(line);
+  for (const line of [...caught.openings, ...caught.normal.flatMap(b => b.lines), ...caught.wild.flatMap(b => b.lines), ...ping.flat(), ...voicemail.flat(), ...GREETINGS, ...bank.gossip.flat()]) add(line);
   return [...jobs.values()];
 }

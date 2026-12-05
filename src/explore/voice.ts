@@ -118,9 +118,14 @@ export class Voices {
         if (turn === this.turn) this.timer = window.setTimeout(() => next(i + 1), seconds * 1000);
       };
       if (this.muted || !line.ja) return after(subtitleTime(line.ja || line.vi));
-      this.voice(line, kind, () => after(0.25), () => after(subtitleTime(line.ja)));
+      this.voice(line, kind ?? line.kind, () => after(0.25), () => after(subtitleTime(line.ja)));
     };
     next(0);
+  }
+
+  /** Whether something is being said now. */
+  get busy(): boolean {
+    return this.speaking;
   }
 
   /** A short line said in passing, such as the clerk's greeting: only when nothing else is being said, and without a subtitle. */

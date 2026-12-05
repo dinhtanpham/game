@@ -37,6 +37,8 @@ import { StreetEncounters, stepToward } from './streetEncounters';
 import { streetFigure, streetMark } from './streetFigures';
 import { Voices } from './voice';
 import { GREETINGS } from './neuralVoice';
+import { PokeDeck } from './pokeBank';
+import { gossipCorner } from './home';
 import { SoundManager } from '../audio/soundManager';
 import type { Point } from '../engine/worldCoords';
 
@@ -195,6 +197,8 @@ async function explore() {
     location.reload();
   });
   window.addEventListener('pagehide', persist);
+  const neighbourTalk = new PokeDeck(POKE_BANK, Math.random);
+  let gossipAt = 6;
   const chase = new StreetChase(), chaser = managerFigure();
   let chaseAt: number | null = null;
   const encounters = new StreetEncounters(Math.random), mark = streetMark();
@@ -921,6 +925,12 @@ async function explore() {
       if (chase.active) {
         chaser.heading = chase.runner.heading;
         chaser.pose(chase.runner, chase.runner.speed, elapsed, dt);
+      }
+      const gossipRange = Math.hypot(point.x - gossipCorner.x, point.z - gossipCorner.z);
+      if (!paused() && elapsed >= gossipAt && gossipRange > 4.2 && gossipRange < 16 && !voices.busy && !drivenVehicle) {
+        gossipAt = elapsed + 14 + Math.random() * 8;
+        const talk = neighbourTalk.gossip();
+        if (talk.length) voices.say(talk);
       }
       people.update([...neighbours.update(point, elapsed, dt), ...walkers, ...chasing, ...extras]);
       pillar.visible = life.shift.canPunchIn(life.clock);

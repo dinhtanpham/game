@@ -117,3 +117,10 @@ test('the street and the police have lines enough in the bank Poke keeps', async
   }
   assert.ok(bank.policeCaught.openings.length >= 3 && bank.policeCaught.normal.length >= 3 && bank.policeCaught.wild.length >= 3);
 });
+
+test('the neighbours have a dozen whispered talks, each line said by one of the three', async () => {
+  const raw = (await import('./pokeLines.json', { with: { type: 'json' } })).default;
+  const { bank } = loadBank(raw);
+  assert.ok(bank.gossip.length >= 12);
+  for (const talk of bank.gossip) assert.ok(talk.every(l => l.speaker === 'passerby' && ['obachan', 'neighbour', 'parent'].includes(l.kind!)));
+});

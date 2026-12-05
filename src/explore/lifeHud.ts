@@ -177,7 +177,7 @@ export function makeLifeHud(app: HTMLElement) {
       subtitle.hidden = !line || (!line.ja && !line.vi);
       if (!line) return;
       subtitle.dataset.speaker = line.speaker;
-      subtitle.querySelector('b')!.textContent = NAMES[line.speaker];
+      subtitle.querySelector('b')!.textContent = line.kind === 'neighbour' || line.kind === 'obachan' || line.kind === 'gossip' ? 'Bà hàng xóm' : NAMES[line.speaker];
       const ja = subtitle.querySelector<HTMLElement>('p')!;
       ja.textContent = line.ja;
       ja.hidden = !line.ja;

@@ -6,7 +6,7 @@ export type Speaker = 'her' | 'customer' | 'manager' | 'clerk' | 'passerby' | 'p
 /** How a line is said; the voice follows it. */
 export type Tone = 'normal' | 'angry' | 'sarcastic' | 'happy' | 'scared' | 'whisper' | 'shout';
 /** One line, spoken in Japanese (`ja`) and shown with its Vietnamese (`vi`). An empty `ja` is shown and not spoken. */
-export type Line = { speaker: Speaker; tone: Tone; ja: string; vi: string };
+export type Line = { speaker: Speaker; tone: Tone; ja: string; vi: string; kind?: string };
 /**
  * One way a situation goes on, in words: up to four lines and her gesture. `effect` and `handsOver` name the choice of
  * its side that it acts out; the numbers and what happens come from that choice, never from the words.
@@ -18,6 +18,8 @@ export type SituationLines = { openings: Line[]; normal: Branch[]; wild: Branch[
 export type Bank = {
   situations: Record<number, SituationLines>; caught: SituationLines; ping: Line[][]; voicemail: Line[][];
   street: Record<number, SituationLines>; policeCaught: SituationLines;
+  /** What the three neighbours whisper to each other across the lane, a few lines each time; each line names which of them says it in `kind`. */
+  gossip: Line[][];
 };
 
 export const SPEAKERS: Speaker[] = ['her', 'customer', 'manager', 'clerk', 'passerby', 'police'];
@@ -39,7 +41,9 @@ function lineOf(value: unknown): Line | string {
   if (!TONES.includes(value.tone as Tone)) return `unknown tone ${String(value.tone)}`;
   if (!text(value.ja, MAX_JA)) return `ja must be 1–${MAX_JA} characters`;
   if (!text(value.vi, MAX_VI)) return `vi must be 1–${MAX_VI} characters`;
-  return { speaker: value.speaker as Speaker, tone: value.tone as Tone, ja: value.ja as string, vi: value.vi as string };
+  const line: Line = { speaker: value.speaker as Speaker, tone: value.tone as Tone, ja: value.ja as string, vi: value.vi as string };
+  if (typeof value.kind === 'string' && value.kind.length <= 12) line.kind = value.kind;
+  return line;
 }
 
 function linesOf(value: unknown): Line[] | string {
@@ -120,7 +124,7 @@ function saidOf(value: unknown, where: string, problems: string[]): Line[][] {
 export function loadBank(raw: unknown): { bank: Bank; problems: string[] } {
   const problems: string[] = [];
   const empty = (): SituationLines => ({ openings: [], normal: [], wild: [] });
-  const bank: Bank = { situations: {}, caught: empty(), ping: [], voicemail: [], street: {}, policeCaught: empty() };
+  const bank: Bank = { situations: {}, caught: empty(), ping: [], voicemail: [], street: {}, policeCaught: empty(), gossip: [] };
   if (!fields(raw)) return { bank, problems: ['the bank is not an object'] };
   for (const [id, value] of Object.entries(fields(raw.situations) ? raw.situations : {})) {
     const situation = SITUATIONS.find(s => String(s.id) === id);
@@ -136,6 +140,7 @@ export function loadBank(raw: unknown): { bank: Bank; problems: string[] } {
   if (raw.policeCaught !== undefined) bank.policeCaught = entryOf(raw.policeCaught, POLICE_WAYS, 'policeCaught', problems);
   bank.ping = saidOf(raw.ping, 'ping', problems);
   bank.voicemail = saidOf(raw.voicemail, 'voicemail', problems);
+  bank.gossip = saidOf(raw.gossip, 'gossip', problems);
   return { bank, problems };
 }
 
@@ -184,6 +189,11 @@ export class PokeDeck {
 
   caught(side: Side): { branch: Branch; choice: Choice } {
     return this.along(`${side} caught`, this.bank.caught[side], choicesOf(CAUGHT_WAYS, side));
+  }
+
+  /** One whispered talk of the neighbours, or none when the bank has none. */
+  gossip(): Line[] {
+    return this.draw('gossip', this.bank.gossip) ?? [];
   }
 
   /** The lines of the 08:30 call or of the voicemail. */

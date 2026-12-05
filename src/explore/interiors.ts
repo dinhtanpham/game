@@ -13,6 +13,7 @@ import { buildRoom } from './storeFixtures';
 import { beside, clearOf, fixtureRect, layoutBounds, layoutObstacles, type StoreLayout } from './storeLayout';
 import { StoreLife, type StoreLifeOptions } from './storeLife';
 import type { SpotId } from './workLife';
+import { shelfSpots } from './shelfShop';
 import { disposeSigns, makeSigns } from './storeSigns';
 
 export type InteriorKind = 'home' | 'konbini' | 'supermarket' | 'drugstore';
@@ -183,6 +184,8 @@ export type InteriorSpot = {
   label: string;
   point: Point;
   radius: number;
+  /** For a `pick` spot: what she takes from the shelf there. */
+  item?: ShopItem;
 };
 
 export type ActiveInterior = {
@@ -333,6 +336,9 @@ export class InteriorScene {
           { id: 'exit', label: 'Ra ngoài phố', point: entry, radius: 1.35 },
           { id: 'shop', label: `Mua sắm tại ${entrance.name}`, point: till, radius: 1.6 },
           ...(layout.spots ? [{ id: 'clock' as const, label: 'Máy chấm công', point: { x: layout.timeClock.x, z: layout.timeClock.z }, radius: 1.0 }] : []),
+          ...(entrance.kind === 'home' ? [] : shelfSpots(layout, SHOP_CATALOG[entrance.kind]).filter(({ point }) => !Object.values(layout.spots ?? {}).some(p => distance(p, point) < 1.3)).map(({ item, point }) => ({
+            id: 'pick' as const, label: `Lấy ${item.name} (¥${item.price.toLocaleString('en-US')})`, point, radius: 0.75, item,
+          }))),
           ...(['snack', 'nap', 'mic'] as const).flatMap(id => layout.spots
             ? [{ id, label: SPOT_NAMES[id], point: { ...layout.spots[id] }, radius: 0.9 }]
             : []),

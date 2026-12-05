@@ -13,7 +13,7 @@ import type { StoreLayout } from './storeLayout';
 import { CHASE_STARS, type StoreStaff } from './storeStaff';
 import type { StreetSituation } from './streetSituations';
 
-export type SpotId = 'exit' | 'shop' | 'rest' | 'eat' | 'clock' | 'nap' | 'mic' | 'snack';
+export type SpotId = 'exit' | 'shop' | 'rest' | 'eat' | 'clock' | 'nap' | 'mic' | 'snack' | 'pick';
 /** What her life tells the game to show: `pick` of a `choice` applies the choice at `index` of `labels`, once, and gives what follows. */
 export type LifeEvent =
   | { type: 'toast'; text: string }

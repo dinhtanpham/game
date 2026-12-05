@@ -33,6 +33,7 @@ import { POKE_BANK, WorkLife, type LifeEvent, type SpotId } from './workLife';
 import { managerFigure } from './storeLife';
 import { CHASE_STARS } from './storeStaff';
 import { StreetChase } from './streetChase';
+import { Basket } from './shelfShop';
 import { StreetEncounters, stepToward } from './streetEncounters';
 import { streetFigure, streetMark } from './streetFigures';
 import { Voices } from './voice';
@@ -198,6 +199,7 @@ async function explore() {
   });
   window.addEventListener('pagehide', persist);
   const neighbourTalk = new PokeDeck(POKE_BANK, Math.random);
+  const basket = new Basket();
   let gossipAt = 6;
   const chase = new StreetChase(), chaser = managerFigure();
   let chaseAt: number | null = null;
@@ -346,6 +348,13 @@ async function explore() {
     if (!active) return;
     if (hud.shopDialog.open) hud.shopDialog.close();
     const told = active.entrance.id === WORK ? life.leaveStore() : [];
+    if (basket.items.length) {
+      for (const item of basket.items) wallet.items[item.id] = (wallet.items[item.id] ?? 0) + 1;
+      hud.setWallet(wallet);
+      life.wanted.add(2);
+      basket.clear();
+      hud.toast('Ơ kìa, chưa trả tiền đã ôm hàng chạy ra! Chuông cửa kêu inh ỏi. Thêm 2 sao!');
+    }
     interior.leave();
     setOutdoorVisible(true);
     point = { ...active.entrance.exitPoint };
@@ -389,13 +398,17 @@ async function explore() {
       if (!spotInside) return;
       if (spotInside.id === 'exit') {
         leaveInterior();
+      } else if (spotInside.id === 'pick' && spotInside.item) {
+        basket.add(spotInside.item);
+        sound.click();
+        hud.toast(`Đã lấy ${spotInside.item.name}. Giỏ: ${basket.items.length} món, ¥${basket.total.toLocaleString('en-US')}. Mang ra quầy tính tiền nhé.`);
+      } else if (spotInside.id === 'shop' && basket.items.length) {
+        const paid = basket.pay(wallet);
+        hud.setWallet(wallet);
+        hud.toast(paid.ok ? `Tít tít! Tính tiền ${paid.count} món: ¥${paid.paid.toLocaleString('en-US')}. 「ありがとうございました！」` : `Không đủ tiền: giỏ hàng ¥${basket.total.toLocaleString('en-US')}, ví chỉ có ¥${wallet.yen.toLocaleString('en-US')}.`);
+        if (paid.ok) sound.success();
       } else if (spotInside.id === 'shop' && interior.active.entrance.kind !== 'home') {
-        const catalog = SHOP_CATALOG[interior.active.entrance.kind];
-        hud.openShop(interior.active.entrance.name, catalog, wallet, item => {
-          const result = buyShopItem(wallet, item);
-          if (result.ok) hud.setWallet(wallet);
-          return result;
-        });
+        hud.toast('Giỏ đang trống. Đi tới kệ, lấy món muốn mua rồi mang ra quầy nhé.');
       }
       return;
     }

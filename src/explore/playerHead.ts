@@ -418,21 +418,16 @@ export function buildHead(materials: PlayerMaterials) {
     return mesh;
   });
 
-  const { frame, lenses } = glasses();
-  meshOf(frame, materials.metal, sculpt);
-  meshOf(lenses, materials.lens, sculpt, false).renderOrder = 2;
-
-  const right = templeWisp(0.024, -0.074, -0.03, 0.003, 0.002);
-  const left = mirrored(templeWisp(0.026, -0.07, -0.032, 0.004, 0.0022));
-  const stray = mirrored(templeWisp(0.022, -0.046, -0.024, 0.006, 0.0011));
-  meshOf(merge([hairCap(), right, left, stray]), materials.hair, sculpt);
+  // Her hair is drawn back tight from the face, with no strands loose at the temples, and she wears no glasses.
+  meshOf(hairCap(), materials.hair, sculpt);
 
   const root = hairPoint(1, 0, 0.008, new THREE.Vector3());
   const ponytail: THREE.Object3D[] = [];
   for (let k = 0; k < 3; k++) {
     const link = new THREE.Group();
     if (k) link.position.y = -TAIL_LINK_LENGTH;
-    else link.position.copy(root);
+    else link.position.copy(root).setY(root.y + 0.006);
+    if (!k) link.scale.set(1.15, 0.5, 1.15);
     const parts = [ponytailLink(k)];
     if (!k) parts.push(tinted(new THREE.TorusGeometry(0.0165, 0.0042, 6, 16), HAIR).rotateX(Math.PI / 2).translate(0, -0.006, 0));
     meshOf(merge(parts), materials.hair, link);

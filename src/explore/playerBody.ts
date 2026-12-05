@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { jacket } from './playerJacket';
 import { RIG, SOLE } from './playerProportions';
 import {
   bell, clamp01, merge, meshOf, mirrored, mix, profile, SKIN, smooth, superellipse, surface, tinted, tube,
@@ -385,6 +386,7 @@ export function buildBody(materials: PlayerMaterials) {
   meshOf(neck(), materials.skin, torso);
   meshOf(chestPrint(), materials.print, torso, false).renderOrder = 1;
   meshOf(merge(hips()), materials.cloth, hipGroup);
+  const coat: THREE.Object3D[] = [meshOf(merge([jacket.body(), ...jacket.strap()]), materials.jacket, torso)];
 
   const limb = (parts: [THREE.BufferGeometry, THREE.Material][]) => {
     const group = new THREE.Group();
@@ -394,13 +396,14 @@ export function buildBody(materials: PlayerMaterials) {
   return {
     torso,
     hips: hipGroup,
+    /** The meshes of her jacket, shown over the uniform outdoors. */
+    coat,
     arm: (side: -1 | 1) => {
       const sleeve = side > 0 ? rightSleeve() : mirrored(rightSleeve());
-      return {
-        upper: limb([[sleeve, materials.cloth], [upperArm(side), materials.skin]]),
-        fore: limb([[side > 0 ? rightForearmAndHand() : mirrored(rightForearmAndHand()), materials.skin]]),
-        followShoulder: sleeveFollowing(sleeve),
-      };
+      const upper = limb([[sleeve, materials.cloth], [upperArm(side), materials.skin], [jacket.upperSleeve(side), materials.jacket]]);
+      const fore = limb([[side > 0 ? rightForearmAndHand() : mirrored(rightForearmAndHand()), materials.skin], [jacket.lowerSleeve(), materials.jacket]]);
+      coat.push(upper.children.at(-1) as THREE.Mesh, fore.children.at(-1) as THREE.Mesh);
+      return { upper, fore, followShoulder: sleeveFollowing(sleeve) };
     },
     leg: (side: -1 | 1) => ({
       thigh: limb([[thigh(side), materials.cloth]]),

@@ -32,8 +32,9 @@ function hairStreaks() {
 }
 
 /**
- * The protagonist, as in the author's picture: a slim woman in round metal glasses with her black hair parted in the
- * middle and tied low, in a petrol-teal FamilyMart Staff T-shirt tucked into wide black trousers, and cream trainers.
+ * The protagonist, as in the author's pictures: a slim woman with her black hair drawn back tight and tied low, in a
+ * petrol-teal FamilyMart Staff T-shirt tucked into wide black trousers and cream trainers, and outdoors a brown puffer
+ * jacket zipped up to a high collar with the black strap of her bag across it.
  */
 export class PlayerModel {
   root = new THREE.Group();
@@ -42,6 +43,7 @@ export class PlayerModel {
   private upper = this.skeleton.upper;
   private chest = this.skeleton.chest;
   private torso: THREE.Group;
+  private coat: THREE.Object3D[] = [];
   private legs = this.skeleton.legs;
   private knees = this.skeleton.knees;
   private arms = this.skeleton.arms;
@@ -71,6 +73,7 @@ export class PlayerModel {
       metal: new THREE.MeshStandardMaterial({ color: '#7b706a', roughness: 0.38, metalness: 0.7 }),
       lens: new THREE.MeshStandardMaterial({ color: '#e4f0f6', roughness: 0.06, transparent: true, opacity: 0.13, depthWrite: false }),
       eye: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14 }),
+      jacket: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.02 }),
       print: new THREE.MeshStandardMaterial({
         ...printTextures(), transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       }),
@@ -80,6 +83,7 @@ export class PlayerModel {
     const body = buildBody(materials);
     this.head = buildHead(materials);
     this.torso = body.torso;
+    this.coat = body.coat;
     body.torso.position.y = -WAIST;
     this.head.group.position.y -= WAIST;
     this.chest.add(body.torso, this.head.group);
@@ -110,6 +114,11 @@ export class PlayerModel {
     );
     this.shadow.renderOrder = 1;
     scene.add(this.root, this.shadow);
+  }
+
+  /** What she wears: her brown jacket over the uniform outdoors, the uniform alone at work. */
+  set outfit(value: 'jacket' | 'uniform') {
+    for (const part of this.coat) part.visible = value === 'jacket';
   }
 
   get visible() {

@@ -927,6 +927,7 @@ async function explore() {
         interior.update(point, elapsed, dt);
       }
     }
+    player.outfit = inWork() ? 'uniform' : 'jacket';
     show(life.update(dt, point, paused()));
     interior.life?.mark(inWork() ? life.raised?.at ?? null : null);
     lifeHud.setClock(life.clock.day, life.clock.label());

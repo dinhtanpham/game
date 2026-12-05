@@ -7,7 +7,7 @@ export type Tint = THREE.ColorRepresentation | ((point: THREE.Vector3, u: number
 /** What she is made of: `skin` and `cloth` take their colours from the vertices, `print` carries the chest print. */
 export type PlayerMaterials = {
   skin: THREE.Material; cloth: THREE.Material; hair: THREE.Material; metal: THREE.Material;
-  lens: THREE.Material; eye: THREE.Material; print: THREE.Material;
+  lens: THREE.Material; eye: THREE.Material; print: THREE.Material; jacket: THREE.Material;
 };
 
 export type SurfaceOptions = {
@@ -19,7 +19,7 @@ export type SurfaceOptions = {
   facing?: Vec;
 };
 
-export const SKIN = '#e0ac8f', HAIR = '#19171a';
+export const SKIN = '#d9a07e', HAIR = '#19171a';
 
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;

@@ -7,7 +7,7 @@ import { HEAD_HEIGHT, HEIGHT, RIG, SOLE } from './playerProportions';
 import type { PlayerMaterials } from './playerShapes';
 
 const plain = () => new THREE.MeshBasicMaterial();
-const materials: PlayerMaterials = { skin: plain(), cloth: plain(), hair: plain(), metal: plain(), lens: plain(), eye: plain(), print: plain() };
+const materials: PlayerMaterials = { skin: plain(), cloth: plain(), hair: plain(), metal: plain(), lens: plain(), eye: plain(), print: plain(), jacket: plain() };
 const head = buildHead(materials), body = buildBody(materials);
 const arms = ([-1, 1] as const).map(side => body.arm(side)), legs = ([-1, 1] as const).map(side => body.leg(side));
 const parts = [head.group, body.torso, body.hips, ...arms.flatMap(arm => [arm.upper, arm.fore]), ...legs.flatMap(leg => [leg.thigh, leg.shin])];
@@ -147,6 +147,7 @@ test('from behind her shoulder runs down into the sleeve without a step or a not
     const arm = fresh.arm(side);
     joint.add(arm.upper);
     arm.followShoulder(joint.quaternion);
+    for (const part of fresh.coat) part.removeFromParent();
     const height = (x: number) => Math.max(...[-0.03, -0.02, -0.015, -0.01, -0.005, 0, 0.005, 0.01, 0.015, 0.02, 0.03, 0.04].map(z => firstFacingSurface([fresh.torso, joint], [side * x, 2, z], [0, -1, 0])?.point.y ?? 0));
     const step = 0.003, slopes: number[] = [];
     for (let x = 0.09; x < 0.195; x += step) slopes.push((height(x + step) - height(x)) / step);

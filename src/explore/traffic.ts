@@ -25,9 +25,11 @@ const kinds: Kind[] = [
   { label: 'xe tải nhỏ', length: 3.4, width: 1.46, pace: 0.9, tyre: 0.17, wheels: axles(0.27, 0.64, -1.15, 1.0), paint: ['#f2f2ee', '#f2f2ee', '#dfe3e6'] },
   { label: 'xe tải', length: 5.4, width: 2, pace: 0.85, tyre: 0.24, wheels: axles(0.38, 0.84, -1.9, 1.5), paint: ['#3d8b63', '#f2f2ee', '#3f6fa8', '#d9c78a'] },
   { label: 'xe tay ga', twoWheel: true, length: 1.7, width: 0.62, pace: 0.95, tyre: 0.11, wheels: [[0.24, 0, -0.6], [0.24, 0, 0.6]], paint: ['#3f6fa8', '#b3261e', '#e9e9e4', '#2b2d31'] },
+  { label: 'siêu xe', length: 4.55, width: 1.98, pace: 1.25, tyre: 0.24, wheels: axles(0.34, 0.86, -1.42, 1.38), paint: ['#e8261b', '#f2c230', '#1d1f22', '#f2f2ee', '#2f6fd1'] },
+  { label: 'xe thể thao', length: 4.4, width: 1.85, pace: 1.15, tyre: 0.22, wheels: axles(0.33, 0.8, -1.38, 1.32), paint: ['#ff6b1a', '#3ec46d', '#d9dcdd', '#1d1f22', '#8b1e2d'] },
   { label: 'xe đạp phố', twoWheel: true, length: 1.75, width: 0.6, pace: 1, tyre: 0.035, wheels: [[0.33, 0, -0.56], [0.33, 0, 0.56]], paint: ['#7d8c94', '#b3261e', '#3f6fa8', '#d8cfb8', '#5a6b63'] },
 ];
-const mix = [0, 0, 0, 0, 1, 1, 1, 3, 3, 4, 5, 2, 6, 6];
+const mix = [0, 0, 0, 0, 1, 1, 1, 3, 3, 4, 5, 2, 6, 6, 7, 8];
 const CYCLIST = kinds.length - 1;
 /** How long into a red light a reckless driver still goes through. Shorter than the all-red gap between phases. */
 export const LATE = 1.6;

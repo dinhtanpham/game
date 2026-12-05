@@ -136,3 +136,13 @@ test('exitVehicle finds a standable spot even when all four cardinal sides are b
   const exit = traffic.exitVehicle(near.vehicle, customStand);
   assert.equal(customStand(exit), true, 'exit point must satisfy canStand when cardinal spots are blocked');
 });
+
+test('driving into another vehicle fast is a crash: the car bounces back slower, and a touch at walking pace is no crash', async () => {
+  const { crashBounce, CRASH_SPEED } = await import('./vehicleDrive');
+  const hit = crashBounce(12);
+  assert.ok(hit.crash && hit.speed < 0 && Math.abs(hit.speed) < 12 * 0.5, JSON.stringify(hit));
+  assert.ok(crashBounce(-9).speed > 0, 'reversing into one bounces forward');
+  const touch = crashBounce(CRASH_SPEED - 0.5);
+  assert.deepEqual(touch, { crash: false, speed: 0 });
+  assert.ok(crashBounce(30).shake! > crashBounce(6).shake!);
+});

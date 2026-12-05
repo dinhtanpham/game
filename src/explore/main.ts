@@ -22,7 +22,7 @@ import { makeSky } from './sky';
 import { addBakedShadows, makeStreets } from './streetScene';
 import { Traffic, type StreetVehicle } from './traffic';
 import {
-  CAR_SPEC, createJumpState, SCOOTER_SPEC, stepDrive, stepJump, triggerJump, type DriveState,
+  CAR_SPEC, crashBounce, createJumpState, SCOOTER_SPEC, stepDrive, stepJump, triggerJump, type DriveState,
 } from './vehicleDrive';
 import { WorldMap } from './worldMap';
 import { WalkInput } from './walkInput';
@@ -63,6 +63,8 @@ async function explore() {
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // The shadows are drawn on every other frame: half the cost, and the sun hardly moves between two.
+  renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.13;
   view.append(renderer.domElement);
@@ -440,7 +442,7 @@ async function explore() {
   const follow = new THREE.Vector3(), anchor = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
   const desired = new THREE.Vector3();
   let point = { ...walkable.spawn }, vx = 0, vz = 0, yaw = walkable.facing, pitch = 0.19;
-  let cameraDistance = 4.6, cameraLift = 0, elapsed = 0;
+  let cameraDistance = 4.6, cameraLift = 0, elapsed = 0, shake = 0, crashUntil = 0, frames = 0;
   let steer = yaw, held: number | null = null;
   const input = new WalkInput(view, hud.joystick, hud.sprint, hud.jump, [hud.dialog, hud.map, hud.shopDialog, ...lifeHud.dialogs], reset, onJump, onInteract);
   hud.reset.addEventListener('click', reset);
@@ -610,7 +612,7 @@ async function explore() {
     camera.aspect = width / Math.max(1, height);
     camera.fov = camera.aspect < 1.1 ? 64 : 55;
     camera.updateProjectionMatrix();
-    const base = software ? Math.min(0.72, 680 / Math.max(width, height)) : Math.min(devicePixelRatio, touch ? 1.25 : 1.55);
+    const base = software ? Math.min(0.72, 680 / Math.max(width, height)) : Math.min(devicePixelRatio, touch ? 1.25 : 1.35);
     renderer.setPixelRatio(base * resolution);
     renderer.setSize(width, height);
   }
@@ -629,6 +631,19 @@ async function explore() {
         const pts: Point[] = [p, { x: p.x + fx, z: p.z + fz }, { x: p.x - fx, z: p.z - fz }];
         return pts.every(pt => walkable.canStand(pt, bodyRadius) && !traffic.blocks(pt, bodyRadius * 0.65));
       };
+      const ahead = Math.sign(driveState.speed) * (halfL + 0.55);
+      const nose = { x: driveState.point.x + Math.sin(driveState.heading) * ahead, z: driveState.point.z - Math.cos(driveState.heading) * ahead };
+      const struck = elapsed > crashUntil && ahead ? traffic.hitBy([nose], bodyRadius * 0.65) : null;
+      const hit = struck ? crashBounce(driveState.speed) : null;
+      if (struck && hit?.crash) {
+        driveState = { ...driveState, speed: hit.speed };
+        traffic.knock(struck);
+        shake = hit.shake ?? 0;
+        crashUntil = elapsed + 1;
+        sound.crash();
+        hud.toast(`RẦM! Tông phải ${struck.kind.label} rồi!`);
+        life.wanted.add(1);
+      }
       driveState = stepDrive(
         driveState,
         { throttle: control.z, steer: control.x, handbrake: control.handbrake },
@@ -715,6 +730,12 @@ async function explore() {
     if (overVehicle) lift = Math.max(0, 4.2 - camera.position.y);
     cameraLift = damp(cameraLift, lift, overVehicle || lift > 0 ? 9 : 4, dt);
     camera.position.y += cameraLift;
+    if (shake > 0.002) {
+      camera.position.x += (Math.random() - 0.5) * shake;
+      camera.position.y += (Math.random() - 0.5) * shake * 0.6;
+      camera.position.z += (Math.random() - 0.5) * shake;
+      shake = damp(shake, 0, 6, dt);
+    }
     look.set(follow.x + Math.sin(yaw) * 3.6, (drivenVehicle ? 1.3 : 1.14) + jump.altitude * 0.3 - pitch * 0.48, follow.z - Math.cos(yaw) * 3.6);
     camera.lookAt(look);
     sky.position.copy(camera.position);
@@ -764,8 +785,8 @@ async function explore() {
       sampledFrames++;
       if (sampledTime > 1.5) {
         fps = sampledFrames / sampledTime;
-        if (fps < 31 && resolution > 0.65) {
-          resolution = Math.max(0.65, resolution * 0.85);
+        if (fps < 42 && resolution > 0.6) {
+          resolution = Math.max(0.6, resolution * 0.85);
           resize();
         }
         sampledTime = sampledFrames = 0;
@@ -939,6 +960,7 @@ async function explore() {
       persist();
     }
 
+    renderer.shadowMap.needsUpdate = frames++ % 2 === 0;
     renderer.render(scene, camera);
     hud.loading.hidden = true;
   });

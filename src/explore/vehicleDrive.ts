@@ -128,3 +128,12 @@ export function stepDrive(
 
   return { point: { x, z }, heading, speed };
 }
+
+/** From this speed in m/s, running into another vehicle is a crash rather than a nudge. */
+export const CRASH_SPEED = 2.5;
+
+/** What running into another vehicle at `speed` does: a crash bounces the car back at a third of its speed and shakes the camera; a nudge just stops it. */
+export function crashBounce(speed: number): { crash: boolean; speed: number; shake?: number } {
+  if (Math.abs(speed) < CRASH_SPEED) return { crash: false, speed: 0 };
+  return { crash: true, speed: -speed * 0.35, shake: Math.min(0.6, Math.abs(speed) * 0.03) };
+}

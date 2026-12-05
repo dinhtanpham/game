@@ -43,6 +43,8 @@ export type StreetVehicle = {
   dodge?: number;
   /** True while the player is driving this vehicle. */
   driven?: boolean;
+  /** Seconds it still stands where the player ran into it. */
+  dazed?: number;
 };
 const key = (p: Point) => `${Math.round(p.x * 10)},${Math.round(p.z * 10)}`;
 const CYCLE = 34;
@@ -269,6 +271,21 @@ export class Traffic {
     });
   }
 
+  /** The first vehicle other than the driven one that any of `points` runs into, with `radius` around each. */
+  hitBy(points: Point[], radius: number): StreetVehicle | null {
+    return this.vehicles.find(v => !v.driven && points.some(p => {
+      const x = p.x - v.point.x, z = p.z - v.point.z;
+      return Math.abs(x * v.direction.x + z * v.direction.z) < v.kind.length / 2 + radius
+        && Math.abs(x * v.direction.z - z * v.direction.x) < v.kind.width / 2 + radius;
+    })) ?? null;
+  }
+
+  /** The player ran into `vehicle`: it stops where it is for four seconds, as a driver would after a crash. */
+  knock(vehicle: StreetVehicle) {
+    vehicle.dazed = 4;
+    vehicle.speed = 0;
+  }
+
   /** Closest non-driven street vehicle within `maxDistance` metres of `point`. */
   nearestVehicle(point: Point, maxDistance = 3.8): { vehicle: StreetVehicle; distance: number; label: string } | null {
     let best: StreetVehicle | null = null;
@@ -400,7 +417,9 @@ export class Traffic {
           vehicle.dodge = dodge + ((room === undefined ? 0 : THREE.MathUtils.clamp(dodge + room, 0, 0.6)) - dodge) * (1 - Math.exp(-dt * 3));
         }
         limit = Math.min(limit, Math.sqrt(11 * hazard));
-        if (vehicle.ghost <= 0 && !rogue) for (const other of this.vehicles) {
+        // A car edging through a jam never edges through the one she drives.
+        if (!rogue) for (const other of this.vehicles) {
+          if (vehicle.ghost > 0 && !other.driven) continue;
           if (other === vehicle || other.rogue || other.direction.x * d.x + other.direction.z * d.z < -0.35) continue;
           // Tailgaters close right up before they brake.
           const gap = ahead(other.point, 17, other.kind.length / 2 + (wild ? 0.8 : 1.5), (kind.width + other.kind.width) / 2 + 0.15);
@@ -414,6 +433,10 @@ export class Traffic {
         if (vehicle.stuck > 5) { vehicle.ghost = 3; vehicle.stuck = 0; }
         vehicle.ghost -= dt;
         vehicle.speed += THREE.MathUtils.clamp(limit - vehicle.speed, (hazard < 18 ? -14 : -9) * dt, 2.1 * dt);
+        if ((vehicle.dazed ?? 0) > 0) {
+          vehicle.dazed! -= dt;
+          vehicle.speed = 0;
+        }
         vehicle.along += vehicle.speed * dt;
         if (vehicle.along >= leg.edge.length && vehicle.next) {
           vehicle.along -= leg.edge.length;

@@ -23,6 +23,18 @@ export class SoundManager {
       this.tone(n * 2, p * 1.25 + i * 0.19, 0.25, 'sine', 0.015);
     }));
   }
+  /** A crash: a low thump under a burst of crunching noise. */
+  crash() {
+    this.unlock();
+    if (this.muted || !this.context) return;
+    const ctx = this.context, t = ctx.currentTime, duration = 0.6, length = Math.floor(ctx.sampleRate * duration);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / ctx.sampleRate * 7);
+    const noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    noise.buffer = buffer; filter.type = 'lowpass'; filter.frequency.value = 1800; gain.gain.value = 0.5;
+    noise.connect(filter); filter.connect(gain); gain.connect(ctx.destination); noise.start(t); noise.stop(t + duration);
+    this.tone(70, 0, 0.35, 'sine', 0.35);
+  }
   success() { this.unlock(); [523,659,784,1047].forEach((n,i) => this.tone(n,i*0.1,0.35)); }
   click() { this.unlock(); this.tone(800,0,0.08,'sine',0.06); }
   shred() {
